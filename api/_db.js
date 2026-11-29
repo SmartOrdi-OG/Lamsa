@@ -34,13 +34,13 @@ export async function getCredits(email) {
   return typeof val === 'number' ? val : parseInt(val, 10) || 0;
 }
 
-// New emails get 1 free credit the first time their balance is checked,
-// mirroring the "1 free design included" promise already in the UI copy.
+// New emails get 3 free credits the first time their balance is checked,
+// mirroring the "3 free designs included" promise already in the UI copy.
 // Returns the current (possibly newly-granted) balance.
 export async function ensureWelcomeCredit(email) {
   const key = creditsKey(email);
-  const wasNew = await redis.set(key, 1, { nx: true });
-  if (wasNew === 'OK' || wasNew === true) return 1;
+  const wasNew = await redis.set(key, 3, { nx: true });
+  if (wasNew === 'OK' || wasNew === true) return 3;
   return getCredits(email);
 }
 
