@@ -83,6 +83,18 @@ export const ROOM_TYPES = [
     id: 'garage', label: 'Garage', defaultW: 3.5, defaultH: 6, codeBased: false,
     irc: { minW: 3.0, minH: 5.5 }, eu: { minW: 3.0, minH: 5.5 }, uae: { minW: 3.0, minH: 5.5 }
   },
+  // An outdoor balcony has no habitable-room dimension requirement under
+  // any of the three standards (it's exempt, same reasoning as the
+  // kitchen/bathroom/closet/garage entries above) — minimums here are a
+  // practical usable-depth floor, not a legal one. Selecting this type
+  // also auto-applies a guard-height wall (room.wall_height) and drops
+  // the roof slab (room.has_roof=false) in EditorView's onChangeRoomType,
+  // which build3d.js already renders correctly per-room — no 3D engine
+  // change needed for the open, low-walled look of a real balcony.
+  {
+    id: 'balcony', label: 'Balcony', defaultW: 3, defaultH: 1.5, codeBased: false,
+    irc: { minW: 1.0, minH: 0.9 }, eu: { minW: 1.0, minH: 0.9 }, uae: { minW: 1.0, minH: 0.9 }
+  },
   {
     id: 'other', label: 'Other', defaultW: 3, defaultH: 3, codeBased: false,
     irc: { minW: 1.5, minH: 1.5 }, eu: { minW: 1.5, minH: 1.5 }, uae: { minW: 1.5, minH: 1.5 }
@@ -91,6 +103,12 @@ export const ROOM_TYPES = [
 
 export const DEFAULT_ROOM_TYPE_ID = 'other';
 export const DEFAULT_CODE_STANDARD = 'irc';
+
+// Guard/railing height a balcony's walls are set to when the room type is
+// switched to 'balcony' (see EditorView's onChangeRoomType) — meets the
+// common 36in (0.91m) residential guard minimum (e.g. IRC R312.1.2) with
+// some margin, well under the full 2.7m default wall_height.
+export const BALCONY_WALL_HEIGHT = 1.1;
 
 export function getRoomType(id, standard = DEFAULT_CODE_STANDARD) {
   const rt = ROOM_TYPES.find((r) => r.id === id) || ROOM_TYPES.find((r) => r.id === DEFAULT_ROOM_TYPE_ID);
