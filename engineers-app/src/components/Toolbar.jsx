@@ -64,6 +64,7 @@ const TOOLS = [
   { id: 'select', label: 'Select' },
   { id: 'room', label: 'Add Room' },
   { id: 'polygon', label: 'Add Polygon Room' },
+  { id: 'circle', label: 'Add Circle Room' },
   { id: 'wall', label: 'Add Wall' },
   { id: 'door', label: 'Add Door' },
   { id: 'window', label: 'Add Window' },
@@ -136,6 +137,12 @@ export default function Toolbar({
         {mode === 'polygon' && (
           <span style={{ fontSize: 12, color: '#6b7280' }}>
             {t('Tap to place each corner, then double-tap (or tap the first corner again) to finish')}
+          </span>
+        )}
+
+        {mode === 'circle' && (
+          <span style={{ fontSize: 12, color: '#6b7280' }}>
+            {t('Drag from the center to set the radius')}
           </span>
         )}
 
