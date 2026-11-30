@@ -101,6 +101,7 @@ export const AR = {
   'Balcony': 'بلكون',
   'Other': 'أخرى',
   'Min': 'الحد الأدنى',
+  'too small for this room type': 'أصغر من اللازم لهذا النوع من الغرف',
   'Width': 'العرض',
   'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
     'اضغط لوضع كل زاوية، ثم اضغط مرتين (أو اضغط على أول زاوية مجدداً) للإنهاء'
@@ -196,6 +197,7 @@ export const T = {
     'Balcony': 'Balkon',
     'Other': 'Sonstiges',
     'Min': 'Min.',
+    'too small for this room type': 'zu klein für diesen Raumtyp',
     'Width': 'Breite',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Tippen, um jede Ecke zu setzen, dann doppelt tippen (oder erneut auf die erste Ecke tippen), um abzuschließen'
@@ -289,6 +291,7 @@ export const T = {
     'Balcony': 'Balcón',
     'Other': 'Otro',
     'Min': 'Mín.',
+    'too small for this room type': 'demasiado pequeño para este tipo de habitación',
     'Width': 'Ancho',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Toca para colocar cada esquina, luego toca dos veces (o toca de nuevo la primera esquina) para terminar'
@@ -382,6 +385,7 @@ export const T = {
     'Balcony': 'Balkon',
     'Other': 'Diger',
     'Min': 'Min.',
+    'too small for this room type': 'bu oda turu icin cok kucuk',
     'Width': 'Genislik',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Her koseyi yerlestirmek icin dokun, bitirmek icin cift dokun (veya ilk koseye tekrar dokun)'
@@ -475,6 +479,7 @@ export const T = {
     'Balcony': 'Balcon',
     'Other': 'Autre',
     'Min': 'Min.',
+    'too small for this room type': 'trop petit pour ce type de pièce',
     'Width': 'Largeur',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Appuyez pour placer chaque coin, puis appuyez deux fois (ou appuyez à nouveau sur le premier coin) pour terminer'
@@ -568,6 +573,7 @@ export const T = {
     'Balcony': 'Balcone',
     'Other': 'Altro',
     'Min': 'Min.',
+    'too small for this room type': 'troppo piccolo per questo tipo di stanza',
     'Width': 'Larghezza',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Tocca per posizionare ogni angolo, poi tocca due volte (o tocca di nuovo il primo angolo) per terminare'
@@ -661,6 +667,7 @@ export const T = {
     'Balcony': 'Balkon',
     'Other': 'Drugoe',
     'Min': 'Min.',
+    'too small for this room type': 'slishkom malenkaya dlya etogo tipa komnaty',
     'Width': 'Shirina',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Nazhimayte, chtoby postavit kazhdyy ugol, zatem nazhmite dvazhdy (ili snova nazhmite na pervyy ugol), chtoby zavershit'
