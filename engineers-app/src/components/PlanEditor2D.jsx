@@ -27,6 +27,28 @@ const MIN_ROOM_SIZE = 1.5;
 const MIN_WALL_LENGTH = 0.3;
 const ROOM_COLORS = ['#cfd6cf', '#d8cfc2', '#c9d3df', '#dccfd6', '#cfd8d3'];
 
+// Same usable-size floor as a rectangular room (MIN_ROOM_SIZE is a side
+// length, this is a diameter), as a radius.
+const MIN_CIRCLE_RADIUS = MIN_ROOM_SIZE / 2;
+
+// A circular room is stored exactly like a free-form polygon room (same
+// `points` array, via onAddPolygonRoom/createPolygonRoom) — it's a regular
+// polygon with enough sides to read as round in the plan, 3D view, and
+// DXF/IFC export, none of which needed any new code to handle it. This is
+// a deliberate approximation (no true arc/circle entity anywhere in the
+// data model), the same tradeoff real BIM tools make when tessellating a
+// curved wall for rendering/export.
+const CIRCLE_SEGMENTS = 24;
+
+function circlePoints(cx, cy, radius) {
+  const points = [];
+  for (let i = 0; i < CIRCLE_SEGMENTS; i++) {
+    const angle = (i / CIRCLE_SEGMENTS) * Math.PI * 2;
+    points.push({ x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) });
+  }
+  return points;
+}
+
 export default function PlanEditor2D({
   rooms,       // ALL floors — height/stair calcs need the full list
   stairs,      // ALL floors
@@ -311,6 +333,16 @@ export default function PlanEditor2D({
       ctx.strokeRect(x * PPM, y * PPM, w * PPM, h * PPM);
       ctx.setLineDash([]);
     }
+    if (drag && drag.kind === 'new-circle') {
+      const radius = Math.max(MIN_CIRCLE_RADIUS, Math.hypot(drag.curX - drag.centerX, drag.curY - drag.centerY));
+      ctx.strokeStyle = '#c9a96e';
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(drag.centerX * PPM, drag.centerY * PPM, radius * PPM, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
   }
 
   useEffect(draw);
@@ -343,6 +375,12 @@ export default function PlanEditor2D({
 
     if (mode === 'wall') {
       dragRef.current = { kind: 'new-wall', startX: snap(cx), startY: snap(cy), curX: cx, curY: cy };
+      draw();
+      return;
+    }
+
+    if (mode === 'circle') {
+      dragRef.current = { kind: 'new-circle', centerX: snap(cx), centerY: snap(cy), curX: cx, curY: cy };
       draw();
       return;
     }
@@ -478,6 +516,12 @@ export default function PlanEditor2D({
       draw();
       return;
     }
+    if (drag.kind === 'new-circle') {
+      drag.curX = cx;
+      drag.curY = cy;
+      draw();
+      return;
+    }
     if (drag.kind === 'move-wall') {
       const dx = snap(cx - drag.offsetX), dy = snap(cy - drag.offsetY);
       if (dx === 0 && dy === 0) return;
@@ -551,6 +595,10 @@ export default function PlanEditor2D({
       if (length >= MIN_WALL_LENGTH) {
         onAddWall({ x1: drag.startX, y1: drag.startY, x2: drag.curX, y2: drag.curY, floor: activeFloor });
       }
+    }
+    if (drag && drag.kind === 'new-circle') {
+      const radius = Math.max(MIN_CIRCLE_RADIUS, snap(Math.hypot(drag.curX - drag.centerX, drag.curY - drag.centerY)));
+      onAddPolygonRoom(circlePoints(drag.centerX, drag.centerY, radius));
     }
     dragRef.current = null;
     draw();

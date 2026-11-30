@@ -64,6 +64,7 @@ const TOOLS = [
   { id: 'select', label: 'Select' },
   { id: 'room', label: 'Add Room' },
   { id: 'polygon', label: 'Add Polygon Room' },
+  { id: 'circle', label: 'Add Circle Room' },
   { id: 'wall', label: 'Add Wall' },
   { id: 'door', label: 'Add Door' },
   { id: 'window', label: 'Add Window' },
@@ -139,8 +140,23 @@ export default function Toolbar({
           </span>
         )}
 
+        {mode === 'circle' && (
+          <span style={{ fontSize: 12, color: '#6b7280' }}>
+            {t('Drag from the center to set the radius')}
+          </span>
+        )}
+
         {selectedRoom && (() => {
           const roomType = getRoomType(selectedRoom.room_type, standard);
+          // A free-form room (polygon or circle) has no gw/gh inputs to clamp
+          // the way a rectangular room's are (there's no single "resize" that
+          // makes sense for an arbitrary hand-drawn shape), so unlike a
+          // rectangular room it can't be silently bumped up to the type's
+          // minimum in onChangeRoomType — it's flagged instead, against its
+          // bounding box (already kept up to date for every free-form room,
+          // see createPolygonRoom/onMovePolygonRoom), the same two numbers a
+          // rectangular room's own W×H are checked against.
+          const belowMin = !!selectedRoom.points && (selectedRoom.gw < roomType.minW || selectedRoom.gh < roomType.minH);
           return (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginInlineStart: 12 }}>
               <select
@@ -179,11 +195,12 @@ export default function Toolbar({
                       style={{ width: 60, marginInlineStart: 4, padding: '4px 6px', borderRadius: 6, border: '1px solid #d1d5db' }}
                     />
                   </label>
-                  <span style={{ fontSize: 11, color: '#9ca3af' }}>
-                    {t('Min')} {roomType.minW}×{roomType.minH} m{roomType.codeBased ? ' (' + roomType.codeRef + ')' : ''}
-                  </span>
                 </>
               )}
+              <span style={{ fontSize: 11, color: belowMin ? '#b91c1c' : '#9ca3af', fontWeight: belowMin ? 700 : 400 }}>
+                {t('Min')} {roomType.minW}×{roomType.minH} m{roomType.codeBased ? ' (' + roomType.codeRef + ')' : ''}
+                {belowMin ? ' — ' + t('too small for this room type') : ''}
+              </span>
               <button type="button" style={btnStyle(false)} onClick={() => onDeleteRoom(selectedRoom.id)}>
                 {t('Delete Room')}
               </button>

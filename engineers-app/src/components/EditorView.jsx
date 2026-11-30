@@ -4,7 +4,7 @@ import PlanEditor2D from './PlanEditor2D.jsx';
 import Toolbar from './Toolbar.jsx';
 import PhotoRealModal from './PhotoRealModal.jsx';
 import { useProjectStore, createStair, createColumn, createWall } from '../state/projectStore.js';
-import { getRoomType } from '../lib/roomTypes.js';
+import { getRoomType, BALCONY_WALL_HEIGHT } from '../lib/roomTypes.js';
 import { exportPlanImage } from '../lib/exportPlan.js';
 import { exportFloorsToDxf } from '../lib/dxfExport.js';
 import { exportProjectToIfc } from '../lib/ifcExport.js';
@@ -229,6 +229,19 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
           if (!room.points) {
             patch.gw = Math.max(room.gw, roomType.minW);
             patch.gh = Math.max(room.gh, roomType.minH);
+          }
+          // A balcony is just a room with guard-height walls and no roof
+          // slab — build3d.js already renders both per-room via
+          // wall_height/has_roof, so no 3D code is needed for the open,
+          // railing-height look. Switching away from 'balcony' restores
+          // the normal full-height, roofed room (undefined wall_height
+          // falls back to the project default — see build3d.js).
+          if (roomTypeId === 'balcony') {
+            patch.has_roof = false;
+            patch.wall_height = BALCONY_WALL_HEIGHT;
+          } else if (room.room_type === 'balcony') {
+            patch.has_roof = true;
+            patch.wall_height = undefined;
           }
           actions.updateRoom(id, patch);
         }}

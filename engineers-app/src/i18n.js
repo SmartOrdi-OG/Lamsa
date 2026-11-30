@@ -51,6 +51,8 @@ export const AR = {
   'Reset camera': 'إعادة ضبط الكاميرا',
   'Untitled Project': 'مشروع بدون اسم',
   'Add Polygon Room': 'إضافة غرفة بشكل حر',
+  'Add Circle Room': 'إضافة غرفة دائرية',
+  'Drag from the center to set the radius': 'اسحب من المركز لتحديد نصف القطر',
   'Add Wall': 'إضافة جدار',
   'Delete Wall': 'حذف الجدار',
   'Add Stairs': 'إضافة سلالم',
@@ -96,8 +98,10 @@ export const AR = {
   'Hallway': 'ممر',
   'Closet': 'خزانة',
   'Garage': 'كراج',
+  'Balcony': 'بلكون',
   'Other': 'أخرى',
   'Min': 'الحد الأدنى',
+  'too small for this room type': 'أصغر من اللازم لهذا النوع من الغرف',
   'Width': 'العرض',
   'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
     'اضغط لوضع كل زاوية، ثم اضغط مرتين (أو اضغط على أول زاوية مجدداً) للإنهاء'
@@ -143,6 +147,8 @@ export const T = {
     'Reset camera': 'Kamera zurücksetzen',
     'Untitled Project': 'Unbenanntes Projekt',
     'Add Polygon Room': 'Freiform-Raum hinzufügen',
+    'Add Circle Room': 'Runden Raum hinzufügen',
+    'Drag from the center to set the radius': 'Vom Mittelpunkt ziehen, um den Radius festzulegen',
     'Add Wall': 'Wand hinzufügen',
     'Delete Wall': 'Wand löschen',
     'Add Stairs': 'Treppe hinzufügen',
@@ -188,8 +194,10 @@ export const T = {
     'Hallway': 'Flur',
     'Closet': 'Abstellraum',
     'Garage': 'Garage',
+    'Balcony': 'Balkon',
     'Other': 'Sonstiges',
     'Min': 'Min.',
+    'too small for this room type': 'zu klein für diesen Raumtyp',
     'Width': 'Breite',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Tippen, um jede Ecke zu setzen, dann doppelt tippen (oder erneut auf die erste Ecke tippen), um abzuschließen'
@@ -233,6 +241,8 @@ export const T = {
     'Reset camera': 'Restablecer cámara',
     'Untitled Project': 'Proyecto sin título',
     'Add Polygon Room': 'Añadir Habitación de Forma Libre',
+    'Add Circle Room': 'Añadir Habitación Circular',
+    'Drag from the center to set the radius': 'Arrastra desde el centro para definir el radio',
     'Add Wall': 'Añadir Pared',
     'Delete Wall': 'Eliminar Pared',
     'Add Stairs': 'Añadir Escaleras',
@@ -278,8 +288,10 @@ export const T = {
     'Hallway': 'Pasillo',
     'Closet': 'Armario',
     'Garage': 'Garaje',
+    'Balcony': 'Balcón',
     'Other': 'Otro',
     'Min': 'Mín.',
+    'too small for this room type': 'demasiado pequeño para este tipo de habitación',
     'Width': 'Ancho',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Toca para colocar cada esquina, luego toca dos veces (o toca de nuevo la primera esquina) para terminar'
@@ -323,6 +335,8 @@ export const T = {
     'Reset camera': 'Kamerayi sifirla',
     'Untitled Project': 'Isimsiz Proje',
     'Add Polygon Room': 'Serbest Sekilli Oda Ekle',
+    'Add Circle Room': 'Yuvarlak Oda Ekle',
+    'Drag from the center to set the radius': 'Yaricapi ayarlamak icin merkezden surukleyin',
     'Add Wall': 'Duvar Ekle',
     'Delete Wall': 'Duvari Sil',
     'Add Stairs': 'Merdiven Ekle',
@@ -368,8 +382,10 @@ export const T = {
     'Hallway': 'Koridor',
     'Closet': 'Dolap Odasi',
     'Garage': 'Garaj',
+    'Balcony': 'Balkon',
     'Other': 'Diger',
     'Min': 'Min.',
+    'too small for this room type': 'bu oda turu icin cok kucuk',
     'Width': 'Genislik',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Her koseyi yerlestirmek icin dokun, bitirmek icin cift dokun (veya ilk koseye tekrar dokun)'
@@ -413,6 +429,8 @@ export const T = {
     'Reset camera': 'Réinitialiser la caméra',
     'Untitled Project': 'Projet sans titre',
     'Add Polygon Room': 'Ajouter une pièce de forme libre',
+    'Add Circle Room': 'Ajouter une pièce circulaire',
+    'Drag from the center to set the radius': 'Faites glisser depuis le centre pour définir le rayon',
     'Add Wall': 'Ajouter un mur',
     'Delete Wall': 'Supprimer le mur',
     'Add Stairs': 'Ajouter un escalier',
@@ -458,8 +476,10 @@ export const T = {
     'Hallway': 'Couloir',
     'Closet': 'Placard',
     'Garage': 'Garage',
+    'Balcony': 'Balcon',
     'Other': 'Autre',
     'Min': 'Min.',
+    'too small for this room type': 'trop petit pour ce type de pièce',
     'Width': 'Largeur',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Appuyez pour placer chaque coin, puis appuyez deux fois (ou appuyez à nouveau sur le premier coin) pour terminer'
@@ -503,6 +523,8 @@ export const T = {
     'Reset camera': 'Reimposta fotocamera',
     'Untitled Project': 'Progetto senza titolo',
     'Add Polygon Room': 'Aggiungi Stanza a Forma Libera',
+    'Add Circle Room': 'Aggiungi Stanza Circolare',
+    'Drag from the center to set the radius': 'Trascina dal centro per impostare il raggio',
     'Add Wall': 'Aggiungi Muro',
     'Delete Wall': 'Elimina Muro',
     'Add Stairs': 'Aggiungi Scale',
@@ -548,8 +570,10 @@ export const T = {
     'Hallway': 'Corridoio',
     'Closet': 'Ripostiglio',
     'Garage': 'Garage',
+    'Balcony': 'Balcone',
     'Other': 'Altro',
     'Min': 'Min.',
+    'too small for this room type': 'troppo piccolo per questo tipo di stanza',
     'Width': 'Larghezza',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Tocca per posizionare ogni angolo, poi tocca due volte (o tocca di nuovo il primo angolo) per terminare'
@@ -593,6 +617,8 @@ export const T = {
     'Reset camera': 'Sbrosit kameru',
     'Untitled Project': 'Proekt bez nazvaniya',
     'Add Polygon Room': 'Dobavit Komnatu Svobodnoy Formy',
+    'Add Circle Room': 'Dobavit Kruglnuyu Komnatu',
+    'Drag from the center to set the radius': 'Potyanite ot tsentra, chtoby zadat radius',
     'Add Wall': 'Dobavit Stenu',
     'Delete Wall': 'Udalit Stenu',
     'Add Stairs': 'Dobavit Lestnitsu',
@@ -638,8 +664,10 @@ export const T = {
     'Hallway': 'Koridor',
     'Closet': 'Kladovaya',
     'Garage': 'Garazh',
+    'Balcony': 'Balkon',
     'Other': 'Drugoe',
     'Min': 'Min.',
+    'too small for this room type': 'slishkom malenkaya dlya etogo tipa komnaty',
     'Width': 'Shirina',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Nazhimayte, chtoby postavit kazhdyy ugol, zatem nazhmite dvazhdy (ili snova nazhmite na pervyy ugol), chtoby zavershit'
