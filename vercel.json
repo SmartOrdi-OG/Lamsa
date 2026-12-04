@@ -19,5 +19,11 @@
       "src": "/",
       "dest": "/lamsa-auth.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/status?cronAction=check_product_links",
+      "schedule": "0 3 * * *"
+    }
   ]
 }

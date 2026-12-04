@@ -1,4 +1,4 @@
-import { redis, getAllRatings, getRecentErrors, clearErrors, getGenerationCount, getTotalUserCount, saveDesignToHistory, addCredits, setEngineerEntitlement, getEngineerEntitlement, clearDesignHistory } from './_db.js';
+import { redis, getAllRatings, getRecentErrors, clearErrors, getGenerationCount, getTotalUserCount, saveDesignToHistory, addCredits, setEngineerEntitlement, getEngineerEntitlement, clearDesignHistory, listAllProductIds, getProduct, updateProductLinkStatus, saveProduct, deleteProduct } from './_db.js';
 import { requireSessionEmail, EMAIL_RE } from './_auth.js';
 import { stripe } from './_stripe.js';
 
@@ -23,6 +23,14 @@ export default async function handler(req, res) {
   // (see api/me.js and api/auth-login.js for the same reasoning). GET stays
   // the existing fal.ai status/result proxy untouched below.
   if (req.method === 'POST') return handleAdmin(req, res);
+
+  // Vercel Cron hits this GET route once a day (see vercel.json's `crons`),
+  // identified by its own query param rather than reusing request_id/mode
+  // below (which belong to the fal.ai status/result proxy) — same
+  // piggyback-on-an-existing-file reasoning as the admin POST branch above.
+  if (req.method === 'GET' && req.query.cronAction === 'check_product_links') {
+    return handleCheckProductLinks(req, res);
+  }
 
   console.log('[api/status] handler invoked, method:', req.method, 'query:', req.query);
 
@@ -214,6 +222,44 @@ async function handleAdmin(req, res) {
       return res.status(200).json({ ok: true, email: normalizedTarget });
     }
 
+    // Shopping catalog management — the admin page's "Shopping" tab. There's
+    // no separate serverless file for this (same 12-function cap reasoning
+    // as everything else in this handler); saveProduct/deleteProduct do all
+    // the real work (normalization, indexing), this just validates input.
+    if (view === 'products') {
+      const ids = await listAllProductIds();
+      const products = (await Promise.all(ids.map((id) => getProduct(id)))).filter(Boolean);
+      products.sort((a, b) => (a.category || '').localeCompare(b.category || '') || (a.country || '').localeCompare(b.country || ''));
+      return res.status(200).json({ products });
+    }
+
+    if (view === 'upsert_product') {
+      const { product } = req.body || {};
+      if (!product || typeof product !== 'object') return res.status(400).json({ error: 'product object is required' });
+      const required = ['category', 'country', 'name_en', 'product_url'];
+      const missing = required.filter((k) => !product[k]);
+      if (missing.length) return res.status(400).json({ error: 'Missing required field(s): ' + missing.join(', ') });
+      const saved = await saveProduct(product);
+      return res.status(200).json({ ok: true, product: saved });
+    }
+
+    if (view === 'delete_product') {
+      const { id } = req.body || {};
+      if (!id) return res.status(400).json({ error: 'id is required' });
+      const ok = await deleteProduct(id);
+      return res.status(200).json({ ok });
+    }
+
+    // One-off/idempotent seeding of a handful of clearly-marked placeholder
+    // products so the shopping-suggestions pipeline (api/generate.js's
+    // shop_suggestions action) can be exercised end-to-end before any real
+    // product data exists. Safe to call more than once — saveProduct upserts
+    // by id, so re-running just overwrites the same placeholder records.
+    if (view === 'seed_placeholder_catalog') {
+      const seeded = await seedPlaceholderCatalog();
+      return res.status(200).json({ ok: true, count: seeded.length, products: seeded });
+    }
+
     if (view === 'config') {
       const checks = await Promise.all([
         checkDatabase(),
@@ -235,6 +281,91 @@ async function handleAdmin(req, res) {
     return res.status(400).json({ error: 'Unknown view' });
   } catch (err) {
     console.error('[api/status admin] error:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+}
+
+// Fixed ids (not crypto.randomUUID()) so re-running this is a true no-op
+// upsert instead of accumulating duplicate placeholder rows on every call.
+// `store: 'PLACEHOLDER'` and the example.com links make these impossible to
+// mistake for real product data in the admin page or the shopping panel.
+const PLACEHOLDER_PRODUCTS = [
+  { id: 'placeholder-sofa-ae', category: 'sofa', color: 'beige', style: 'modern', name_ar: 'كنبة (بيانات تجريبية)', name_en: 'Sofa (placeholder)', price: 1499, currency: 'AED', country: 'AE' },
+  { id: 'placeholder-sofa-sa', category: 'sofa', color: 'beige', style: 'modern', name_ar: 'كنبة (بيانات تجريبية)', name_en: 'Sofa (placeholder)', price: 1499, currency: 'SAR', country: 'SA' },
+  { id: 'placeholder-coffee-table-ae', category: 'coffee_table', color: 'brown', style: 'scandinavian', name_ar: 'طاولة قهوة (بيانات تجريبية)', name_en: 'Coffee table (placeholder)', price: 349, currency: 'AED', country: 'AE' },
+  { id: 'placeholder-bed-sa', category: 'bed', color: 'white', style: 'minimalist', name_ar: 'سرير (بيانات تجريبية)', name_en: 'Bed (placeholder)', price: 2199, currency: 'SAR', country: 'SA' },
+  { id: 'placeholder-lamp-eu', category: 'lamp', color: 'black', style: 'industrial', name_ar: 'مصباح (بيانات تجريبية)', name_en: 'Lamp (placeholder)', price: 59, currency: 'EUR', country: 'EU' }
+];
+
+async function seedPlaceholderCatalog() {
+  const saved = [];
+  for (const p of PLACEHOLDER_PRODUCTS) {
+    const record = await saveProduct({
+      ...p,
+      store: 'PLACEHOLDER',
+      image_url: 'https://example.com/placeholder/' + p.id + '.jpg',
+      product_url: 'https://example.com/placeholder/' + p.id,
+      affiliate_url: null,
+      active: true,
+      last_checked: null
+    });
+    saved.push(record);
+  }
+  return saved;
+}
+
+// Run daily by Vercel Cron (vercel.json). Vercel injects
+// `Authorization: Bearer <CRON_SECRET>` on cron-triggered requests when
+// CRON_SECRET is set — checked here the same way ADMIN_PASSWORD gates the
+// admin POST branch above, so this route can't be hit by anyone who doesn't
+// already have that secret.
+async function handleCheckProductLinks(req, res) {
+  const CRON_SECRET = process.env.CRON_SECRET;
+  if (!CRON_SECRET) {
+    console.error('[api/status cron] CRON_SECRET not configured');
+    return res.status(500).json({ error: 'Cron not configured' });
+  }
+  const authHeader = req.headers.authorization || '';
+  if (authHeader !== 'Bearer ' + CRON_SECRET) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  if (!redis) return res.status(500).json({ error: 'Database not configured' });
+
+  try {
+    const ids = await listAllProductIds();
+    let checked = 0;
+    let markedInactive = 0;
+
+    for (const id of ids) {
+      const product = await getProduct(id);
+      if (!product || !product.product_url) continue;
+      checked++;
+
+      let isLive = false;
+      try {
+        // HEAD first (cheaper); some stores 405 on HEAD, so fall back to GET.
+        let r = await fetch(product.product_url, { method: 'HEAD', redirect: 'follow' });
+        if (r.status === 405) r = await fetch(product.product_url, { method: 'GET', redirect: 'follow' });
+        isLive = r.ok;
+      } catch (err) {
+        isLive = false;
+      }
+
+      if (isLive !== (product.active !== false)) {
+        await updateProductLinkStatus(id, isLive);
+        if (!isLive) markedInactive++;
+      } else {
+        // Still bump last_checked even when nothing changed, so the admin
+        // page can show when a healthy link was last verified.
+        await updateProductLinkStatus(id, product.active !== false);
+      }
+    }
+
+    console.log('[api/status cron] checked', checked, 'product link(s),', markedInactive, 'newly marked inactive');
+    return res.status(200).json({ ok: true, checked, markedInactive });
+  } catch (err) {
+    console.error('[api/status cron] check-product-links failed:', err.message);
     return res.status(500).json({ error: err.message });
   }
 }
