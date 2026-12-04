@@ -160,7 +160,7 @@ async function handleShopSuggestions(req, res) {
   const normalizedCountry = (country || 'EU').toUpperCase();
 
   try {
-    const cached = await getShopSuggestionsCache(image_url);
+    const cached = await getShopSuggestionsCache(image_url, normalizedCountry);
     if (cached) return res.status(200).json(cached);
 
     const items = await detectFurnitureItems(image_url);
@@ -180,7 +180,7 @@ async function handleShopSuggestions(req, res) {
     }
 
     const payload = { items: results };
-    await setShopSuggestionsCache(image_url, payload);
+    await setShopSuggestionsCache(image_url, normalizedCountry, payload);
     return res.status(200).json(payload);
   } catch (err) {
     console.error('[api/generate] shop_suggestions failed:', err.message);

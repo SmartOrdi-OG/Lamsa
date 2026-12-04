@@ -428,17 +428,17 @@ export async function updateProductLinkStatus(id, active) {
 // back to one generated design, without growing the keyspace forever.
 const SHOP_SUGGESTIONS_TTL = 60 * 60 * 24 * 60;
 
-function shopSuggestionsKey(imageUrl) {
-  const hash = crypto.createHash('sha1').update(imageUrl).digest('hex');
+function shopSuggestionsKey(imageUrl, country) {
+  const hash = crypto.createHash('sha1').update(imageUrl + '|' + country).digest('hex');
   return 'lamsa:shop-suggestions:' + hash;
 }
 
-export async function getShopSuggestionsCache(imageUrl) {
-  return redis.get(shopSuggestionsKey(imageUrl));
+export async function getShopSuggestionsCache(imageUrl, country) {
+  return redis.get(shopSuggestionsKey(imageUrl, country));
 }
 
-export async function setShopSuggestionsCache(imageUrl, data) {
-  await redis.set(shopSuggestionsKey(imageUrl), data, { ex: SHOP_SUGGESTIONS_TTL });
+export async function setShopSuggestionsCache(imageUrl, country, data) {
+  await redis.set(shopSuggestionsKey(imageUrl, country), data, { ex: SHOP_SUGGESTIONS_TTL });
 }
 
 // === Shopping: click tracking ===
