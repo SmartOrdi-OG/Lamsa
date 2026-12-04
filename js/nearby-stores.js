@@ -41,7 +41,7 @@
   function countryFromLocale(appLang) {
     var locale = navigator.language || navigator.userLanguage || 'en-US';
     var region = (locale.split('-')[1] || '').toUpperCase();
-    var known = ['AE', 'SA', 'KW', 'QA', 'OM', 'BH', 'GB', 'DE', 'FR', 'ES', 'IT'];
+    var known = ['AE', 'SA', 'KW', 'QA', 'OM', 'BH', 'GB', 'DE', 'AT', 'FR', 'ES', 'IT'];
     if (known.indexOf(region) !== -1) return region;
     return LANG_FALLBACK_COUNTRY[appLang] || 'EU';
   }
