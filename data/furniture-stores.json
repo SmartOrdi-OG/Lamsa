@@ -7,6 +7,7 @@
   "BH": { "name": "Bahrain", "nameAr": "البحرين", "stores": ["IKEA", "Home Centre", "Pan Emirates", "Homebox", "ACE Hardware", "Danube Home"] },
   "GB": { "name": "United Kingdom", "nameAr": "المملكة المتحدة", "stores": ["IKEA", "DFS", "Dunelm", "Made.com", "Homebase"] },
   "DE": { "name": "Germany", "nameAr": "ألمانيا", "stores": ["IKEA", "XXXLutz", "Poco", "Roller", "Mömax"] },
+  "AT": { "name": "Austria", "nameAr": "النمسا", "stores": ["IKEA", "XXXLutz", "Möbelix", "Kika", "Leiner"] },
   "FR": { "name": "France", "nameAr": "فرنسا", "stores": ["IKEA", "Conforama", "BUT", "Maisons du Monde"] },
   "ES": { "name": "Spain", "nameAr": "إسبانيا", "stores": ["IKEA", "Kave Home", "Conforama"] },
   "IT": { "name": "Italy", "nameAr": "إيطاليا", "stores": ["IKEA", "Mondo Convenienza", "Maisons du Monde"] },
