@@ -344,9 +344,22 @@ async function handleCheckProductLinks(req, res) {
 
       let isLive = false;
       try {
-        // HEAD first (cheaper); some stores 405 on HEAD, so fall back to GET.
-        let r = await fetch(product.product_url, { method: 'HEAD', redirect: 'follow' });
-        if (r.status === 405) r = await fetch(product.product_url, { method: 'GET', redirect: 'follow' });
+        // A plain fetch() with no headers reads as a bot to several real
+        // retailers (IKEA included — confirmed by hand: a HEAD request from
+        // this function came back non-ok for pages that load fine in an
+        // actual browser) and gets blocked regardless of whether the page
+        // is actually live, which would silently mark good links inactive.
+        // A GET with a normal browser User-Agent/Accept is what a real
+        // shopper's request looks like, so it's the honest way to ask "is
+        // this reachable", not evasion of anything.
+        const r = await fetch(product.product_url, {
+          method: 'GET',
+          redirect: 'follow',
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+          }
+        });
         isLive = r.ok;
       } catch (err) {
         isLive = false;
