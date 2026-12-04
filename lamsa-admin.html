@@ -119,6 +119,14 @@
   .err-stack.open { display: block; }
 
   .pw-wrap { flex: 1; position: relative; display: flex; }
+
+  #panel-products input:not([type="hidden"]) {
+    border: 1.5px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; font-family: inherit; font-size: 14px;
+    background: var(--card-2); color: var(--white);
+  }
+  .product-row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .product-row .inactive-badge { color: var(--error); font-weight: 700; font-size: 11px; }
 </style>
 </head>
 <body>
@@ -138,6 +146,7 @@
       <button class="tab" data-view="errors" onclick="switchTab('errors')">Errors</button>
       <button class="tab" data-view="config" onclick="switchTab('config')">Configuration</button>
       <button class="tab" data-view="credits" onclick="switchTab('credits')">Credits</button>
+      <button class="tab" data-view="products" onclick="switchTab('products')">Shopping</button>
       <button class="btn secondary" style="margin-inline-start:auto" onclick="loadView(currentView, true)">Refresh</button>
     </div>
 
@@ -178,6 +187,48 @@
         <div id="clearHistoryResult" style="margin-top:10px; font-size:14px; font-weight:700;"></div>
       </div>
     </div>
+
+    <div class="panel" id="panel-products">
+      <div class="list-item">
+        <div style="font-weight:700; margin-bottom:10px;" id="productFormTitle">Add product</div>
+        <input type="hidden" id="p_id">
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <input id="p_category" placeholder="category (e.g. sofa, coffee_table, bed)" style="flex:1; min-width:180px;">
+          <input id="p_country" placeholder="country (AE, SA, KW, QA, OM, BH, EU...)" style="width:220px;">
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+          <input id="p_color" placeholder="color">
+          <input id="p_style" placeholder="style (modern, classic...)">
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+          <input id="p_name_en" placeholder="name (English)" style="flex:1; min-width:180px;">
+          <input id="p_name_ar" placeholder="الاسم (عربي)" style="flex:1; min-width:180px;" dir="rtl">
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+          <input id="p_price" type="number" placeholder="price" style="width:120px;">
+          <input id="p_currency" placeholder="currency (AED, SAR, EUR...)" style="width:140px;">
+          <input id="p_store" placeholder="store name" style="flex:1; min-width:140px;">
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+          <input id="p_image_url" placeholder="image URL" style="flex:1; min-width:200px;">
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+          <input id="p_product_url" placeholder="product URL (where it's sold)" style="flex:1; min-width:200px;">
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+          <input id="p_affiliate_url" placeholder="affiliate URL (optional — used instead of product URL if set)" style="flex:1; min-width:200px;">
+        </div>
+        <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn" id="saveProductBtn" onclick="saveProduct()">Save product</button>
+          <button class="btn secondary" id="resetProductFormBtn" onclick="newProductForm()">New product</button>
+          <button class="btn secondary" id="seedPlaceholdersBtn" onclick="seedPlaceholders()">Seed 5 placeholder products</button>
+        </div>
+        <div id="productFormResult" style="margin-top:10px; font-size:14px; font-weight:700;"></div>
+        <div style="margin-top:8px; font-size:12px; color:var(--gray);">category/country are case-insensitive — stored lowercase/uppercase automatically. Products with "PLACEHOLDER" as the store are test data only, never shown to real users as a sale link — replace or delete them before relying on this catalog.</div>
+      </div>
+
+      <div id="productsListWrap" style="margin-top:16px;"><div class="loading">Loading…</div></div>
+    </div>
   </div>
 </div>
 
@@ -187,7 +238,12 @@
   // 'credits' is a static form, not a fetched view — marking it already
   // loaded keeps switchTab() from calling loadView('credits'), which would
   // just 400 ("Unknown view") against the admin endpoint.
-  var loaded = { ratings: false, errors: false, config: false, credits: true };
+  var loaded = { ratings: false, errors: false, config: false, credits: true, products: false };
+  // 'products' renders into its own sub-element (productsListWrap), not the
+  // whole panel — the panel also holds the persistent add/edit form above
+  // the list, which a plain panel.innerHTML reset (like every other view
+  // uses) would wipe out along with whatever the admin was mid-typing.
+  var LIST_TARGET_ID = { products: 'productsListWrap' };
 
   function escapeHtml(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -341,16 +397,17 @@
   }
 
   async function loadView(view, forceRefresh) {
-    var panel = document.getElementById('panel-' + view);
-    if (forceRefresh) panel.innerHTML = '<div class="loading">Loading…</div>';
+    var target = document.getElementById(LIST_TARGET_ID[view] || ('panel-' + view));
+    if (forceRefresh) target.innerHTML = '<div class="loading">Loading…</div>';
     try {
       var data = await callAdmin(view);
       loaded[view] = true;
       if (view === 'ratings') { lastRatingsData = data; renderRatings(data); }
       if (view === 'errors') renderErrors(data);
       if (view === 'config') renderConfig(data);
+      if (view === 'products') { lastProductsData = data; renderProducts(data); }
     } catch (e) {
-      panel.innerHTML = '<div class="empty">' + escapeHtml(e.message) + '</div>';
+      target.innerHTML = '<div class="empty">' + escapeHtml(e.message) + '</div>';
     }
   }
 
@@ -402,6 +459,147 @@
         '</div>';
     });
     panel.innerHTML = html;
+  }
+
+  var lastProductsData = null;
+
+  function renderProducts(data) {
+    var wrap = document.getElementById('productsListWrap');
+    var products = (data && data.products) || [];
+    if (!products.length) {
+      wrap.innerHTML = '<div class="empty">No products in the catalog yet — add one above, or seed placeholders to try the pipeline.</div>';
+      return;
+    }
+    var html = '';
+    products.forEach(function (p) {
+      var priceLine = (p.price != null ? p.price + ' ' + (p.currency || '') : '') + (p.store ? ' · ' + escapeHtml(p.store) : '');
+      html += '<div class="list-item product-row">' +
+        '<div style="min-width:0;">' +
+          '<div class="top" style="margin-bottom:2px;">' + escapeHtml(p.name_en || p.id) + (p.active === false ? ' <span class="inactive-badge">LINK DEAD</span>' : '') + '</div>' +
+          (p.name_ar ? '<div class="msg" dir="rtl">' + escapeHtml(p.name_ar) + '</div>' : '') +
+          '<div class="tags">' + escapeHtml(p.category || '') + ' · ' + escapeHtml(p.country || '') + ' · ' + escapeHtml(p.color || '') + ' · ' + escapeHtml(p.style || '') + '</div>' +
+          '<div class="tags">' + escapeHtml(priceLine) + '</div>' +
+          (p.product_url ? '<div class="tags"><a href="' + escapeHtml(p.product_url) + '" target="_blank" rel="noopener noreferrer" style="color:var(--gold);">' + escapeHtml(p.product_url) + '</a></div>' : '') +
+        '</div>' +
+        '<div style="display:flex; gap:6px; flex-shrink:0;">' +
+          '<button class="btn secondary" onclick="editProduct(\'' + p.id + '\')">Edit</button>' +
+          '<button class="btn secondary" onclick="deleteProductRow(\'' + p.id + '\')">Delete</button>' +
+        '</div>' +
+        '</div>';
+    });
+    wrap.innerHTML = html;
+  }
+
+  // Does not touch #productFormResult — called right after a successful
+  // save (to clear the form for the next entry) as well as from the "New
+  // product" button, and clobbering the just-shown "Saved" confirmation in
+  // the first case would defeat the point of showing it.
+  function resetProductForm() {
+    ['p_id', 'p_category', 'p_country', 'p_color', 'p_style', 'p_name_en', 'p_name_ar', 'p_price', 'p_currency', 'p_store', 'p_image_url', 'p_product_url', 'p_affiliate_url'].forEach(function (id) {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('productFormTitle').textContent = 'Add product';
+  }
+
+  function newProductForm() {
+    resetProductForm();
+    document.getElementById('productFormResult').textContent = '';
+  }
+
+  function editProduct(id) {
+    var products = (lastProductsData && lastProductsData.products) || [];
+    var p = products.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    document.getElementById('p_id').value = p.id || '';
+    document.getElementById('p_category').value = p.category || '';
+    document.getElementById('p_country').value = p.country || '';
+    document.getElementById('p_color').value = p.color || '';
+    document.getElementById('p_style').value = p.style || '';
+    document.getElementById('p_name_en').value = p.name_en || '';
+    document.getElementById('p_name_ar').value = p.name_ar || '';
+    document.getElementById('p_price').value = p.price != null ? p.price : '';
+    document.getElementById('p_currency').value = p.currency || '';
+    document.getElementById('p_store').value = p.store || '';
+    document.getElementById('p_image_url').value = p.image_url || '';
+    document.getElementById('p_product_url').value = p.product_url || '';
+    document.getElementById('p_affiliate_url').value = p.affiliate_url || '';
+    document.getElementById('productFormTitle').textContent = 'Edit product — ' + p.id;
+    document.getElementById('productFormResult').textContent = '';
+    document.getElementById('panel-products').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function saveProduct() {
+    var resultEl = document.getElementById('productFormResult');
+    var btn = document.getElementById('saveProductBtn');
+    resultEl.style.color = '';
+    resultEl.textContent = '';
+
+    var product = {
+      id: document.getElementById('p_id').value.trim() || undefined,
+      category: document.getElementById('p_category').value.trim(),
+      country: document.getElementById('p_country').value.trim(),
+      color: document.getElementById('p_color').value.trim(),
+      style: document.getElementById('p_style').value.trim(),
+      name_en: document.getElementById('p_name_en').value.trim(),
+      name_ar: document.getElementById('p_name_ar').value.trim(),
+      price: document.getElementById('p_price').value ? Number(document.getElementById('p_price').value) : undefined,
+      currency: document.getElementById('p_currency').value.trim(),
+      store: document.getElementById('p_store').value.trim(),
+      image_url: document.getElementById('p_image_url').value.trim(),
+      product_url: document.getElementById('p_product_url').value.trim(),
+      affiliate_url: document.getElementById('p_affiliate_url').value.trim() || null,
+      active: true
+    };
+    if (!product.category || !product.country || !product.name_en || !product.product_url) {
+      resultEl.style.color = 'var(--error)';
+      resultEl.textContent = 'category, country, name (English) and product URL are required.';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      var data = await callAdmin('upsert_product', { product: product });
+      resultEl.style.color = 'var(--success)';
+      resultEl.textContent = 'Saved — ' + data.product.name_en + ' (' + data.product.id + ').';
+      resetProductForm();
+      loadView('products', true);
+    } catch (e) {
+      resultEl.style.color = 'var(--error)';
+      resultEl.textContent = e.message || 'Failed';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save product';
+    }
+  }
+
+  async function deleteProductRow(id) {
+    if (!confirm('Delete this product from the catalog?')) return;
+    try {
+      await callAdmin('delete_product', { id: id });
+      loadView('products', true);
+    } catch (e) {
+      alert(e.message || 'Could not delete');
+    }
+  }
+
+  async function seedPlaceholders() {
+    var btn = document.getElementById('seedPlaceholdersBtn');
+    var resultEl = document.getElementById('productFormResult');
+    btn.disabled = true;
+    btn.textContent = 'Seeding…';
+    try {
+      var data = await callAdmin('seed_placeholder_catalog');
+      resultEl.style.color = 'var(--success)';
+      resultEl.textContent = 'Seeded ' + data.count + ' placeholder product(s).';
+      loadView('products', true);
+    } catch (e) {
+      resultEl.style.color = 'var(--error)';
+      resultEl.textContent = e.message || 'Failed';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Seed 5 placeholder products';
+    }
   }
 
   function renderConfig(data) {

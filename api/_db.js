@@ -359,10 +359,15 @@ function productsByCountryKey(country) {
 
 // Upserts a product (generates an id if the caller didn't supply one) and
 // (re)indexes it by category/country. Call again with the same id to update
-// an existing record — e.g. from the link-checker marking it inactive.
+// an existing record — e.g. from the link-checker marking it inactive, or
+// from the admin page editing a product's details. category/country are
+// normalized here so matching is never broken by inconsistent casing
+// between how a product was entered and how a detected item is queried.
 export async function saveProduct(product) {
   const id = product.id || crypto.randomUUID();
   const record = { ...product, id };
+  if (record.category) record.category = String(record.category).trim().toLowerCase();
+  if (record.country) record.country = String(record.country).trim().toUpperCase();
   await redis.set(productKey(id), record);
   await redis.sadd(PRODUCTS_ALL_KEY, id);
   if (record.category) await redis.sadd(productsByCategoryKey(record.category), id);
@@ -378,14 +383,31 @@ export async function listAllProductIds() {
   return redis.smembers(PRODUCTS_ALL_KEY);
 }
 
+// Removes a product entirely — from its own record and every index Set it
+// could be listed under. Used by the admin page to retire a bad/discontinued
+// entry (as opposed to updateProductLinkStatus, which just flips `active`).
+export async function deleteProduct(id) {
+  const existing = await getProduct(id);
+  if (!existing) return false;
+  await redis.srem(PRODUCTS_ALL_KEY, id);
+  if (existing.category) await redis.srem(productsByCategoryKey(existing.category), id);
+  if (existing.country) await redis.srem(productsByCountryKey(existing.country), id);
+  await redis.del(productKey(id));
+  return true;
+}
+
 // The actual matching step behind shop_suggestions: products that are both
 // the right kind of furniture AND sold in the shopper's country — color/style
-// scoring on top of this is done in-memory by the caller, not here.
+// scoring on top of this is done in-memory by the caller, not here. The
+// extra field check guards against a stale index entry (e.g. a product
+// whose category was edited without this function also cleaning up its old
+// index Set membership) silently resurfacing under a category/country it no
+// longer actually belongs to.
 export async function getProductsByCategoryAndCountry(category, country) {
   const ids = await redis.sinter(productsByCategoryKey(category), productsByCountryKey(country));
   if (!ids.length) return [];
   const products = await Promise.all(ids.map((id) => getProduct(id)));
-  return products.filter((p) => p && p.active !== false);
+  return products.filter((p) => p && p.active !== false && p.category === category && p.country === country);
 }
 
 // Called by the daily link-checker cron (api/status.js) — merges rather than

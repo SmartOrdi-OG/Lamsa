@@ -1,4 +1,4 @@
-import { redis, getAllRatings, getRecentErrors, clearErrors, getGenerationCount, getTotalUserCount, saveDesignToHistory, addCredits, setEngineerEntitlement, getEngineerEntitlement, clearDesignHistory, listAllProductIds, getProduct, updateProductLinkStatus, saveProduct } from './_db.js';
+import { redis, getAllRatings, getRecentErrors, clearErrors, getGenerationCount, getTotalUserCount, saveDesignToHistory, addCredits, setEngineerEntitlement, getEngineerEntitlement, clearDesignHistory, listAllProductIds, getProduct, updateProductLinkStatus, saveProduct, deleteProduct } from './_db.js';
 import { requireSessionEmail, EMAIL_RE } from './_auth.js';
 import { stripe } from './_stripe.js';
 
@@ -220,6 +220,34 @@ async function handleAdmin(req, res) {
       });
       console.log('[api/status admin] manually revoked Engineers access for', normalizedTarget);
       return res.status(200).json({ ok: true, email: normalizedTarget });
+    }
+
+    // Shopping catalog management — the admin page's "Shopping" tab. There's
+    // no separate serverless file for this (same 12-function cap reasoning
+    // as everything else in this handler); saveProduct/deleteProduct do all
+    // the real work (normalization, indexing), this just validates input.
+    if (view === 'products') {
+      const ids = await listAllProductIds();
+      const products = (await Promise.all(ids.map((id) => getProduct(id)))).filter(Boolean);
+      products.sort((a, b) => (a.category || '').localeCompare(b.category || '') || (a.country || '').localeCompare(b.country || ''));
+      return res.status(200).json({ products });
+    }
+
+    if (view === 'upsert_product') {
+      const { product } = req.body || {};
+      if (!product || typeof product !== 'object') return res.status(400).json({ error: 'product object is required' });
+      const required = ['category', 'country', 'name_en', 'product_url'];
+      const missing = required.filter((k) => !product[k]);
+      if (missing.length) return res.status(400).json({ error: 'Missing required field(s): ' + missing.join(', ') });
+      const saved = await saveProduct(product);
+      return res.status(200).json({ ok: true, product: saved });
+    }
+
+    if (view === 'delete_product') {
+      const { id } = req.body || {};
+      if (!id) return res.status(400).json({ error: 'id is required' });
+      const ok = await deleteProduct(id);
+      return res.status(200).json({ ok });
     }
 
     // One-off/idempotent seeding of a handful of clearly-marked placeholder
