@@ -93,8 +93,109 @@
     });
   }
 
+  // Fires a best-effort click-tracking beacon — never blocks or delays the
+  // outgoing navigation (the link's own href/target handle that natively).
+  function trackClick(productId) {
+    try {
+      fetch('/api/generate', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'track_click', productId: productId })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function productCardHtml(isAr, product) {
+    var name = isAr ? (product.name_ar || product.name_en) : (product.name_en || product.name_ar);
+    var priceLine = (product.price != null ? product.price + ' ' + (product.currency || '') : '') +
+      (product.store ? ' · ' + product.store : '');
+    var btnLabel = isAr ? 'عرض المنتج' : 'View product';
+    var url = product.affiliate_url || product.product_url;
+    return '<div class="shop-suggest-card">' +
+      (product.image_url ? '<img class="shop-suggest-card-img" src="' + product.image_url + '" alt="" loading="lazy">' : '') +
+      '<div class="shop-suggest-card-body">' +
+        '<div class="shop-suggest-card-name">' + name + '</div>' +
+        '<div class="shop-suggest-card-price">' + priceLine + '</div>' +
+      '</div>' +
+      '<a class="nearby-store-btn shop-suggest-card-btn" href="' + url + '" target="_blank" rel="noopener noreferrer" data-product-id="' + product.id + '">' + btnLabel + '</a>' +
+      '</div>';
+  }
+
+  // Renders a collapsed "Shop similar pieces" toggle above the generic
+  // Nearby Stores panel. The actual vision + catalog-matching call
+  // (api/generate.js's shop_suggestions action) only fires the first time
+  // the user expands this panel for a given result — never automatically
+  // after generation — so a design nobody looks twice at costs nothing
+  // beyond the one cached-forever lookup per image once someone does.
+  // options: { imageUrl, countryCode, lang }
+  function renderShopSuggestions(containerId, options) {
+    options = options || {};
+    var container = document.getElementById(containerId);
+    if (!container || !options.imageUrl) return;
+
+    var isAr = options.lang === 'ar';
+    var toggleIcon = window.icon ? window.icon('sofa') : '';
+    var toggleLabel = isAr ? 'اقترح لي منتجات مشابهة' : 'Suggest similar products';
+    var loadingLabel = isAr ? 'جاري البحث عن منتجات مشابهة…' : 'Looking for similar products…';
+    var emptyLabel = isAr ? 'لا توجد اقتراحات متاحة حالياً لهذا التصميم' : 'No suggestions available for this design yet';
+
+    container.innerHTML =
+      '<div class="shop-suggest">' +
+        '<button type="button" class="shop-suggest-toggle">' + toggleIcon + ' <span>' + toggleLabel + '</span></button>' +
+        '<div class="shop-suggest-body" style="display:none"></div>' +
+      '</div>';
+
+    var toggleBtn = container.querySelector('.shop-suggest-toggle');
+    var body = container.querySelector('.shop-suggest-body');
+    var fetched = false;
+
+    toggleBtn.addEventListener('click', function () {
+      var isOpen = body.style.display !== 'none';
+      if (isOpen) {
+        body.style.display = 'none';
+        return;
+      }
+      body.style.display = 'block';
+      if (fetched) return;
+      fetched = true;
+
+      body.innerHTML = '<div class="shop-suggest-loading">' + loadingLabel + '</div>';
+
+      fetch('/api/generate', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'shop_suggestions', image_url: options.imageUrl, country: options.countryCode || 'EU' })
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          var items = (data && data.items) || [];
+          if (!items.length) {
+            body.innerHTML = '<div class="shop-suggest-empty">' + emptyLabel + '</div>';
+            return;
+          }
+          var groupsHtml = items.map(function (group) {
+            var cardsHtml = (group.products || []).map(function (p) { return productCardHtml(isAr, p); }).join('');
+            return '<div class="shop-suggest-group">' +
+              '<div class="shop-suggest-group-list">' + cardsHtml + '</div>' +
+              '</div>';
+          }).join('');
+          body.innerHTML = groupsHtml;
+          body.querySelectorAll('.shop-suggest-card-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () { trackClick(btn.getAttribute('data-product-id')); });
+          });
+        })
+        .catch(function (err) {
+          console.error('[nearby-stores] shop_suggestions failed:', err);
+          body.innerHTML = '<div class="shop-suggest-empty">' + emptyLabel + '</div>';
+        });
+    });
+  }
+
   window.NearbyStores = {
     render: render,
+    renderShopSuggestions: renderShopSuggestions,
     countryFromCurrency: countryFromCurrency,
     countryFromLocale: countryFromLocale
   };

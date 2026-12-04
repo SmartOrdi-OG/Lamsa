@@ -1,6 +1,12 @@
-import { redis, deductCredit, addCredits, ensureWelcomeCredit, incrementGenerationCount, logError } from './_db.js';
+import {
+  redis, deductCredit, addCredits, ensureWelcomeCredit, incrementGenerationCount, logError,
+  getShopSuggestionsCache, setShopSuggestionsCache, getProductsByCategoryAndCountry, trackProductClick
+} from './_db.js';
 import { requireSessionEmail } from './_auth.js';
 import { randomUUID } from 'crypto';
+import Anthropic from '@anthropic-ai/sdk';
+import { z } from 'zod';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 
 // Two-stage pipeline instead of two independent models racing on the same
 // source photo: Flux Kontext Pro (fast, cheap, consistent) does the first
@@ -74,10 +80,143 @@ async function submitToFal(FAL_API_KEY, url, body) {
   return data.request_id;
 }
 
+// === SHOPPING: furniture detection + catalog matching ===
+// Hard rule: the model only ever returns attributes (category/color/style),
+// never a URL or store name — those come exclusively from the real catalog
+// in Redis (see _db.js). An item with no catalog match is dropped from the
+// response rather than shown with a fake/placeholder link.
+const FurnitureItem = z.object({
+  category: z.string().describe('one general lowercase word, e.g. sofa, armchair, coffee_table, dining_table, bed, wardrobe, desk, bookshelf, lamp, rug, mirror, cabinet'),
+  color: z.string().describe('the dominant color, one or two words'),
+  style: z.string().describe('one general style word, e.g. modern, classic, scandinavian, industrial, minimalist')
+});
+const FurnitureDetection = z.object({ items: z.array(FurnitureItem).max(8) });
+
+const anthropic = process.env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
+
+async function detectFurnitureItems(imageUrl) {
+  const response = await anthropic.messages.parse({
+    model: 'claude-opus-5-5',
+    max_tokens: 2048,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'url', url: imageUrl } },
+        {
+          type: 'text',
+          text: 'Identify the distinct furniture and decor pieces visible in this room photo (sofas, chairs, tables, beds, storage, lighting, rugs, mirrors, etc). Do not include walls, floors, windows, doors, or anything you are not confident is actually visible. For each piece give only its category, dominant color, and style — nothing else.'
+        }
+      ]
+    }],
+    output_config: { format: zodOutputFormat(FurnitureDetection) }
+  });
+  return response.parsed_output ? response.parsed_output.items : [];
+}
+
+// Products are already filtered to (category, country) by the catalog query
+// — this just ranks that set by how well color/style match the detected
+// item, so a closer match surfaces first among several same-category
+// products for the same country.
+function rankProducts(item, products) {
+  const wantColor = (item.color || '').toLowerCase();
+  const wantStyle = (item.style || '').toLowerCase();
+  return products
+    .map((p) => {
+      let score = 0;
+      if ((p.color || '').toLowerCase() === wantColor) score += 2;
+      if ((p.style || '').toLowerCase() === wantStyle) score += 1;
+      return { product: p, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+    .map((entry) => entry.product);
+}
+
+// Public-safe product shape for the frontend — never leaks internal fields
+// (active/last_checked bookkeeping) it has no use for.
+function toPublicProduct(p) {
+  return {
+    id: p.id,
+    name_ar: p.name_ar,
+    name_en: p.name_en,
+    price: p.price,
+    currency: p.currency,
+    store: p.store,
+    image_url: p.image_url,
+    product_url: p.product_url,
+    affiliate_url: p.affiliate_url || null
+  };
+}
+
+async function handleShopSuggestions(req, res) {
+  if (!redis) return res.status(500).json({ error: 'Database not configured' });
+  if (!anthropic) return res.status(500).json({ error: 'ANTHROPIC_API_KEY not configured' });
+
+  const normalizedEmail = await requireSessionEmail(req);
+  if (!normalizedEmail) return res.status(401).json({ error: 'Please log in', code: 'not_logged_in' });
+
+  const { image_url, country } = req.body || {};
+  if (!image_url) return res.status(400).json({ error: 'image_url is required' });
+  const normalizedCountry = (country || 'EU').toUpperCase();
+
+  try {
+    const cached = await getShopSuggestionsCache(image_url);
+    if (cached) return res.status(200).json(cached);
+
+    const items = await detectFurnitureItems(image_url);
+
+    const results = [];
+    for (const item of items) {
+      const candidates = await getProductsByCategoryAndCountry((item.category || '').toLowerCase(), normalizedCountry);
+      if (!candidates.length) continue; // no catalog match — drop the item, never show a fake link
+      const matched = rankProducts(item, candidates);
+      if (!matched.length) continue;
+      results.push({
+        category: item.category,
+        color: item.color,
+        style: item.style,
+        products: matched.map(toPublicProduct)
+      });
+    }
+
+    const payload = { items: results };
+    await setShopSuggestionsCache(image_url, payload);
+    return res.status(200).json(payload);
+  } catch (err) {
+    console.error('[api/generate] shop_suggestions failed:', err.message);
+    await logError('generate:shop_suggestions', err.message, err.stack);
+    return res.status(502).json({ error: err.message });
+  }
+}
+
+async function handleTrackClick(req, res) {
+  if (!redis) return res.status(500).json({ error: 'Database not configured' });
+  const normalizedEmail = await requireSessionEmail(req);
+  const { productId } = req.body || {};
+  if (!productId || typeof productId !== 'string') return res.status(400).json({ error: 'productId is required' });
+
+  try {
+    await trackProductClick(productId, { email: normalizedEmail || null });
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error('[api/generate] track_click failed:', err.message);
+    await logError('generate:track_click', err.message, err.stack);
+    return res.status(502).json({ error: err.message });
+  }
+}
+
 export default async function handler(req, res) {
   console.log('[api/generate] handler invoked, method:', req.method);
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  // Shopping actions are dispatched before the fal.ai/credit logic below —
+  // they share this file only because of Vercel's 12-function cap (see
+  // api/me.js for the same reasoning), not because they're part of the
+  // image-generation pipeline itself.
+  const { action } = req.body || {};
+  if (action === 'shop_suggestions') return handleShopSuggestions(req, res);
+  if (action === 'track_click') return handleTrackClick(req, res);
 
   const FAL_API_KEY = (process.env.FAL_API_KEY || '').trim().replace(/\s+/g, '');
   if (!FAL_API_KEY) {

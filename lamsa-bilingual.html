@@ -1068,6 +1068,29 @@
   }
   .nearby-store-btn:hover { background: var(--gold-dim); }
 
+  /* SHOP SUGGESTIONS (lazy-loaded, above Nearby Stores) */
+  .shop-suggest { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .shop-suggest-toggle {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; cursor: pointer; color: inherit;
+    font-family: 'Tajawal', sans-serif; font-size: 13.5px; font-weight: 700;
+  }
+  .shop-suggest-toggle:hover { border-color: var(--gold); }
+  .shop-suggest-body { margin-top: 14px; }
+  .shop-suggest-loading, .shop-suggest-empty { font-size: 12.5px; color: var(--gray); padding: 8px 2px; }
+  .shop-suggest-group-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  .shop-suggest-card {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .shop-suggest-card-img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+  .shop-suggest-card-body { flex: 1; min-width: 0; }
+  .shop-suggest-card-name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shop-suggest-card-price { font-size: 11.5px; color: var(--gray); margin-top: 2px; }
+  .shop-suggest-card-btn { flex-shrink: 0; }
+
   @keyframes bounce {
     0%, 80%, 100% { transform: scale(0); opacity: 0.3; }
     40% { transform: scale(1); opacity: 1; }
@@ -1922,6 +1945,7 @@
         <div class="dot"></div>
         <div class="dot"></div>
       </div>
+      <div id="shopSuggestContainer"></div>
       <div id="nearbyStoresContainer"></div>
     </div>
   </div>
@@ -4361,8 +4385,14 @@
           }
 
           if (window.NearbyStores) {
+            var nearbyCountryCode = NearbyStores.countryFromLocale(currentLang);
             NearbyStores.render('nearbyStoresContainer', {
-              countryCode: NearbyStores.countryFromLocale(currentLang),
+              countryCode: nearbyCountryCode,
+              lang: currentLang
+            });
+            NearbyStores.renderShopSuggestions('shopSuggestContainer', {
+              imageUrl: images[0].url,
+              countryCode: nearbyCountryCode,
               lang: currentLang
             });
           } else {
