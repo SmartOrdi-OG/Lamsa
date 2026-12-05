@@ -5,13 +5,13 @@
 (function (global) {
   var TABS = [
     { id: 'home', href: 'lamsa-bilingual.html', icon: 'home',
-      ar: 'الرئيسية', en: 'Home', de: 'Start', es: 'Inicio', tr: 'Ana Sayfa', fr: 'Accueil', it: 'Home', ru: 'Glavnaya' },
+      ar: 'الرئيسية', en: 'Home', de: 'Start', es: 'Inicio', tr: 'Ana Sayfa', fr: 'Accueil', it: 'Home', ru: 'Главная' },
     { id: 'explore', href: 'inspirations.html', icon: 'compass',
-      ar: 'استكشف', en: 'Explore', de: 'Entdecken', es: 'Explorar', tr: 'Kesfet', fr: 'Explorer', it: 'Esplora', ru: 'Obzor' },
+      ar: 'استكشف', en: 'Explore', de: 'Entdecken', es: 'Explorar', tr: 'Keşfet', fr: 'Explorer', it: 'Esplora', ru: 'Обзор' },
     { id: 'history', href: 'history.html', icon: 'clock',
-      ar: 'السجل', en: 'History', de: 'Verlauf', es: 'Historial', tr: 'Gecmis', fr: 'Historique', it: 'Cronologia', ru: 'Istoriya' },
+      ar: 'السجل', en: 'History', de: 'Verlauf', es: 'Historial', tr: 'Geçmiş', fr: 'Historique', it: 'Cronologia', ru: 'История' },
     { id: 'settings', href: 'settings.html', icon: 'gear',
-      ar: 'الإعدادات', en: 'Settings', de: 'Einstellungen', es: 'Ajustes', tr: 'Ayarlar', fr: 'Parametres', it: 'Impostazioni', ru: 'Nastroiki' }
+      ar: 'الإعدادات', en: 'Settings', de: 'Einstellungen', es: 'Ajustes', tr: 'Ayarlar', fr: 'Paramètres', it: 'Impostazioni', ru: 'Настройки' }
   ];
 
   function shellLang() {
