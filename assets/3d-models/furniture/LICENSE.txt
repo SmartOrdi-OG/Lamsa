@@ -36,9 +36,27 @@ https://creativecommons.org/publicdomain/zero/1.0/
 Free to use in personal and commercial projects, no attribution
 required. Original files were OBJ/MTL (no textures, flat vertex
 colors only); converted to GLB with obj2gltf for this project —
-geometry/materials unchanged, only the file container differs.
+geometry unchanged. The source Kd colors came out of Blender's OBJ
+exporter noticeably darker than they look in Blender itself, so each
+material's color was gamma-lifted (v ** (1/2.2)) after conversion to
+match; same correction applied to the Survival Pack's Tent.glb below.
 
 Window_Large1.glb, Window_Large2.glb, Window_Round3.glb,
 Window_Small1.glb and Window_Small3.glb are used for the door/window
 "Windows & Doors" step's window styles; Bathroom_Towel.glb is used
 for the "towel" furniture type.
+
+---
+
+Survival Pack
+Created/distributed by Quaternius (quaternius.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal and commercial projects, no attribution
+required. Same OBJ/MTL -> GLB conversion (obj2gltf) and color
+correction as the Ultimate House Interior Pack above.
+
+Only Tent.glb is included here, used for the "play tent" furniture
+type.
