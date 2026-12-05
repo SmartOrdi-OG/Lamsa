@@ -1396,6 +1396,11 @@
       });
       g.remove(placeholder);
       g.add(instance);
+      // This scene has no animation loop — the canvas only repaints when
+      // something explicitly renders it — so without this the swap above
+      // happens in the scene graph but never reaches the screen until some
+      // unrelated interaction (orbit, select) forces the next frame.
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
     }).catch(function (err) {
       console.error('[design-3d] furniture model failed to load, keeping box placeholder:', fileName, err);
     });
