@@ -1281,6 +1281,54 @@
     return ftex;
   }
 
+  // Walls were going straight from flat-shaded box to a PBR material with
+  // no map at all — unlike the floor (which already gets a real wood/
+  // marble/tile pattern a few lines up), so painted walls read as a dead
+  // flat color no matter how good the lighting is. A real painted wall
+  // still has faint roller/brush texture and uneven coverage; this fakes
+  // that with the same cached-canvas-texture approach as the fabric/floor
+  // maps above (tinted by the wall's own material.color, one map for
+  // every wall color instead of one per color).
+  var fp3dWallTextureCache = null;
+  function fp3dGetWallTexture() {
+    if (fp3dWallTextureCache) return fp3dWallTextureCache;
+    var size = 256;
+    var canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    // Broad, soft patches — the slow coverage variation real paint has.
+    for (var b = 0; b < 10; b++) {
+      var bv = 240 + Math.random() * 15;
+      ctx.fillStyle = 'rgba(' + bv + ',' + bv + ',' + bv + ',0.3)';
+      ctx.beginPath();
+      ctx.arc(Math.random() * size, Math.random() * size, 50 + Math.random() * 80, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Faint horizontal roller streaks.
+    ctx.strokeStyle = 'rgba(0,0,0,0.035)';
+    ctx.lineWidth = 1;
+    for (var r = 0; r < 60; r++) {
+      var ry = Math.random() * size;
+      ctx.beginPath();
+      ctx.moveTo(0, ry);
+      ctx.lineTo(size, ry + (Math.random() - 0.5) * 6);
+      ctx.stroke();
+    }
+    // Fine speckle so it isn't perfectly smooth up close.
+    for (var n = 0; n < 1400; n++) {
+      var v = 225 + Math.random() * 30;
+      ctx.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.15)';
+      ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+    }
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1.6, 1.6);
+    fp3dWallTextureCache = tex;
+    return tex;
+  }
+
   // Upgrades a flat-shaded MeshLambertMaterial to a PBR MeshStandardMaterial
   // (so it actually responds to the soft shadows/warm lighting below) and
   // turns on shadow casting/receiving — applied to every built mesh group
@@ -1289,14 +1337,15 @@
   // plates, glass) are left alone on purpose: those want a flat, unlit look.
   // `fabric`, when true, layers the shared woven-texture map onto the
   // upgraded material (tinted by its own color) for upholstered pieces.
-  function fp3dUpgradeMaterial(mesh, roughness, metalness, fabric) {
+  // `wallPaint`, when true, layers the roller-texture map above instead.
+  function fp3dUpgradeMaterial(mesh, roughness, metalness, fabric, wallPaint) {
     var m = mesh.material;
     if (!m || !(m instanceof THREE.MeshLambertMaterial)) return;
     mesh.material = new THREE.MeshStandardMaterial({
       color: m.color, roughness: (roughness !== undefined) ? roughness : 0.72,
       metalness: (metalness !== undefined) ? metalness : 0.04,
       transparent: m.transparent, opacity: m.opacity, side: m.side,
-      map: fabric ? fp3dGetFabricTexture() : null
+      map: fabric ? fp3dGetFabricTexture() : (wallPaint ? fp3dGetWallTexture() : null)
     });
   }
 
@@ -1315,10 +1364,10 @@
     return mesh;
   }
 
-  function fp3dPolish(obj, roughness, metalness, fabric) {
+  function fp3dPolish(obj, roughness, metalness, fabric, wallPaint) {
     obj.traverse(function(node) {
       if (node.isMesh) {
-        fp3dUpgradeMaterial(node, roughness, metalness, fabric);
+        fp3dUpgradeMaterial(node, roughness, metalness, fabric, wallPaint);
         node.castShadow = true;
         node.receiveShadow = true;
       }
@@ -3048,8 +3097,8 @@
     nWall.position.set(nWallOffset + nWallLen / 2, wallH / 2, 0);
     var wWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, wWallLen), wallMat);
     wWall.position.set(0, wallH / 2, wWallOffset + wWallLen / 2);
-    fp3dPolish(nWall, 0.88, 0);
-    fp3dPolish(wWall, 0.88, 0);
+    fp3dPolish(nWall, 0.88, 0, false, true);
+    fp3dPolish(wWall, 0.88, 0, false, true);
     scene.add(nWall);
     scene.add(wWall);
 
@@ -3079,7 +3128,7 @@
       extraWalls.push(fp3dBuildWallSeg(uGapLo, cutD, uGapHi, cutD, wallH, wallT, wallMat));
       extraWalls.push(fp3dBuildWallSeg(uGapHi, cutD, uGapHi, 0, wallH, wallT, wallMat));
     }
-    extraWalls.forEach(function(w) { fp3dPolish(w, 0.88, 0); scene.add(w); });
+    extraWalls.forEach(function(w) { fp3dPolish(w, 0.88, 0, false, true); scene.add(w); });
 
     var fpItemsList = opts.fpItems || [];
     fpItemsList.forEach(function(item) {
