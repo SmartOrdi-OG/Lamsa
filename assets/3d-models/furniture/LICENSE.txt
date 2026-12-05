@@ -10,3 +10,17 @@ Crediting Kenney / www.kenney.nl is appreciated but not required.
 Only a subset of the original 140-model pack is included here —
 see js/... (design-3d.html's FP3D_DEFS "model" fields) for which
 furniture types use which file.
+
+---
+
+Survival Kit (2.0)
+Created/distributed by Kenney (www.kenney.nl)
+
+License: Creative Commons Zero (CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal, educational and commercial projects.
+Crediting Kenney / www.kenney.nl is appreciated but not required.
+
+Only chest.glb (+ its Textures/colormap.png) is included here, used
+for the "storage trunk / storage chest" furniture type.
