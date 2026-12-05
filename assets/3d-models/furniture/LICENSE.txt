@@ -24,3 +24,97 @@ Crediting Kenney / www.kenney.nl is appreciated but not required.
 
 Only chest.glb (+ its Textures/colormap.png) is included here, used
 for the "storage trunk / storage chest" furniture type.
+
+---
+
+Ultimate House Interior Pack
+Created/distributed by Quaternius (quaternius.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal and commercial projects, no attribution
+required. Original files were OBJ/MTL (no textures, flat vertex
+colors only); converted to GLB with obj2gltf for this project —
+geometry unchanged. The source Kd colors came out of Blender's OBJ
+exporter noticeably darker than they look in Blender itself, so each
+material's color was gamma-lifted (v ** (1/2.2)) after conversion to
+match; same correction applied to the Survival Pack's Tent.glb below.
+
+Window_Large1.glb, Window_Large2.glb, Window_Round3.glb,
+Window_Small1.glb and Window_Small3.glb are used for the door/window
+"Windows & Doors" step's window styles; Bathroom_Towel.glb is used
+for the "towel" furniture type.
+
+---
+
+Survival Pack
+Created/distributed by Quaternius (quaternius.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal and commercial projects, no attribution
+required. Same OBJ/MTL -> GLB conversion (obj2gltf) and color
+correction as the Ultimate House Interior Pack above.
+
+Only Tent.glb is included here, used for the "play tent" furniture
+type.
+
+---
+
+Low poly household goods
+Created/distributed by samusaa (https://ko-fi.com/samusaa)
+Source: https://mastjie.itch.io/low-poly-household-goods
+
+License: Creative Commons Zero (CC0 1.0 Universal)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal, educational and commercial projects.
+Already shipped as .glb (no conversion needed).
+
+Only air_conditioner_01.glb is included here, used for the "AC Unit"
+wall item.
+
+---
+
+Low Poly Entryway & Hallway Furniture Pack - Free 3D Assets
+Copyright (c) 2026 reodesuxz (https://reodesuxz.itch.io)
+
+License (custom, NOT CC0/CC-BY — copied verbatim from the pack's own
+LICENSE.txt):
+
+  Permitted:
+  - Use in unlimited personal and commercial projects (games, apps,
+    films, renders, prototypes).
+  - Modify the assets for use in your projects.
+  - No attribution required (credit appreciated: "Low Poly Entryway &
+    Hallway Furniture Pack - Free 3D Assets by reodesuxz").
+
+  Not permitted:
+  - Reselling, sublicensing or redistributing the asset files, modified
+    or unmodified, as standalone assets or as part of another asset
+    pack or library.
+  - Using the assets to train or fine-tune AI models.
+
+Original files were OBJ/MTL (no textures, flat vertex colors only);
+converted to GLB with obj2gltf, same gamma-lift color correction as
+the Quaternius models above (Blender's OBJ export came out darker than
+intended here too).
+
+Only wall_clock.glb and picture_frame.glb are included here, used for
+the "Wall Clock" and "Wall Art" wall items respectively.
+
+Four more packs by the same creator (reodesuxz), same license terms
+exactly as above — "Low Poly Bathroom & Laundry Furniture Pack",
+"Low Poly Bedroom Furniture Pack Vol. 3", "Low Poly Kitchen Cabinets &
+Appliances Pack Vol. 2", and "Low Poly Bedroom & Bathroom Pack Vol. 2"
+— all free 3D assets from https://reodesuxz.itch.io. These four ship
+their own already-correct GLB exports (no OBJ conversion or color
+correction needed):
+
+  bidet.glb         — "Bidet" furniture type
+  dishwasher.glb    — "Dishwasher" furniture type
+  pedestal_fan.glb  — "Standing Fan" / "Floor Fan" furniture type
+  canopy_bed.glb    — "Canopy Bed" furniture type
+  platform_bed.glb  — "Platform Bed" furniture type

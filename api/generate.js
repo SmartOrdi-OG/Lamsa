@@ -16,6 +16,18 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 // image instead of two independent, sometimes unrelated, opinions.
 const FLUX_SUBMIT_URL = 'https://queue.fal.run/fal-ai/flux-pro/kontext';
 const NANO_SUBMIT_URL = 'https://queue.fal.run/fal-ai/nano-banana-pro/edit';
+// Depth-conditioned generation for the 3D Designer's "AI Photoreal Render"
+// only (design3d's depth_mode flag below) — unlike Kontext's img2img, which
+// edits the source pixels directly (so a low `strength` is the only thing
+// stopping it from redrawing the actual flat-shaded 3D screenshot into the
+// final look, capping how photoreal it can get), this model runs its own
+// depth estimation on the source image and generates a brand new image
+// conditioned on that depth map. Geometry/layout/furniture placement is
+// locked by the depth map, not by pixel similarity, so the prompt is free to
+// ask for fully reimagined materials/lighting without any drift risk to the
+// room layout itself. Same fal.ai "flux-pro" app as Kontext, so it polls
+// through the same APP_BASES.flux entry in api/status.js unchanged.
+const FLUX_DEPTH_SUBMIT_URL = 'https://queue.fal.run/fal-ai/flux-pro/v1/depth';
 
 function refineTokenKey(token) {
   return 'lamsa:refine:' + token;
@@ -41,6 +53,17 @@ function buildFluxBody({ prompt, image_url, count, guidance_scale, aspect_ratio,
     body.strength = strength;
   }
   return body;
+}
+
+function buildDepthBody({ prompt, control_image_url, count, guidance_scale }) {
+  return {
+    prompt,
+    control_image_url,
+    num_images: count,
+    guidance_scale,
+    output_format: 'jpeg',
+    safety_tolerance: '2'
+  };
 }
 
 function buildNanoBody({ prompt, image_url, count }) {
@@ -224,7 +247,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'FAL_API_KEY not configured' });
   }
 
-  const { prompt, image_url, num_images = 1, guidance_scale = 3.5, aspect_ratio, strength, refine_token, reference_image_url } = req.body;
+  const { prompt, image_url, num_images = 1, guidance_scale = 3.5, aspect_ratio, strength, refine_token, reference_image_url, depth_mode } = req.body;
   // '16:9' only makes sense as a default for the photo-less (planner-only)
   // path — forcing it onto an actual image edit was making Flux Kontext Pro
   // reframe the source photo into a different aspect ratio than it was
@@ -236,6 +259,7 @@ export default async function handler(req, res) {
   const effectiveAspectRatio = aspect_ratio || (image_url ? undefined : '16:9');
 
   if (!prompt) return res.status(400).json({ error: 'prompt is required' });
+  if (depth_mode && !image_url) return res.status(400).json({ error: 'image_url is required for depth_mode' });
 
   if (!redis) {
     console.error('[api/generate] Upstash Redis not configured');
@@ -348,12 +372,18 @@ export default async function handler(req, res) {
   // /api/status for completion, then calls back in here with a
   // refine_token once Flux's result is ready.
   const count = Math.max(1, Number(num_images) || 1);
-  const fluxBody = buildFluxBody({ prompt, image_url, count, guidance_scale, aspect_ratio: effectiveAspectRatio, strength });
-  console.log('[api/generate] submitting to flux:', JSON.stringify(fluxBody));
+  // depth_mode (design3d's AI Photoreal Render only — see FLUX_DEPTH_SUBMIT_URL
+  // above) swaps the submit target/body shape; every other tool's call keeps
+  // going through Kontext exactly as before.
+  const submitUrl = depth_mode ? FLUX_DEPTH_SUBMIT_URL : FLUX_SUBMIT_URL;
+  const fluxBody = depth_mode
+    ? buildDepthBody({ prompt, control_image_url: image_url, count, guidance_scale })
+    : buildFluxBody({ prompt, image_url, count, guidance_scale, aspect_ratio: effectiveAspectRatio, strength });
+  console.log('[api/generate] submitting to', depth_mode ? 'flux-depth' : 'flux', ':', JSON.stringify(fluxBody));
 
   let request_id;
   try {
-    request_id = await submitToFal(FAL_API_KEY, FLUX_SUBMIT_URL, fluxBody);
+    request_id = await submitToFal(FAL_API_KEY, submitUrl, fluxBody);
     await incrementGenerationCount(count);
   } catch (err) {
     console.error('[api/generate] flux submit failed:', err.message);

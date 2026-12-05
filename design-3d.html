@@ -70,12 +70,28 @@
     font-family: 'Tajawal', sans-serif; cursor: pointer; white-space: nowrap; transition: all 0.2s;
   }
   .nav-logout:hover { border-color: var(--gold); color: var(--gold); }
-  .lang-toggle-btn {
+  .lang-dropdown { position: relative; }
+  .lang-selected {
     background: transparent; border: 1px solid var(--border); color: var(--gray);
     padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;
-    font-family: 'Tajawal', sans-serif; cursor: pointer; white-space: nowrap; transition: all 0.2s;
+    cursor: pointer; display: flex; align-items: center; gap: 4px;
+    transition: all 0.2s; font-family: 'Tajawal', sans-serif; white-space: nowrap;
   }
-  .lang-toggle-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .lang-selected:hover { border-color: var(--gold); color: var(--gold); }
+  .lang-arrow { font-size: 10px; opacity: 0.6; }
+  .lang-menu {
+    display: none; position: absolute; top: calc(100% + 8px); right: 0;
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    overflow: hidden; min-width: 140px; z-index: 200; box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+  }
+  .lang-menu.open { display: block; animation: fadeDown 0.2s ease; }
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  .lang-option {
+    padding: 10px 16px; font-size: 13px; cursor: pointer; color: var(--light);
+    transition: all 0.15s; display: flex; align-items: center; gap: 8px;
+  }
+  .lang-option:hover { background: var(--gold-dim); color: var(--gold); }
+  .lang-option.active { color: var(--gold); font-weight: 700; }
   [dir="rtl"] .icon-svg.rtl-flip { transform: scaleX(-1); }
 
   .wrap { max-width: 680px; margin: 0 auto; padding: 100px 20px 60px; }
@@ -321,7 +337,21 @@
   </a>
   <div class="nav-right">
     <a class="back-link" href="lamsa-bilingual.html"><svg class="icon-svg rtl-flip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> <span data-en="Full Designer" data-ar="المصمم الكامل">Full Designer</span></a>
-    <button type="button" class="lang-toggle-btn" id="d3dLangToggleBtn" onclick="d3dToggleLang()">AR</button>
+    <div class="lang-dropdown" id="d3dLangDropdown">
+      <button type="button" class="lang-selected" onclick="d3dToggleLangMenu()">
+        <span id="d3dLangFlag">🇬🇧</span><span id="d3dLangCode">EN</span><span class="lang-arrow">▾</span>
+      </button>
+      <div class="lang-menu" id="d3dLangMenu">
+        <div class="lang-option" onclick="d3dSetLang('ar')">🇸🇦 العربية</div>
+        <div class="lang-option" onclick="d3dSetLang('en')">🇬🇧 English</div>
+        <div class="lang-option" onclick="d3dSetLang('de')">🇩🇪 Deutsch</div>
+        <div class="lang-option" onclick="d3dSetLang('es')">🇪🇸 Español</div>
+        <div class="lang-option" onclick="d3dSetLang('tr')">🇹🇷 Türkçe</div>
+        <div class="lang-option" onclick="d3dSetLang('fr')">🇫🇷 Français</div>
+        <div class="lang-option" onclick="d3dSetLang('it')">🇮🇹 Italiano</div>
+        <div class="lang-option" onclick="d3dSetLang('ru')">🇷🇺 Русский</div>
+      </div>
+    </div>
     <a class="nav-logout" href="lamsa-auth.html" id="navSignInBtn" style="display:none;text-decoration:none;" data-en="Sign In" data-ar="تسجيل الدخول">Sign In</a>
     <button type="button" class="nav-logout" onclick="logout()" id="navLogoutBtn" data-en="Log Out" data-ar="تسجيل الخروج">Log Out</button>
   </div>
@@ -707,13 +737,27 @@
   }
 
   // ═══════════════════════════════════════════════
-  // LANGUAGE (EN/AR) — mirrors the data-en/data-ar + setLang pattern used
-  // on the rest of the site (lamsa-bilingual.html, lamsa-auth.html), scoped
-  // down to just the two languages this page needs. Persisted so the choice
-  // made on the main app page carries over here, and vice versa.
+  // LANGUAGE (all 8 — ar/en/de/es/tr/fr/it/ru) — mirrors the data-en/data-ar
+  // + setLang/T[lang] pattern used on the rest of the site (lamsa-bilingual.
+  // html, lamsa-auth.html). Persisted under the SAME localStorage key the
+  // rest of the site uses, so the choice made on the main app page carries
+  // over here, and vice versa. Arabic still gets its own data-ar attribute
+  // (unchanged from before); the other 6 non-English languages fall back
+  // through D3D_I18N[lang] (keyed by the element's own data-en value),
+  // mirroring how the main site's T[lang] table works.
   // ═══════════════════════════════════════════════
   var D3D_LANG_KEY = 'lamsa_lang';
   var currentLang = 'en';
+  var D3D_LANGS = {
+    ar: { flag: '🇸🇦', code: 'ع', dir: 'rtl' },
+    en: { flag: '🇬🇧', code: 'EN', dir: 'ltr' },
+    de: { flag: '🇩🇪', code: 'DE', dir: 'ltr' },
+    es: { flag: '🇪🇸', code: 'ES', dir: 'ltr' },
+    tr: { flag: '🇹🇷', code: 'TR', dir: 'ltr' },
+    fr: { flag: '🇫🇷', code: 'FR', dir: 'ltr' },
+    it: { flag: '🇮🇹', code: 'IT', dir: 'ltr' },
+    ru: { flag: '🇷🇺', code: 'RU', dir: 'ltr' }
+  };
 
   // Everything rendered from JS rather than static markup (furniture/category
   // names, dynamic hints, popup titles) — static text uses data-en/data-ar
@@ -759,7 +803,1367 @@
     'Long-press the image and save it': 'اضغط مطوّلاً على الصورة واحفظها',
     'e.g. 20': 'مثلاً 20'
   };
-  function d3dTr(enText) { return (currentLang === 'ar' && D3D_AR[enText]) ? D3D_AR[enText] : enText; }
+
+  // de/es/tr/fr/it/ru translations for every data-en/d3dTr() string on this
+  // page (D3D_I18N_PLACEHOLDER filled in below this block).
+  var D3D_I18N = {
+    de: {
+      "3D Room Designer": "3D-Raumdesigner",
+      "AC Unit": "Klimaanlage",
+      "Arched": "Rundbogen",
+      "Area (sqm)": "Fläche (m²)",
+      "Armchair": "Sessel",
+      "Back": "Zurück",
+      "Bar Stool": "Barhocker",
+      "Barn Door": "Scheunentor",
+      "Bath Mat": "Badematte",
+      "Bathroom": "Badezimmer",
+      "Bathtub": "Badewanne",
+      "Bed": "Bett",
+      "Bedroom": "Schlafzimmer",
+      "Bench": "Sitzbank",
+      "Bidet": "Bidet",
+      "Black Modern": "Schwarz Modern",
+      "Black/Gold": "Schwarz/Gold",
+      "Blackout Panels": "Verdunkelungsvorhänge",
+      "Bookshelf": "Regal",
+      "Brass/Gold": "Messing/Gold",
+      "Build Room": "Raum erstellen",
+      "Build a free, instant 3D schematic of your room — no photo, no credit. Set the room's size, openings and finishes, then place the furniture and switches yourself, piece by piece, directly in the 3D view.": "Erstelle kostenlos und sofort ein 3D-Schema deines Raums — kein Foto, kein Guthaben nötig. Lege Raumgröße, Öffnungen und Oberflächen fest und platziere anschließend Möbel und Schalter selbst, Stück für Stück, direkt in der 3D-Ansicht.",
+      "Bunk Bed": "Etagenbett",
+      "Cabinet": "Schrank",
+      "Canopy Bed": "Himmelbett",
+      "Carpet": "Teppichboden",
+      "Casement": "Flügelfenster",
+      "Ceramic": "Keramikfliesen",
+      "Chair": "Stuhl",
+      "Chandelier": "Kronleuchter",
+      "Charcoal": "Anthrazit",
+      "Chesterfield Sofa": "Chesterfield-Sofa",
+      "Classic & Ornate": "Klassisch & Verziert",
+      "Classic Drapes": "Klassische Vorhänge",
+      "Classic Grid": "Klassisches Sprossenfenster",
+      "Classic Panel": "Klassische Füllungstür",
+      "Classic Toggle": "Klassischer Kippschalter",
+      "Clear All": "Alles löschen",
+      "Click a placed piece to select it, then rotate or delete it.": "Klicke auf ein platziertes Teil, um es auszuwählen, dann drehen oder löschen.",
+      "Click a wall edge to place, or switch to Remove and click a marker": "Klicke auf eine Wandkante zum Platzieren, oder wechsle zu Entfernen und klicke auf eine Markierung",
+      "Click a wall to place a": "Klicke auf eine Wand, um",
+      "Click inside the room to place a": "Klicke in den Raum, um",
+      "Coffee Table": "Couchtisch",
+      "Concrete": "Polierter Beton",
+      "Console Table": "Konsolentisch",
+      "Cool/Blue": "Kühl/Blau",
+      "Could not load the 3D viewer": "Der 3D-Viewer konnte nicht geladen werden",
+      "Curtains (optional)": "Vorhänge (optional)",
+      "Curved & Rounded": "Geschwungen & Rund",
+      "Curved Sofa": "Geschwungenes Sofa",
+      "Cut Depth:": "Ausschnitttiefe:",
+      "Cut Width:": "Ausschnittbreite:",
+      "Delete Selected": "Auswahl löschen",
+      "Desk": "Schreibtisch",
+      "Dining": "Essen",
+      "Dining Chair": "Esszimmerstuhl",
+      "Dining Room": "Esszimmer",
+      "Dining Table": "Esstisch",
+      "Dishwasher": "Spülmaschine",
+      "Display Cabinet": "Vitrine",
+      "Door": "Tür",
+      "Door Style (optional)": "Türstil (optional)",
+      "Double Vanity": "Doppelwaschtisch",
+      "Dresser": "Kommode",
+      "Dressing Table": "Schminktisch",
+      "Edit Selections": "Auswahl bearbeiten",
+      "Electrical": "Elektrik",
+      "Emerald Green": "Smaragdgrün",
+      "Finishes": "Oberflächen",
+      "Floor Lamp": "Stehlampe",
+      "Flooring Material": "Bodenmaterial",
+      "Flush Mount": "Flächenbündige Deckenleuchte",
+      "Freezer": "Gefrierschrank",
+      "French Doors": "Französische Türen",
+      "Fridge": "Kühlschrank",
+      "Full Designer": "Vollständiger Designer",
+      "Furniture Color (optional)": "Möbelfarbe (optional)",
+      "Furniture Shape (optional)": "Möbelform (optional)",
+      "Gap Depth:": "Lückentiefe:",
+      "Gap Width:": "Lückenbreite:",
+      "Glass Panel": "Glasfüllung",
+      "Green/Natural": "Grün/Natürlich",
+      "Home Office": "Büro",
+      "Indoor Plant": "Zimmerpflanze",
+      "Kids": "Kinder",
+      "Kids Bed": "Kinderbett",
+      "Kids Chair": "Kinderstuhl",
+      "Kids Room": "Kinderzimmer",
+      "Kids Wardrobe": "Kinderschrank",
+      "Kitchen": "Küche",
+      "Kitchen Island": "Kochinsel",
+      "L-Shaped Desk": "L-förmiger Schreibtisch",
+      "L-Shaped Sofa": "L-förmiges Sofa",
+      "Large Bed": "Großes Bett",
+      "Laundry Hamper": "Wäschekorb",
+      "Length:": "Länge:",
+      "Lighting Fixture (optional)": "Leuchtenstil (optional)",
+      "Living": "Wohnen",
+      "Living Room": "Wohnzimmer",
+      "Log Out": "Abmelden",
+      "Long-press the image and save it": "Bild lange gedrückt halten und speichern",
+      "Loveseat": "Zweisitzer-Sofa",
+      "Marble": "Marmor",
+      "Medicine Cabinet": "Medizinschrank",
+      "Microwave": "Mikrowelle",
+      "Mirror": "Spiegel",
+      "Modern Flush": "Modern Flächenbündig",
+      "Modern Large Pane": "Moderne Großscheibe",
+      "Mustard": "Senfgelb",
+      "My Room Design": "Mein Raumdesign",
+      "Navy Blue": "Marineblau",
+      "Neutral/Gray": "Neutral/Grau",
+      "Next": "Weiter",
+      "Night Light": "Nachtlicht",
+      "Nightstand": "Nachttisch",
+      "None": "Keines",
+      "Office": "Büro",
+      "Ottoman": "Polsterhocker",
+      "Oval Table": "Ovaler Tisch",
+      "Pantry Cabinet": "Vorratsschrank",
+      "Pendant": "Pendelleuchte",
+      "Pick a category, then a piece, then click inside the room to place it.": "Wähle eine Kategorie, dann ein Teil, und klicke dann in den Raum, um es zu platzieren.",
+      "Pink/Soft": "Rosa/Sanft",
+      "Platform Bed": "Plattformbett",
+      "Play Area": "Spielbereich",
+      "Play Tent": "Spielzelt",
+      "Pure White": "Reinweiß",
+      "Purple": "Violett",
+      "Recessed Spotlights": "Einbauspots",
+      "Recliner": "Relaxsessel",
+      "Red": "Rot",
+      "Remove": "Entfernen",
+      "Rocking Chair": "Schaukelstuhl",
+      "Roman Shades": "Raffrollos",
+      "Room Floor Plan": "Raumgrundriss",
+      "Room Shape": "Raumform",
+      "Room Size": "Raumgröße",
+      "Room Type": "Zimmertyp",
+      "Rotate ⟳": "Drehen ⟳",
+      "Round": "Rund",
+      "Round Bed": "Rundes Bett",
+      "Round Coffee Table": "Runder Couchtisch",
+      "Round Dining Table": "Runder Esstisch",
+      "Royal Blue": "Königsblau",
+      "Rug": "Teppich",
+      "Sage": "Salbeigrün",
+      "Select / Move": "Auswählen / Verschieben",
+      "Sharp & Angular": "Scharf & Kantig",
+      "Sheer Light": "Transparenter Vorhang",
+      "Shelf": "Wandregal",
+      "Shoe Cabinet": "Schuhschrank",
+      "Shower": "Dusche",
+      "Side Table": "Beistelltisch",
+      "Sideboard": "Sideboard",
+      "Sign In": "Anmelden",
+      "Sink": "Spüle",
+      "Skylight": "Dachfenster",
+      "Sleigh Bed": "Schlittenbett",
+      "Sliding": "Schiebefenster",
+      "Sliding/French": "Schiebe- / Flügeltür",
+      "Small Bed": "Kleines Bett",
+      "Sofa": "Sofa",
+      "Sofa Bed": "Schlafsofa",
+      "Standing Fan": "Standventilator",
+      "Stem Depth:": "Stegtiefe:",
+      "Stem Width:": "Stegbreite:",
+      "Storage Trunk": "Truhe",
+      "Stove": "Herd",
+      "Study Desk": "Lernschreibtisch",
+      "Switch": "Lichtschalter",
+      "Switch & Outlet Style (optional)": "Schalter- & Steckdosenstil (optional)",
+      "Swivel Chair": "Drehstuhl",
+      "TV": "Fernseher",
+      "TV Unit": "TV-Möbel",
+      "Table Lamp": "Tischlampe",
+      "Tap a wall below to mark a window or door, then pick a style for each.": "Tippe unten auf eine Wand, um ein Fenster oder eine Tür zu markieren, und wähle dann für jedes einen Stil.",
+      "Tap a wall below to mark where a window or door is": "Tippe unten auf eine Wand, um zu markieren, wo sich ein Fenster oder eine Tür befindet",
+      "Task Chair": "Bürostuhl",
+      "Tell us the room type and its dimensions.": "Sag uns den Raumtyp und seine Maße.",
+      "Terracotta": "Terrakotta",
+      "Tile": "Fliesen",
+      "Toilet": "Toilette",
+      "Towel Rail": "Handtuchhalter",
+      "Toy Box": "Spielzeugkiste",
+      "Toy Shelf": "Spielzeugregal",
+      "Track Lighting": "Lichtschiene",
+      "Trash Bin": "Mülleimer",
+      "U-Shaped Sofa": "U-förmiges Sofa",
+      "Vanity": "Waschtisch",
+      "Venetian Blinds": "Jalousien",
+      "Wall Art": "Wandbild",
+      "Wall Clock": "Wanduhr",
+      "Wall Color": "Wandfarbe",
+      "Wall Light": "Wandleuchte",
+      "Wall and floor finishes, plus the overall look of whatever furniture and switches you place yourself next.": "Wand- und Bodenoberflächen sowie der generelle Look für Möbel und Schalter, die du als Nächstes selbst platzierst.",
+      "Wardrobe": "Schrank",
+      "Warm/Wood": "Warm/Holz",
+      "Washing Machine": "Waschmaschine",
+      "Water Heater": "Warmwasserbereiter",
+      "White Flush": "Weiß Flächenbündig",
+      "Width:": "Breite:",
+      "Window": "Fenster",
+      "Window Style (optional)": "Fensterstil (optional)",
+      "Windows & Doors": "Fenster & Türen",
+      "Wingback Chair": "Ohrensessel",
+      "Wood/Parquet": "Holz/Parkett",
+      "Yellow": "Gelb",
+      "Your 3D Room": "Dein 3D-Raum",
+      "e.g. 20": "z.B. 20",
+      "m": "m",
+      "switch": "Lichtschalter",
+      "there.": "dort zu platzieren.",
+      "▭ Rectangle": "▭ Rechteck",
+      "◣ Diagonal": "◣ Diagonal",
+      "✕ Close": "✕ Schließen",
+      "✕ Exit Walk": "✕ Rundgang beenden",
+      "✨ AI Photoreal Render": "✨ KI-Fotorealistisches Rendering",
+      "⟲ Rotate": "⟲ Drehen",
+      "📐 L-Shaped": "📐 L-Form",
+      "📷 Save Image": "📷 Bild speichern",
+      "🔲 U-Shaped": "🔲 U-Form",
+      "🔳 T-Shaped": "🔳 T-Form",
+      "🚶 Walk Mode": "🚶 Rundgang-Modus"
+    },
+    es: {
+      "3D Room Designer": "Diseñador de Habitaciones 3D",
+      "AC Unit": "Aire Acondicionado",
+      "Arched": "Arqueada",
+      "Area (sqm)": "Área (m²)",
+      "Armchair": "Sillón",
+      "Back": "Atrás",
+      "Bar Stool": "Taburete de Bar",
+      "Barn Door": "Puerta Corredera Rústica",
+      "Bath Mat": "Alfombra de Baño",
+      "Bathroom": "Baño",
+      "Bathtub": "Bañera",
+      "Bed": "Cama",
+      "Bedroom": "Dormitorio",
+      "Bench": "Banco",
+      "Bidet": "Bidé",
+      "Black Modern": "Negro Moderno",
+      "Black/Gold": "Negro/Dorado",
+      "Blackout Panels": "Paneles Opacos",
+      "Bookshelf": "Estante",
+      "Brass/Gold": "Latón/Dorado",
+      "Build Room": "Crear Habitación",
+      "Build a free, instant 3D schematic of your room — no photo, no credit. Set the room's size, openings and finishes, then place the furniture and switches yourself, piece by piece, directly in the 3D view.": "Crea un esquema 3D instantáneo y gratuito de tu habitación — sin foto, sin crédito. Define el tamaño, las aberturas y los acabados, y luego coloca tú mismo el mobiliario y los interruptores, pieza por pieza, directamente en la vista 3D.",
+      "Bunk Bed": "Litera",
+      "Cabinet": "Gabinete",
+      "Canopy Bed": "Cama con Dosel",
+      "Carpet": "Moqueta",
+      "Casement": "Batiente",
+      "Ceramic": "Cerámica",
+      "Chair": "Silla",
+      "Chandelier": "Araña",
+      "Charcoal": "Carbón",
+      "Chesterfield Sofa": "Sofá Chesterfield",
+      "Classic & Ornate": "Clásico & Ornamentado",
+      "Classic Drapes": "Cortinas Clásicas",
+      "Classic Grid": "Rejilla Clásica",
+      "Classic Panel": "Panel Clásico",
+      "Classic Toggle": "Interruptor Clásico",
+      "Clear All": "Borrar Todo",
+      "Click a placed piece to select it, then rotate or delete it.": "Haz clic en una pieza colocada para seleccionarla, luego gírala o elimínala.",
+      "Click a wall edge to place, or switch to Remove and click a marker": "Haz clic en el borde de una pared para colocar, o cambia a Eliminar y haz clic en un marcador",
+      "Click a wall to place a": "Toca una pared para colocar",
+      "Click inside the room to place a": "Toca dentro de la habitación para colocar",
+      "Coffee Table": "Mesa de Centro",
+      "Concrete": "Hormigón pulido",
+      "Console Table": "Mesa Consola",
+      "Cool/Blue": "Frío/Azul",
+      "Could not load the 3D viewer": "No se pudo cargar el visor 3D",
+      "Curtains (optional)": "Cortinas (opcional)",
+      "Curved & Rounded": "Curvo & Redondeado",
+      "Curved Sofa": "Sofá Curvo",
+      "Cut Depth:": "Profundidad del Corte:",
+      "Cut Width:": "Ancho del Corte:",
+      "Delete Selected": "Eliminar Selección",
+      "Desk": "Escritorio",
+      "Dining": "Comedor",
+      "Dining Chair": "Silla de Comedor",
+      "Dining Room": "Comedor",
+      "Dining Table": "Mesa de Comedor",
+      "Dishwasher": "Lavavajillas",
+      "Display Cabinet": "Vitrina",
+      "Door": "Puerta",
+      "Door Style (optional)": "Estilo de Puerta (opcional)",
+      "Double Vanity": "Tocador Doble",
+      "Dresser": "Cómoda",
+      "Dressing Table": "Tocador",
+      "Edit Selections": "Editar Selecciones",
+      "Electrical": "Eléctrico",
+      "Emerald Green": "Verde Esmeralda",
+      "Finishes": "Acabados",
+      "Floor Lamp": "Lámpara de Pie",
+      "Flooring Material": "Material del Suelo",
+      "Flush Mount": "Plafón",
+      "Freezer": "Congelador",
+      "French Doors": "Puertas Francesas",
+      "Fridge": "Refrigerador",
+      "Full Designer": "Diseñador Completo",
+      "Furniture Color (optional)": "Color del Mobiliario (opcional)",
+      "Furniture Shape (optional)": "Forma del Mobiliario (opcional)",
+      "Gap Depth:": "Profundidad del Hueco:",
+      "Gap Width:": "Ancho del Hueco:",
+      "Glass Panel": "Panel de Vidrio",
+      "Green/Natural": "Verde/Natural",
+      "Home Office": "Oficina",
+      "Indoor Plant": "Planta de Interior",
+      "Kids": "Niños",
+      "Kids Bed": "Cama Infantil",
+      "Kids Chair": "Silla Infantil",
+      "Kids Room": "Cuarto de niños",
+      "Kids Wardrobe": "Armario Infantil",
+      "Kitchen": "Cocina",
+      "Kitchen Island": "Isla de Cocina",
+      "L-Shaped Desk": "Escritorio en L",
+      "L-Shaped Sofa": "Sofá en L",
+      "Large Bed": "Cama Grande",
+      "Laundry Hamper": "Cesto de Ropa",
+      "Length:": "Largo:",
+      "Lighting Fixture (optional)": "Lámpara de Techo (opcional)",
+      "Living": "Sala",
+      "Living Room": "Sala de estar",
+      "Log Out": "Cerrar sesión",
+      "Long-press the image and save it": "Mantén pulsada la imagen y guárdala",
+      "Loveseat": "Sofá de Dos Plazas",
+      "Marble": "Mármol",
+      "Medicine Cabinet": "Botiquín",
+      "Microwave": "Microondas",
+      "Mirror": "Espejo",
+      "Modern Flush": "Plano Moderno",
+      "Modern Large Pane": "Panel Grande Moderno",
+      "Mustard": "Mostaza",
+      "My Room Design": "Diseño de Mi Habitación",
+      "Navy Blue": "Azul Marino",
+      "Neutral/Gray": "Neutro/Gris",
+      "Next": "Siguiente",
+      "Night Light": "Luz Nocturna",
+      "Nightstand": "Mesita de Noche",
+      "None": "Ninguno",
+      "Office": "Oficina",
+      "Ottoman": "Otomana",
+      "Oval Table": "Mesa Ovalada",
+      "Pantry Cabinet": "Alacena",
+      "Pendant": "Lámpara Colgante",
+      "Pick a category, then a piece, then click inside the room to place it.": "Elige una categoría, luego una pieza, y haz clic dentro de la habitación para colocarla.",
+      "Pink/Soft": "Rosa/Suave",
+      "Platform Bed": "Cama Plataforma",
+      "Play Area": "Zona de juegos",
+      "Play Tent": "Tienda de Juegos",
+      "Pure White": "Blanco Puro",
+      "Purple": "Morado",
+      "Recessed Spotlights": "Focos Empotrados",
+      "Recliner": "Sillón Reclinable",
+      "Red": "Rojo",
+      "Remove": "Eliminar",
+      "Rocking Chair": "Mecedora",
+      "Roman Shades": "Estores Plegables",
+      "Room Floor Plan": "Plano de la Habitación",
+      "Room Shape": "Forma de la Habitación",
+      "Room Size": "Tamaño de la Habitación",
+      "Room Type": "Tipo de habitación",
+      "Rotate ⟳": "Girar ⟳",
+      "Round": "Redonda",
+      "Round Bed": "Cama Redonda",
+      "Round Coffee Table": "Mesa de Centro Redonda",
+      "Round Dining Table": "Mesa de Comedor Redonda",
+      "Royal Blue": "Azul Real",
+      "Rug": "Alfombra",
+      "Sage": "Salvia",
+      "Select / Move": "Seleccionar / Mover",
+      "Sharp & Angular": "Anguloso & Recto",
+      "Sheer Light": "Visillo Ligero",
+      "Shelf": "Estante",
+      "Shoe Cabinet": "Zapatero",
+      "Shower": "Ducha",
+      "Side Table": "Mesa Auxiliar",
+      "Sideboard": "Aparador",
+      "Sign In": "Iniciar sesión",
+      "Sink": "Fregadero",
+      "Skylight": "Claraboya",
+      "Sleigh Bed": "Cama Trineo",
+      "Sliding": "Corredera",
+      "Sliding/French": "Corredera/Francesa",
+      "Small Bed": "Cama Pequeña",
+      "Sofa": "Sofá",
+      "Sofa Bed": "Sofá cama",
+      "Standing Fan": "Ventilador de Pie",
+      "Stem Depth:": "Profundidad del Brazo:",
+      "Stem Width:": "Ancho del Brazo:",
+      "Storage Trunk": "Baúl de Almacenaje",
+      "Stove": "Estufa",
+      "Study Desk": "Escritorio de Estudio",
+      "Switch": "Interruptor",
+      "Switch & Outlet Style (optional)": "Estilo de Interruptores & Enchufes (opcional)",
+      "Swivel Chair": "Silla Giratoria",
+      "TV": "TV",
+      "TV Unit": "Mueble de TV",
+      "Table Lamp": "Lámpara de Mesa",
+      "Tap a wall below to mark a window or door, then pick a style for each.": "Toca una pared abajo para marcar una ventana o puerta, luego elige un estilo para cada una.",
+      "Tap a wall below to mark where a window or door is": "Toca una pared abajo para marcar dónde está una ventana o puerta",
+      "Task Chair": "Silla de Oficina",
+      "Tell us the room type and its dimensions.": "Indícanos el tipo de habitación y sus dimensiones.",
+      "Terracotta": "Terracota",
+      "Tile": "Baldosa",
+      "Toilet": "Aseo",
+      "Towel Rail": "Toallero",
+      "Toy Box": "Caja de Juguetes",
+      "Toy Shelf": "Estante de Juguetes",
+      "Track Lighting": "Riel de Luces",
+      "Trash Bin": "Cubo de Basura",
+      "U-Shaped Sofa": "Sofá en U",
+      "Vanity": "Tocador",
+      "Venetian Blinds": "Persianas Venecianas",
+      "Wall Art": "Cuadro Decorativo",
+      "Wall Clock": "Reloj de Pared",
+      "Wall Color": "Color de Pared",
+      "Wall Light": "Lámpara de Pared",
+      "Wall and floor finishes, plus the overall look of whatever furniture and switches you place yourself next.": "Acabados de paredes y suelo, además del aspecto general del mobiliario e interruptores que coloques a continuación.",
+      "Wardrobe": "Armario",
+      "Warm/Wood": "Cálido/Madera",
+      "Washing Machine": "Lavadora",
+      "Water Heater": "Calentador de Agua",
+      "White Flush": "Plano Blanco",
+      "Width:": "Ancho:",
+      "Window": "Ventana",
+      "Window Style (optional)": "Estilo de Ventana (opcional)",
+      "Windows & Doors": "Ventanas & Puertas",
+      "Wingback Chair": "Sillón Orejero",
+      "Wood/Parquet": "Madera/Parqué",
+      "Yellow": "Amarillo",
+      "Your 3D Room": "Tu Habitación 3D",
+      "e.g. 20": "p.ej. 20",
+      "m": "m",
+      "switch": "interruptor",
+      "there.": "allí.",
+      "▭ Rectangle": "▭ Rectángulo",
+      "◣ Diagonal": "◣ Diagonal",
+      "✕ Close": "✕ Cerrar",
+      "✕ Exit Walk": "✕ Salir del Modo Caminar",
+      "✨ AI Photoreal Render": "✨ Renderizado Fotorrealista con IA",
+      "⟲ Rotate": "⟲ Girar",
+      "📐 L-Shaped": "📐 Forma de L",
+      "📷 Save Image": "📷 Guardar Imagen",
+      "🔲 U-Shaped": "🔲 Forma de U",
+      "🔳 T-Shaped": "🔳 Forma de T",
+      "🚶 Walk Mode": "🚶 Modo Caminar"
+    },
+    tr: {
+      "3D Room Designer": "3D Oda Tasarımcısı",
+      "AC Unit": "Klima",
+      "Arched": "Kemerli",
+      "Area (sqm)": "Alan (m²)",
+      "Armchair": "Koltuk",
+      "Back": "Geri",
+      "Bar Stool": "Bar taburesi",
+      "Barn Door": "Ahır kapısı",
+      "Bath Mat": "Banyo paspası",
+      "Bathroom": "Banyo",
+      "Bathtub": "Küvet",
+      "Bed": "Yatak",
+      "Bedroom": "Yatak Odası",
+      "Bench": "Bank",
+      "Bidet": "Bide",
+      "Black Modern": "Siyah modern",
+      "Black/Gold": "Siyah/altın",
+      "Blackout Panels": "Karartma perde",
+      "Bookshelf": "Kitaplık",
+      "Brass/Gold": "Pirinç/altın",
+      "Build Room": "Odayı Oluştur",
+      "Build a free, instant 3D schematic of your room — no photo, no credit. Set the room's size, openings and finishes, then place the furniture and switches yourself, piece by piece, directly in the 3D view.": "Odanızın ücretsiz, anında 3D şemasını oluşturun — fotoğraf ya da kredi gerekmez. Odanın boyutunu, kapı ve pencerelerini, yüzeylerini seçin; ardından mobilya ve anahtarları kendiniz, parça parça, 3D görünüm içinde yerleştirin.",
+      "Bunk Bed": "Ranzalı yatak",
+      "Cabinet": "Saklama dolabı",
+      "Canopy Bed": "Baldakenli yatak",
+      "Carpet": "Halı",
+      "Casement": "Kanatlı pencere",
+      "Ceramic": "Seramik",
+      "Chair": "Sandalye",
+      "Chandelier": "Avize",
+      "Charcoal": "Antrasit",
+      "Chesterfield Sofa": "Chesterfield kanepe",
+      "Classic & Ornate": "Klasik ve süslü",
+      "Classic Drapes": "Klasik perde",
+      "Classic Grid": "Klasik ızgara",
+      "Classic Panel": "Klasik panel kapı",
+      "Classic Toggle": "Klasik anahtar",
+      "Clear All": "Tümünü Temizle",
+      "Click a placed piece to select it, then rotate or delete it.": "Yerleştirilmiş bir parçaya tıklayarak seçin, ardından döndürün veya silin.",
+      "Click a wall edge to place, or switch to Remove and click a marker": "Yerleştirmek için bir duvar kenarına tıklayın, ya da Kaldır moduna geçip bir işarete tıklayın",
+      "Click a wall to place a": "Duvara tıklayarak",
+      "Click inside the room to place a": "Yerleştirmek için odanın içine tıklayın:",
+      "Coffee Table": "Sehpa",
+      "Concrete": "Cilalı Beton",
+      "Console Table": "Konsol masa",
+      "Cool/Blue": "Serin/mavi",
+      "Could not load the 3D viewer": "3D görüntüleyici yüklenemedi",
+      "Curtains (optional)": "Perdeler (isteğe bağlı)",
+      "Curved & Rounded": "Kavisli ve yuvarlak",
+      "Curved Sofa": "Kavisli kanepe",
+      "Cut Depth:": "Kesim derinliği:",
+      "Cut Width:": "Kesim genişliği:",
+      "Delete Selected": "Seçiliyi Sil",
+      "Desk": "Çalışma masası",
+      "Dining": "Yemek",
+      "Dining Chair": "Yemek sandalyesi",
+      "Dining Room": "Yemek Odası",
+      "Dining Table": "Yemek masası",
+      "Dishwasher": "Bulaşık makinesi",
+      "Display Cabinet": "Vitrin",
+      "Door": "Kapı",
+      "Door Style (optional)": "Kapı stili (isteğe bağlı)",
+      "Double Vanity": "Çift lavabo",
+      "Dresser": "Şifonyer",
+      "Dressing Table": "Makyaj masası",
+      "Edit Selections": "Seçimleri Düzenle",
+      "Electrical": "Elektrik",
+      "Emerald Green": "Zümrüt yeşili",
+      "Finishes": "Yüzeyler",
+      "Floor Lamp": "Ayaklı lamba",
+      "Flooring Material": "Zemin malzemesi",
+      "Flush Mount": "Sıva üstü tavan lambası",
+      "Freezer": "Dondurucu",
+      "French Doors": "Fransız kapı",
+      "Fridge": "Buzdolabı",
+      "Full Designer": "Tam Tasarımcı",
+      "Furniture Color (optional)": "Mobilya rengi (isteğe bağlı)",
+      "Furniture Shape (optional)": "Mobilya şekli (isteğe bağlı)",
+      "Gap Depth:": "Boşluk derinliği:",
+      "Gap Width:": "Boşluk genişliği:",
+      "Glass Panel": "Cam panel",
+      "Green/Natural": "Yeşil/doğal",
+      "Home Office": "Ofis",
+      "Indoor Plant": "İç mekan bitkisi",
+      "Kids": "Çocuk",
+      "Kids Bed": "Çocuk yatağı",
+      "Kids Chair": "Çocuk sandalyesi",
+      "Kids Room": "Çocuk Odası",
+      "Kids Wardrobe": "Çocuk dolabı",
+      "Kitchen": "Mutfak",
+      "Kitchen Island": "Mutfak adası",
+      "L-Shaped Desk": "L şekilli çalışma masası",
+      "L-Shaped Sofa": "L koltuk",
+      "Large Bed": "Büyük yatak",
+      "Laundry Hamper": "Çamaşır sepeti",
+      "Length:": "Uzunluk:",
+      "Lighting Fixture (optional)": "Aydınlatma armatürü (isteğe bağlı)",
+      "Living": "Oturma",
+      "Living Room": "Oturma Odası",
+      "Log Out": "Çıkış Yap",
+      "Long-press the image and save it": "Resme uzun basıp kaydedin",
+      "Loveseat": "İki kişilik kanepe",
+      "Marble": "Mermer",
+      "Medicine Cabinet": "İlaç dolabı",
+      "Microwave": "Mikrodalga",
+      "Mirror": "Ayna",
+      "Modern Flush": "Modern düz kapı",
+      "Modern Large Pane": "Modern geniş cam",
+      "Mustard": "Hardal sarısı",
+      "My Room Design": "Oda Tasarımım",
+      "Navy Blue": "Lacivert",
+      "Neutral/Gray": "Nötr/gri",
+      "Next": "Ileri",
+      "Night Light": "Gece lambası",
+      "Nightstand": "Komodin",
+      "None": "Yok",
+      "Office": "Ofis",
+      "Ottoman": "Puf",
+      "Oval Table": "Oval masa",
+      "Pantry Cabinet": "Kiler dolabı",
+      "Pendant": "Sarkıt lamba",
+      "Pick a category, then a piece, then click inside the room to place it.": "Önce bir kategori, sonra bir parça seçin; ardından yerleştirmek için odanın içine tıklayın.",
+      "Pink/Soft": "Pembe/yumuşak",
+      "Platform Bed": "Platform yatak",
+      "Play Area": "Oyun Alanı",
+      "Play Tent": "Oyun çadırı",
+      "Pure White": "Saf beyaz",
+      "Purple": "Mor",
+      "Recessed Spotlights": "Gömme spot",
+      "Recliner": "Relax koltuk",
+      "Red": "Kırmızı",
+      "Remove": "Kaldır",
+      "Rocking Chair": "Sallanan sandalye",
+      "Roman Shades": "Roma perde",
+      "Room Floor Plan": "Oda kat planı",
+      "Room Shape": "Oda şekli",
+      "Room Size": "Oda boyutu",
+      "Room Type": "Oda Tipi",
+      "Rotate ⟳": "Döndür ⟳",
+      "Round": "Yuvarlak",
+      "Round Bed": "Yuvarlak yatak",
+      "Round Coffee Table": "Yuvarlak sehpa",
+      "Round Dining Table": "Yuvarlak yemek masası",
+      "Royal Blue": "Safir mavisi",
+      "Rug": "Yer halısı",
+      "Sage": "Adaçayı yeşili",
+      "Select / Move": "Seç / Taşı",
+      "Sharp & Angular": "Keskin ve köşeli",
+      "Sheer Light": "İnce tül perde",
+      "Shelf": "Raf",
+      "Shoe Cabinet": "Ayakkabılık",
+      "Shower": "Duş",
+      "Side Table": "Yan sehpa",
+      "Sideboard": "Servis dolabı",
+      "Sign In": "Giriş Yap",
+      "Sink": "Lavabo",
+      "Skylight": "Çatı penceresi",
+      "Sleigh Bed": "Kızak yatak",
+      "Sliding": "Sürme",
+      "Sliding/French": "Sürme/fransız",
+      "Small Bed": "Küçük yatak",
+      "Sofa": "Kanepe",
+      "Sofa Bed": "Kanepe Yatak",
+      "Standing Fan": "Ayaklı vantilatör",
+      "Stem Depth:": "Gövde derinliği:",
+      "Stem Width:": "Gövde genişliği:",
+      "Storage Trunk": "Saklama sandığı",
+      "Stove": "Ocak",
+      "Study Desk": "Ders çalışma masası",
+      "Switch": "Anahtar",
+      "Switch & Outlet Style (optional)": "Anahtar ve priz stili (isteğe bağlı)",
+      "Swivel Chair": "Dönel sandalye",
+      "TV": "Televizyon",
+      "TV Unit": "TV ünitesi",
+      "Table Lamp": "Masa lambası",
+      "Tap a wall below to mark a window or door, then pick a style for each.": "Aşağıdaki bir duvara dokunarak pencere veya kapı işaretleyin, sonra her biri için bir stil seçin.",
+      "Tap a wall below to mark where a window or door is": "Pencere veya kapının nerede olacağını işaretlemek için aşağıdaki bir duvara dokunun",
+      "Task Chair": "Ofis sandalyesi",
+      "Tell us the room type and its dimensions.": "Oda tipini ve boyutlarını bize söyleyin.",
+      "Terracotta": "Toprak Rengi",
+      "Tile": "Fayans",
+      "Toilet": "Tuvalet",
+      "Towel Rail": "Havluluk",
+      "Toy Box": "Oyuncak sandığı",
+      "Toy Shelf": "Oyuncak rafı",
+      "Track Lighting": "Ray spot",
+      "Trash Bin": "Çöp kutusu",
+      "U-Shaped Sofa": "U koltuk",
+      "Vanity": "Lavabo dolabı",
+      "Venetian Blinds": "Jaluzi",
+      "Wall Art": "Duvar tablosu",
+      "Wall Clock": "Duvar saati",
+      "Wall Color": "Duvar rengi",
+      "Wall Light": "Duvar aplik",
+      "Wall and floor finishes, plus the overall look of whatever furniture and switches you place yourself next.": "Duvar ve zemin yüzeyleri; ardından kendinizin yerleştireceği mobilya ve anahtarların genel görünümü.",
+      "Wardrobe": "Dolap",
+      "Warm/Wood": "Sıcak/ahşap",
+      "Washing Machine": "Çamaşır makinesi",
+      "Water Heater": "Su ısıtıcısı",
+      "White Flush": "Beyaz düz kapı",
+      "Width:": "Genişlik:",
+      "Window": "Pencere",
+      "Window Style (optional)": "Pencere stili (isteğe bağlı)",
+      "Windows & Doors": "Pencereler ve kapılar",
+      "Wingback Chair": "Kanatlı koltuk",
+      "Wood/Parquet": "Ahşap/parke",
+      "Yellow": "Sarı",
+      "Your 3D Room": "3D Odanız",
+      "e.g. 20": "örn. 20",
+      "m": "m",
+      "switch": "anahtar",
+      "there.": "yerleştirin.",
+      "▭ Rectangle": "▭ Dikdörtgen",
+      "◣ Diagonal": "◣ Çapraz",
+      "✕ Close": "✕ Kapat",
+      "✕ Exit Walk": "✕ Yürümeden Çık",
+      "✨ AI Photoreal Render": "✨ Yapay Zeka Gerçekçi Render",
+      "⟲ Rotate": "⟲ Döndür",
+      "📐 L-Shaped": "📐 L şekilli",
+      "📷 Save Image": "📷 Resmi Kaydet",
+      "🔲 U-Shaped": "🔲 U şekilli",
+      "🔳 T-Shaped": "🔳 T şekilli",
+      "🚶 Walk Mode": "🚶 Yürüme Modu"
+    },
+    fr: {
+      "3D Room Designer": "Concepteur de pièce 3D",
+      "AC Unit": "Climatiseur",
+      "Arched": "Arquée",
+      "Area (sqm)": "Surface (m²)",
+      "Armchair": "Fauteuil",
+      "Back": "Retour",
+      "Bar Stool": "Tabouret de bar",
+      "Barn Door": "Porte de grange",
+      "Bath Mat": "Tapis de bain",
+      "Bathroom": "Salle de bain",
+      "Bathtub": "Baignoire",
+      "Bed": "Lit",
+      "Bedroom": "Chambre",
+      "Bench": "Banc",
+      "Bidet": "Bidet",
+      "Black Modern": "Noire moderne",
+      "Black/Gold": "Noir/Or",
+      "Blackout Panels": "Rideaux occultants",
+      "Bookshelf": "Etagere",
+      "Brass/Gold": "Laiton/Or",
+      "Build Room": "Créer la pièce",
+      "Build a free, instant 3D schematic of your room — no photo, no credit. Set the room's size, openings and finishes, then place the furniture and switches yourself, piece by piece, directly in the 3D view.": "Créez gratuitement un schéma 3D instantané de votre pièce — sans photo, sans crédit. Définissez la taille, les ouvertures et les finitions de la pièce, puis placez vous-même le mobilier et les interrupteurs, élément par élément, directement dans la vue 3D.",
+      "Bunk Bed": "Lits superposes",
+      "Cabinet": "Meuble de rangement",
+      "Canopy Bed": "Lit à baldaquin",
+      "Carpet": "Moquette",
+      "Casement": "Battante",
+      "Ceramic": "Céramique",
+      "Chair": "Chaise",
+      "Chandelier": "Lustre",
+      "Charcoal": "Anthracite",
+      "Chesterfield Sofa": "Canapé Chesterfield",
+      "Classic & Ornate": "Classique et orné",
+      "Classic Drapes": "Rideaux classiques",
+      "Classic Grid": "Grille classique",
+      "Classic Panel": "Panneau classique",
+      "Classic Toggle": "Interrupteur classique",
+      "Clear All": "Tout effacer",
+      "Click a placed piece to select it, then rotate or delete it.": "Cliquez sur un élément placé pour le sélectionner, puis faites-le pivoter ou supprimez-le.",
+      "Click a wall edge to place, or switch to Remove and click a marker": "Cliquez sur le bord d'un mur pour placer, ou passez en mode Supprimer et cliquez sur un repère",
+      "Click a wall to place a": "Cliquez sur un mur pour y placer",
+      "Click inside the room to place a": "Cliquez à l'intérieur de la pièce pour placer",
+      "Coffee Table": "Table basse",
+      "Concrete": "Beton poli",
+      "Console Table": "Console",
+      "Cool/Blue": "Frais/Bleu",
+      "Could not load the 3D viewer": "Impossible de charger la visionneuse 3D",
+      "Curtains (optional)": "Rideaux (facultatif)",
+      "Curved & Rounded": "Courbé et arrondi",
+      "Curved Sofa": "Canapé courbé",
+      "Cut Depth:": "Profondeur de la découpe :",
+      "Cut Width:": "Largeur de la découpe :",
+      "Delete Selected": "Supprimer la sélection",
+      "Desk": "Bureau",
+      "Dining": "Salle à manger",
+      "Dining Chair": "Chaise de salle à manger",
+      "Dining Room": "Salle a manger",
+      "Dining Table": "Table à manger",
+      "Dishwasher": "Lave-vaisselle",
+      "Display Cabinet": "Vitrine",
+      "Door": "Porte",
+      "Door Style (optional)": "Style de porte (facultatif)",
+      "Double Vanity": "Double vasque",
+      "Dresser": "Commode",
+      "Dressing Table": "Coiffeuse",
+      "Edit Selections": "Modifier les choix",
+      "Electrical": "Électricité",
+      "Emerald Green": "Vert émeraude",
+      "Finishes": "Finitions",
+      "Floor Lamp": "Lampadaire",
+      "Flooring Material": "Revêtement de sol",
+      "Flush Mount": "Plafonnier",
+      "Freezer": "Congélateur",
+      "French Doors": "Portes-fenêtres",
+      "Fridge": "Réfrigérateur",
+      "Full Designer": "Concepteur complet",
+      "Furniture Color (optional)": "Couleur du mobilier (facultatif)",
+      "Furniture Shape (optional)": "Forme du mobilier (facultatif)",
+      "Gap Depth:": "Profondeur de l'ouverture :",
+      "Gap Width:": "Largeur de l'ouverture :",
+      "Glass Panel": "Panneau vitré",
+      "Green/Natural": "Vert/Naturel",
+      "Home Office": "Bureau",
+      "Indoor Plant": "Plante d'intérieur",
+      "Kids": "Enfants",
+      "Kids Bed": "Lit enfant",
+      "Kids Chair": "Chaise enfant",
+      "Kids Room": "Chambre enfants",
+      "Kids Wardrobe": "Armoire enfant",
+      "Kitchen": "Cuisine",
+      "Kitchen Island": "Îlot de cuisine",
+      "L-Shaped Desk": "Bureau en L",
+      "L-Shaped Sofa": "Canapé en L",
+      "Large Bed": "Grand lit",
+      "Laundry Hamper": "Panier à linge",
+      "Length:": "Longueur :",
+      "Lighting Fixture (optional)": "Luminaire (facultatif)",
+      "Living": "Salon",
+      "Living Room": "Salon",
+      "Log Out": "Deconnexion",
+      "Long-press the image and save it": "Appuyez longuement sur l'image pour l'enregistrer",
+      "Loveseat": "Causeuse",
+      "Marble": "Marbre",
+      "Medicine Cabinet": "Armoire à pharmacie",
+      "Microwave": "Micro-ondes",
+      "Mirror": "Miroir",
+      "Modern Flush": "Moderne lisse",
+      "Modern Large Pane": "Grand panneau moderne",
+      "Mustard": "Moutarde",
+      "My Room Design": "Mon design de pièce",
+      "Navy Blue": "Bleu marine",
+      "Neutral/Gray": "Neutre/Gris",
+      "Next": "Suivant",
+      "Night Light": "Veilleuse",
+      "Nightstand": "Table de chevet",
+      "None": "Aucun",
+      "Office": "Bureau",
+      "Ottoman": "Pouf",
+      "Oval Table": "Table ovale",
+      "Pantry Cabinet": "Garde-manger",
+      "Pendant": "Suspension",
+      "Pick a category, then a piece, then click inside the room to place it.": "Choisissez une catégorie, puis un élément, puis cliquez à l'intérieur de la pièce pour le placer.",
+      "Pink/Soft": "Rose/Doux",
+      "Platform Bed": "Lit plateforme",
+      "Play Area": "Espace jeux",
+      "Play Tent": "Tente de jeu",
+      "Pure White": "Blanc pur",
+      "Purple": "Violet",
+      "Recessed Spotlights": "Spots encastrés",
+      "Recliner": "Fauteuil inclinable",
+      "Red": "Rouge",
+      "Remove": "Supprimer",
+      "Rocking Chair": "Chaise à bascule",
+      "Roman Shades": "Stores bateau",
+      "Room Floor Plan": "Plan de la pièce",
+      "Room Shape": "Forme de la pièce",
+      "Room Size": "Taille de la pièce",
+      "Room Type": "Type de piece",
+      "Rotate ⟳": "Pivoter ⟳",
+      "Round": "Ronde",
+      "Round Bed": "Lit rond",
+      "Round Coffee Table": "Table basse ronde",
+      "Round Dining Table": "Table à manger ronde",
+      "Royal Blue": "Bleu roi",
+      "Rug": "Tapis",
+      "Sage": "Sauge",
+      "Select / Move": "Sélectionner / Déplacer",
+      "Sharp & Angular": "Épuré et anguleux",
+      "Sheer Light": "Voilage léger",
+      "Shelf": "Étagère",
+      "Shoe Cabinet": "Meuble à chaussures",
+      "Shower": "Douche",
+      "Side Table": "Table d'appoint",
+      "Sideboard": "Buffet",
+      "Sign In": "Connexion",
+      "Sink": "Évier",
+      "Skylight": "Fenêtre de toit",
+      "Sleigh Bed": "Lit traîneau",
+      "Sliding": "Coulissante",
+      "Sliding/French": "Coulissante/Française",
+      "Small Bed": "Petit lit",
+      "Sofa": "Canape",
+      "Sofa Bed": "Canape-lit",
+      "Standing Fan": "Ventilateur sur pied",
+      "Stem Depth:": "Profondeur du segment :",
+      "Stem Width:": "Largeur du segment :",
+      "Storage Trunk": "Coffre de rangement",
+      "Stove": "Cuisinière",
+      "Study Desk": "Bureau d'étude",
+      "Switch": "Interrupteur",
+      "Switch & Outlet Style (optional)": "Style d'interrupteur et de prise (facultatif)",
+      "Swivel Chair": "Chaise pivotante",
+      "TV": "Téléviseur",
+      "TV Unit": "Meuble TV",
+      "Table Lamp": "Lampe de table",
+      "Tap a wall below to mark a window or door, then pick a style for each.": "Touchez un mur ci-dessous pour marquer une fenêtre ou une porte, puis choisissez un style pour chacune.",
+      "Tap a wall below to mark where a window or door is": "Touchez un mur ci-dessous pour indiquer l'emplacement d'une fenêtre ou d'une porte",
+      "Task Chair": "Chaise de bureau",
+      "Tell us the room type and its dimensions.": "Indiquez-nous le type de pièce et ses dimensions.",
+      "Terracotta": "Terracotta",
+      "Tile": "Carrelage",
+      "Toilet": "Toilettes",
+      "Towel Rail": "Porte-serviettes",
+      "Toy Box": "Coffre à jouets",
+      "Toy Shelf": "Étagère à jouets",
+      "Track Lighting": "Rail de spots",
+      "Trash Bin": "Poubelle",
+      "U-Shaped Sofa": "Canapé en U",
+      "Vanity": "Meuble-vasque",
+      "Venetian Blinds": "Stores vénitiens",
+      "Wall Art": "Tableau mural",
+      "Wall Clock": "Horloge murale",
+      "Wall Color": "Couleur des murs",
+      "Wall Light": "Applique murale",
+      "Wall and floor finishes, plus the overall look of whatever furniture and switches you place yourself next.": "Finitions des murs et du sol, ainsi que l'aspect général du mobilier et des interrupteurs que vous placerez vous-même ensuite.",
+      "Wardrobe": "Armoire",
+      "Warm/Wood": "Chaud/Bois",
+      "Washing Machine": "Lave-linge",
+      "Water Heater": "Chauffe-eau",
+      "White Flush": "Blanche lisse",
+      "Width:": "Largeur :",
+      "Window": "Fenêtre",
+      "Window Style (optional)": "Style de fenêtre (facultatif)",
+      "Windows & Doors": "Fenêtres et portes",
+      "Wingback Chair": "Fauteuil à oreilles",
+      "Wood/Parquet": "Bois/Parquet",
+      "Yellow": "Jaune",
+      "Your 3D Room": "Votre pièce 3D",
+      "e.g. 20": "p.ex. 20",
+      "m": "m",
+      "switch": "interrupteur",
+      "there.": "là.",
+      "▭ Rectangle": "▭ Rectangle",
+      "◣ Diagonal": "◣ Diagonale",
+      "✕ Close": "✕ Fermer",
+      "✕ Exit Walk": "✕ Quitter la marche",
+      "✨ AI Photoreal Render": "✨ Rendu photoréaliste IA",
+      "⟲ Rotate": "⟲ Pivoter",
+      "📐 L-Shaped": "📐 Forme en L",
+      "📷 Save Image": "📷 Enregistrer l'image",
+      "🔲 U-Shaped": "🔲 Forme en U",
+      "🔳 T-Shaped": "🔳 Forme en T",
+      "🚶 Walk Mode": "🚶 Mode marche"
+    },
+    it: {
+      "3D Room Designer": "Designer 3D della Stanza",
+      "AC Unit": "Climatizzatore",
+      "Arched": "Ad Arco",
+      "Area (sqm)": "Area (m²)",
+      "Armchair": "Poltrona",
+      "Back": "Indietro",
+      "Bar Stool": "Sgabello da Bar",
+      "Barn Door": "Porta Scorrevole Rustica",
+      "Bath Mat": "Tappetino da Bagno",
+      "Bathroom": "Bagno",
+      "Bathtub": "Vasca da Bagno",
+      "Bed": "Letto",
+      "Bedroom": "Camera da letto",
+      "Bench": "Panca",
+      "Bidet": "Bidet",
+      "Black Modern": "Nero Moderno",
+      "Black/Gold": "Nero/Oro",
+      "Blackout Panels": "Pannelli Oscuranti",
+      "Bookshelf": "Libreria",
+      "Brass/Gold": "Ottone/Oro",
+      "Build Room": "Crea Stanza",
+      "Build a free, instant 3D schematic of your room — no photo, no credit. Set the room's size, openings and finishes, then place the furniture and switches yourself, piece by piece, directly in the 3D view.": "Crea gratis e all'istante uno schema 3D della tua stanza — senza foto, senza credito. Imposta le dimensioni, le aperture e le finiture della stanza, poi posiziona tu stesso l'arredamento e gli interruttori, pezzo per pezzo, direttamente nella vista 3D.",
+      "Bunk Bed": "Letto a castello",
+      "Cabinet": "Mobile",
+      "Canopy Bed": "Letto a Baldacchino",
+      "Carpet": "Moquette",
+      "Casement": "A Battente",
+      "Ceramic": "Ceramica",
+      "Chair": "Sedia",
+      "Chandelier": "Lampadario",
+      "Charcoal": "Antracite",
+      "Chesterfield Sofa": "Divano Chesterfield",
+      "Classic & Ornate": "Classico e Decorato",
+      "Classic Drapes": "Tende Classiche",
+      "Classic Grid": "Griglia Classica",
+      "Classic Panel": "Pannello Classico",
+      "Classic Toggle": "Interruttore Classico",
+      "Clear All": "Cancella Tutto",
+      "Click a placed piece to select it, then rotate or delete it.": "Clicca su un elemento posizionato per selezionarlo, poi ruotalo o eliminalo.",
+      "Click a wall edge to place, or switch to Remove and click a marker": "Clicca sul bordo di una parete per posizionare, oppure passa a Rimuovi e clicca su un indicatore",
+      "Click a wall to place a": "Clicca su una parete per posizionare",
+      "Click inside the room to place a": "Clicca dentro la stanza per posizionare",
+      "Coffee Table": "Tavolino da Caffè",
+      "Concrete": "Cemento lucidato",
+      "Console Table": "Consolle",
+      "Cool/Blue": "Freddo/Blu",
+      "Could not load the 3D viewer": "Impossibile caricare il visualizzatore 3D",
+      "Curtains (optional)": "Tende (opzionale)",
+      "Curved & Rounded": "Curvo e Arrotondato",
+      "Curved Sofa": "Divano Curvo",
+      "Cut Depth:": "Profondità Taglio:",
+      "Cut Width:": "Larghezza Taglio:",
+      "Delete Selected": "Elimina Selezionato",
+      "Desk": "Scrivania",
+      "Dining": "Pranzo",
+      "Dining Chair": "Sedia da Pranzo",
+      "Dining Room": "Sala da pranzo",
+      "Dining Table": "Tavolo da Pranzo",
+      "Dishwasher": "Lavastoviglie",
+      "Display Cabinet": "Vetrinetta",
+      "Door": "Porta",
+      "Door Style (optional)": "Stile Porta (opzionale)",
+      "Double Vanity": "Doppio Mobile Lavabo",
+      "Dresser": "Cassettiera",
+      "Dressing Table": "Toeletta",
+      "Edit Selections": "Modifica Selezioni",
+      "Electrical": "Elettrico",
+      "Emerald Green": "Verde Smeraldo",
+      "Finishes": "Finiture",
+      "Floor Lamp": "Lampada da Terra",
+      "Flooring Material": "Materiale del Pavimento",
+      "Flush Mount": "Plafoniera",
+      "Freezer": "Congelatore",
+      "French Doors": "Porte Finestre",
+      "Fridge": "Frigorifero",
+      "Full Designer": "Designer Completo",
+      "Furniture Color (optional)": "Colore Arredamento (opzionale)",
+      "Furniture Shape (optional)": "Forma Arredamento (opzionale)",
+      "Gap Depth:": "Profondità Apertura:",
+      "Gap Width:": "Larghezza Apertura:",
+      "Glass Panel": "Pannello in Vetro",
+      "Green/Natural": "Verde/Naturale",
+      "Home Office": "Ufficio",
+      "Indoor Plant": "Pianta da Interno",
+      "Kids": "Bambini",
+      "Kids Bed": "Letto per Bambini",
+      "Kids Chair": "Sedia per Bambini",
+      "Kids Room": "Camera bambini",
+      "Kids Wardrobe": "Armadio per Bambini",
+      "Kitchen": "Cucina",
+      "Kitchen Island": "Isola Cucina",
+      "L-Shaped Desk": "Scrivania a L",
+      "L-Shaped Sofa": "Divano a L",
+      "Large Bed": "Letto Matrimoniale",
+      "Laundry Hamper": "Cesto per la Biancheria",
+      "Length:": "Lunghezza:",
+      "Lighting Fixture (optional)": "Punto Luce (opzionale)",
+      "Living": "Soggiorno",
+      "Living Room": "Soggiorno",
+      "Log Out": "Esci",
+      "Long-press the image and save it": "Tieni premuto sull'immagine e salvala",
+      "Loveseat": "Divanetto a Due Posti",
+      "Marble": "Marmo",
+      "Medicine Cabinet": "Armadietto dei Medicinali",
+      "Microwave": "Microonde",
+      "Mirror": "Specchio",
+      "Modern Flush": "Liscia Moderna",
+      "Modern Large Pane": "Vetro Grande Moderno",
+      "Mustard": "Senape",
+      "My Room Design": "Il Design della Mia Stanza",
+      "Navy Blue": "Blu Navy",
+      "Neutral/Gray": "Neutro/Grigio",
+      "Next": "Avanti",
+      "Night Light": "Lucina Notturna",
+      "Nightstand": "Comodino",
+      "None": "Nessuno",
+      "Office": "Ufficio",
+      "Ottoman": "Pouf",
+      "Oval Table": "Tavolo Ovale",
+      "Pantry Cabinet": "Dispensa",
+      "Pendant": "Lampada a Sospensione",
+      "Pick a category, then a piece, then click inside the room to place it.": "Scegli una categoria, poi un elemento, quindi clicca dentro la stanza per posizionarlo.",
+      "Pink/Soft": "Rosa/Tenue",
+      "Platform Bed": "Letto a Piattaforma",
+      "Play Area": "Area giochi",
+      "Play Tent": "Tenda da Gioco",
+      "Pure White": "Bianco Puro",
+      "Purple": "Viola",
+      "Recessed Spotlights": "Faretti a Incasso",
+      "Recliner": "Poltrona Reclinabile",
+      "Red": "Rosso",
+      "Remove": "Rimuovi",
+      "Rocking Chair": "Sedia a Dondolo",
+      "Roman Shades": "Tende a Pacchetto",
+      "Room Floor Plan": "Planimetria della Stanza",
+      "Room Shape": "Forma della Stanza",
+      "Room Size": "Dimensioni della Stanza",
+      "Room Type": "Tipo di stanza",
+      "Rotate ⟳": "Ruota ⟳",
+      "Round": "Rotondo",
+      "Round Bed": "Letto Rotondo",
+      "Round Coffee Table": "Tavolino da Caffè Rotondo",
+      "Round Dining Table": "Tavolo da Pranzo Rotondo",
+      "Royal Blue": "Blu Reale",
+      "Rug": "Tappeto",
+      "Sage": "Salvia",
+      "Select / Move": "Seleziona / Sposta",
+      "Sharp & Angular": "Spigoloso e Angolare",
+      "Sheer Light": "Tenda Leggera",
+      "Shelf": "Mensola",
+      "Shoe Cabinet": "Scarpiera",
+      "Shower": "Doccia",
+      "Side Table": "Tavolino Laterale",
+      "Sideboard": "Credenza",
+      "Sign In": "Accedi",
+      "Sink": "Lavello",
+      "Skylight": "Lucernario",
+      "Sleigh Bed": "Letto a Slitta",
+      "Sliding": "Scorrevole",
+      "Sliding/French": "Scorrevole/Francese",
+      "Small Bed": "Letto Singolo",
+      "Sofa": "Divano",
+      "Sofa Bed": "Divano letto",
+      "Standing Fan": "Ventilatore a Piantana",
+      "Stem Depth:": "Profondità Ramo:",
+      "Stem Width:": "Larghezza Ramo:",
+      "Storage Trunk": "Baule Portaoggetti",
+      "Stove": "Fornello",
+      "Study Desk": "Scrivania da Studio",
+      "Switch": "Interruttore",
+      "Switch & Outlet Style (optional)": "Stile Interruttori e Prese (opzionale)",
+      "Swivel Chair": "Sedia Girevole",
+      "TV": "TV",
+      "TV Unit": "Mobile TV",
+      "Table Lamp": "Lampada da Tavolo",
+      "Tap a wall below to mark a window or door, then pick a style for each.": "Tocca una parete qui sotto per segnare una finestra o una porta, poi scegli uno stile per ciascuna.",
+      "Tap a wall below to mark where a window or door is": "Tocca una parete qui sotto per segnare dove si trova una finestra o una porta",
+      "Task Chair": "Sedia da Ufficio",
+      "Tell us the room type and its dimensions.": "Indicaci il tipo di stanza e le sue dimensioni.",
+      "Terracotta": "Terracotta",
+      "Tile": "Piastrelle",
+      "Toilet": "Bagno di servizio",
+      "Towel Rail": "Portasciugamani",
+      "Toy Box": "Baule dei Giocattoli",
+      "Toy Shelf": "Scaffale dei Giocattoli",
+      "Track Lighting": "Faretti su Binario",
+      "Trash Bin": "Pattumiera",
+      "U-Shaped Sofa": "Divano a U",
+      "Vanity": "Mobile Lavabo",
+      "Venetian Blinds": "Tapparelle Veneziane",
+      "Wall Art": "Quadro",
+      "Wall Clock": "Orologio da Parete",
+      "Wall Color": "Colore della Parete",
+      "Wall Light": "Applique",
+      "Wall and floor finishes, plus the overall look of whatever furniture and switches you place yourself next.": "Le finiture di pareti e pavimento, oltre all'aspetto generale dell'arredamento e degli interruttori che posizionerai tu stesso in seguito.",
+      "Wardrobe": "Armadio",
+      "Warm/Wood": "Caldo/Legno",
+      "Washing Machine": "Lavatrice",
+      "Water Heater": "Scaldabagno",
+      "White Flush": "Liscia Bianca",
+      "Width:": "Larghezza:",
+      "Window": "Finestra",
+      "Window Style (optional)": "Stile Finestra (opzionale)",
+      "Windows & Doors": "Finestre e Porte",
+      "Wingback Chair": "Poltrona a Orecchio",
+      "Wood/Parquet": "Legno/Parquet",
+      "Yellow": "Giallo",
+      "Your 3D Room": "La Tua Stanza 3D",
+      "e.g. 20": "es. 20",
+      "m": "m",
+      "switch": "interruttore",
+      "there.": "lì.",
+      "▭ Rectangle": "▭ Rettangolo",
+      "◣ Diagonal": "◣ Diagonale",
+      "✕ Close": "✕ Chiudi",
+      "✕ Exit Walk": "✕ Esci da Cammina",
+      "✨ AI Photoreal Render": "✨ Rendering Fotorealistico AI",
+      "⟲ Rotate": "⟲ Ruota",
+      "📐 L-Shaped": "📐 Forma a L",
+      "📷 Save Image": "📷 Salva Immagine",
+      "🔲 U-Shaped": "🔲 Forma a U",
+      "🔳 T-Shaped": "🔳 Forma a T",
+      "🚶 Walk Mode": "🚶 Modalità Cammina"
+    },
+    ru: {
+      "3D Room Designer": "3D-дизайнер комнаты",
+      "AC Unit": "Кондиционер",
+      "Arched": "Арочное",
+      "Area (sqm)": "Площадь (кв.м)",
+      "Armchair": "Кресло",
+      "Back": "Назад",
+      "Bar Stool": "Барный стул",
+      "Barn Door": "Амбарная дверь",
+      "Bath Mat": "Коврик для ванной",
+      "Bathroom": "Ванная комната",
+      "Bathtub": "Ванна",
+      "Bed": "Кровать",
+      "Bedroom": "Спальня",
+      "Bench": "Скамья",
+      "Bidet": "Биде",
+      "Black Modern": "Чёрная современная",
+      "Black/Gold": "Чёрный/золотой",
+      "Blackout Panels": "Светонепроницаемые шторы",
+      "Bookshelf": "Полка",
+      "Brass/Gold": "Латунь/золото",
+      "Build Room": "Создать комнату",
+      "Build a free, instant 3D schematic of your room — no photo, no credit. Set the room's size, openings and finishes, then place the furniture and switches yourself, piece by piece, directly in the 3D view.": "Создайте бесплатную мгновенную 3D-схему своей комнаты — без фото и без затрат кредитов. Укажите размер комнаты, проёмы и отделку, затем расставьте мебель и выключатели самостоятельно, предмет за предметом, прямо в 3D-виде.",
+      "Bunk Bed": "Ярусная кровать",
+      "Cabinet": "Шкафчик",
+      "Canopy Bed": "Кровать с балдахином",
+      "Carpet": "Ковёр",
+      "Casement": "Распашное",
+      "Ceramic": "Керамика",
+      "Chair": "Стул",
+      "Chandelier": "Люстра",
+      "Charcoal": "Угольно-серый",
+      "Chesterfield Sofa": "Диван Честерфилд",
+      "Classic & Ornate": "Классический и изысканный",
+      "Classic Drapes": "Классические портьеры",
+      "Classic Grid": "Классическая решётка",
+      "Classic Panel": "Классическая панель",
+      "Classic Toggle": "Классический выключатель",
+      "Clear All": "Очистить всё",
+      "Click a placed piece to select it, then rotate or delete it.": "Нажмите на размещённый предмет, чтобы выбрать его, затем поверните или удалите.",
+      "Click a wall edge to place, or switch to Remove and click a marker": "Нажмите на край стены, чтобы разместить, или переключитесь на «Удалить» и нажмите на метку",
+      "Click a wall to place a": "Нажмите на стену, чтобы разместить",
+      "Click inside the room to place a": "Нажмите внутри комнаты, чтобы разместить",
+      "Coffee Table": "Журнальный столик",
+      "Concrete": "Полированный бетон",
+      "Console Table": "Консольный столик",
+      "Cool/Blue": "Холодный/синий",
+      "Could not load the 3D viewer": "Не удалось загрузить 3D-просмотрщик",
+      "Curtains (optional)": "Шторы (по желанию)",
+      "Curved & Rounded": "Изогнутый и округлый",
+      "Curved Sofa": "Изогнутый диван",
+      "Cut Depth:": "Глубина выреза:",
+      "Cut Width:": "Ширина выреза:",
+      "Delete Selected": "Удалить выбранное",
+      "Desk": "Письменный стол",
+      "Dining": "Столовая",
+      "Dining Chair": "Стул для столовой",
+      "Dining Room": "Столовая",
+      "Dining Table": "Обеденный стол",
+      "Dishwasher": "Посудомоечная машина",
+      "Display Cabinet": "Витрина",
+      "Door": "Дверь",
+      "Door Style (optional)": "Стиль двери (по желанию)",
+      "Double Vanity": "Двойная раковина с тумбой",
+      "Dresser": "Комод",
+      "Dressing Table": "Туалетный столик",
+      "Edit Selections": "Изменить выбор",
+      "Electrical": "Электрика",
+      "Emerald Green": "Изумрудно-зелёный",
+      "Finishes": "Отделка",
+      "Floor Lamp": "Торшер",
+      "Flooring Material": "Материал пола",
+      "Flush Mount": "Накладной светильник",
+      "Freezer": "Морозильник",
+      "French Doors": "Французская дверь",
+      "Fridge": "Холодильник",
+      "Full Designer": "Полный дизайнер",
+      "Furniture Color (optional)": "Цвет мебели (по желанию)",
+      "Furniture Shape (optional)": "Форма мебели (по желанию)",
+      "Gap Depth:": "Глубина проёма:",
+      "Gap Width:": "Ширина проёма:",
+      "Glass Panel": "Стеклянная панель",
+      "Green/Natural": "Зелёный/натуральный",
+      "Home Office": "Кабинет",
+      "Indoor Plant": "Комнатное растение",
+      "Kids": "Детская",
+      "Kids Bed": "Детская кровать",
+      "Kids Chair": "Детский стул",
+      "Kids Room": "Детская",
+      "Kids Wardrobe": "Детский шкаф",
+      "Kitchen": "Кухня",
+      "Kitchen Island": "Кухонный остров",
+      "L-Shaped Desk": "Г-образный стол",
+      "L-Shaped Sofa": "Г-образный диван",
+      "Large Bed": "Большая кровать",
+      "Laundry Hamper": "Корзина для белья",
+      "Length:": "Длина:",
+      "Lighting Fixture (optional)": "Светильник (по желанию)",
+      "Living": "Гостиная",
+      "Living Room": "Гостиная",
+      "Log Out": "Выход",
+      "Long-press the image and save it": "Нажмите и удерживайте изображение, чтобы сохранить его",
+      "Loveseat": "Двухместный диван",
+      "Marble": "Мрамор",
+      "Medicine Cabinet": "Аптечный шкафчик",
+      "Microwave": "Микроволновая печь",
+      "Mirror": "Зеркало",
+      "Modern Flush": "Современная гладкая",
+      "Modern Large Pane": "Современное панорамное",
+      "Mustard": "Горчичный",
+      "My Room Design": "Дизайн моей комнаты",
+      "Navy Blue": "Тёмно-синий",
+      "Neutral/Gray": "Нейтральный/серый",
+      "Next": "Далее",
+      "Night Light": "Ночник",
+      "Nightstand": "Прикроватная тумба",
+      "None": "Нет",
+      "Office": "Кабинет",
+      "Ottoman": "Пуф",
+      "Oval Table": "Овальный стол",
+      "Pantry Cabinet": "Шкаф-кладовая",
+      "Pendant": "Подвесной светильник",
+      "Pick a category, then a piece, then click inside the room to place it.": "Выберите категорию, затем предмет, затем нажмите внутри комнаты, чтобы разместить его.",
+      "Pink/Soft": "Розовый/мягкий",
+      "Platform Bed": "Кровать-платформа",
+      "Play Area": "Игровая зона",
+      "Play Tent": "Игровая палатка",
+      "Pure White": "Чисто белый",
+      "Purple": "Фиолетовый",
+      "Recessed Spotlights": "Встроенные споты",
+      "Recliner": "Кресло-реклайнер",
+      "Red": "Красный",
+      "Remove": "Удалить",
+      "Rocking Chair": "Кресло-качалка",
+      "Roman Shades": "Римские шторы",
+      "Room Floor Plan": "План комнаты",
+      "Room Shape": "Форма комнаты",
+      "Room Size": "Размер комнаты",
+      "Room Type": "Тип комнаты",
+      "Rotate ⟳": "Повернуть ⟳",
+      "Round": "Круглое",
+      "Round Bed": "Круглая кровать",
+      "Round Coffee Table": "Круглый журнальный столик",
+      "Round Dining Table": "Круглый обеденный стол",
+      "Royal Blue": "Королевский синий",
+      "Rug": "Коврик",
+      "Sage": "Шалфейный",
+      "Select / Move": "Выбрать / переместить",
+      "Sharp & Angular": "Острый и угловатый",
+      "Sheer Light": "Лёгкий тюль",
+      "Shelf": "Полка",
+      "Shoe Cabinet": "Обувной шкаф",
+      "Shower": "Душ",
+      "Side Table": "Приставной столик",
+      "Sideboard": "Буфет",
+      "Sign In": "Вход",
+      "Sink": "Раковина",
+      "Skylight": "Мансардное окно",
+      "Sleigh Bed": "Кровать-санки",
+      "Sliding": "Раздвижное",
+      "Sliding/French": "Раздвижная/французская",
+      "Small Bed": "Маленькая кровать",
+      "Sofa": "Диван",
+      "Sofa Bed": "Диван-кровать",
+      "Standing Fan": "Напольный вентилятор",
+      "Stem Depth:": "Глубина выступа:",
+      "Stem Width:": "Ширина выступа:",
+      "Storage Trunk": "Сундук для хранения",
+      "Stove": "Плита",
+      "Study Desk": "Письменный стол для учёбы",
+      "Switch": "Выключатель",
+      "Switch & Outlet Style (optional)": "Стиль выключателей и розеток (по желанию)",
+      "Swivel Chair": "Вращающееся кресло",
+      "TV": "Телевизор",
+      "TV Unit": "Тумба под телевизор",
+      "Table Lamp": "Настольная лампа",
+      "Tap a wall below to mark a window or door, then pick a style for each.": "Нажмите на стену ниже, чтобы отметить окно или дверь, затем выберите стиль для каждого.",
+      "Tap a wall below to mark where a window or door is": "Нажмите на стену ниже, чтобы отметить расположение окна или двери",
+      "Task Chair": "Офисное кресло",
+      "Tell us the room type and its dimensions.": "Укажите тип комнаты и её размеры.",
+      "Terracotta": "Терракота",
+      "Tile": "Плитка",
+      "Toilet": "Туалет",
+      "Towel Rail": "Держатель для полотенец",
+      "Toy Box": "Ящик для игрушек",
+      "Toy Shelf": "Полка для игрушек",
+      "Track Lighting": "Трековый светильник",
+      "Trash Bin": "Мусорное ведро",
+      "U-Shaped Sofa": "П-образный диван",
+      "Vanity": "Раковина с тумбой",
+      "Venetian Blinds": "Жалюзи",
+      "Wall Art": "Настенная картина",
+      "Wall Clock": "Настенные часы",
+      "Wall Color": "Цвет стен",
+      "Wall Light": "Настенный светильник",
+      "Wall and floor finishes, plus the overall look of whatever furniture and switches you place yourself next.": "Отделка стен и пола, а также общий вид мебели и выключателей, которые вы разместите дальше самостоятельно.",
+      "Wardrobe": "Шкаф",
+      "Warm/Wood": "Тёплый/дерево",
+      "Washing Machine": "Стиральная машина",
+      "Water Heater": "Водонагреватель",
+      "White Flush": "Белая гладкая",
+      "Width:": "Ширина:",
+      "Window": "Окно",
+      "Window Style (optional)": "Стиль окна (по желанию)",
+      "Windows & Doors": "Окна и двери",
+      "Wingback Chair": "Кресло с подголовником",
+      "Wood/Parquet": "Дерево/паркет",
+      "Yellow": "Жёлтый",
+      "Your 3D Room": "Ваша 3D-комната",
+      "e.g. 20": "напр. 20",
+      "m": "м",
+      "switch": "выключатель",
+      "there.": "там.",
+      "▭ Rectangle": "▭ Прямоугольник",
+      "◣ Diagonal": "◣ Диагональ",
+      "✕ Close": "✕ Закрыть",
+      "✕ Exit Walk": "✕ Выйти из режима ходьбы",
+      "✨ AI Photoreal Render": "✨ Фотореалистичный рендер ИИ",
+      "⟲ Rotate": "⟲ Повернуть",
+      "📐 L-Shaped": "📐 Г-образная",
+      "📷 Save Image": "📷 Сохранить изображение",
+      "🔲 U-Shaped": "🔲 П-образная",
+      "🔳 T-Shaped": "🔳 Т-образная",
+      "🚶 Walk Mode": "🚶 Режим ходьбы"
+    }
+  };
+
+  function d3dTr(enText) {
+    if (currentLang === 'ar') return D3D_AR[enText] || enText;
+    var table = D3D_I18N[currentLang];
+    return (table && table[enText]) ? table[enText] : enText;
+  }
 
   // Chips get a real rendered icon/thumbnail prepended as a permanent child
   // span by d3dInjectChipIcons/d3dInjectOpeningThumbs (see below) — a plain
@@ -772,18 +2176,41 @@
     el.appendChild(document.createTextNode(text));
   }
 
-  function d3dToggleLang() { d3dSetLang(currentLang === 'ar' ? 'en' : 'ar'); }
+  var d3dLangMenuOpen = false;
+  function d3dToggleLangMenu() {
+    d3dLangMenuOpen = !d3dLangMenuOpen;
+    var menu = document.getElementById('d3dLangMenu');
+    if (menu) menu.classList.toggle('open', d3dLangMenuOpen);
+  }
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('#d3dLangDropdown')) {
+      d3dLangMenuOpen = false;
+      var menu = document.getElementById('d3dLangMenu');
+      if (menu) menu.classList.remove('open');
+    }
+  });
 
   function d3dSetLang(lang) {
+    if (!D3D_LANGS[lang]) lang = 'en';
     currentLang = lang;
     try { localStorage.setItem(D3D_LANG_KEY, lang); } catch (e) {}
+    d3dLangMenuOpen = false;
+    var menu = document.getElementById('d3dLangMenu');
+    if (menu) menu.classList.remove('open');
+
+    var cfg = D3D_LANGS[lang];
     document.documentElement.setAttribute('lang', lang);
-    document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
-    var btn = document.getElementById('d3dLangToggleBtn');
-    if (btn) btn.textContent = lang === 'ar' ? 'EN' : 'AR';
+    document.documentElement.setAttribute('dir', cfg.dir);
+    var flagEl = document.getElementById('d3dLangFlag');
+    var codeEl = document.getElementById('d3dLangCode');
+    if (flagEl) flagEl.textContent = cfg.flag;
+    if (codeEl) codeEl.textContent = cfg.code;
+    document.querySelectorAll('.lang-option').forEach(function(o) {
+      o.classList.toggle('active', o.getAttribute('onclick') === "d3dSetLang('" + lang + "')");
+    });
 
     document.querySelectorAll('[data-en][data-ar]').forEach(function(el) {
-      var text = lang === 'ar' ? el.getAttribute('data-ar') : el.getAttribute('data-en');
+      var text = (lang === 'ar') ? el.getAttribute('data-ar') : d3dTr(el.getAttribute('data-en'));
       if (el.querySelector('.d3d-chip-icon')) {
         d3dSetChipText(el, text);
       } else {
@@ -791,7 +2218,7 @@
       }
     });
     document.querySelectorAll('[data-ph-en][data-ph-ar]').forEach(function(el) {
-      el.placeholder = lang === 'ar' ? el.getAttribute('data-ph-ar') : el.getAttribute('data-ph-en');
+      el.placeholder = (lang === 'ar') ? el.getAttribute('data-ph-ar') : d3dTr(el.getAttribute('data-ph-en'));
     });
 
     // Re-render everything built from JS (furniture catalog, category tabs,
@@ -1112,13 +2539,12 @@
     return (r << 16) | (g << 8) | b;
   }
 
-  // Real photographic textures aren't an option here (no network access to
-  // fetch/license image assets, and this file has never depended on any
-  // external asset — every shape, color and material is generated in code).
-  // Canvas-drawn patterns applied as texture maps are the practical
-  // equivalent: a shared, cached, zero-dependency "map" that tints with the
-  // mesh's own material.color, so one generated pattern serves every color
-  // choice instead of needing a texture per color.
+  // Upholstery fabric stays a generated canvas pattern (unlike the floor/
+  // wall textures below, which now use real CC0 photos) — there's no single
+  // standalone "fabric weave" furniture asset to source a photo from here,
+  // and the weave only needs to read as fabric at this schematic's scale.
+  // Tints with the mesh's own material.color, so one generated pattern
+  // serves every color choice instead of needing a texture per color.
   var fp3dFabricTextureCache = null;
   function fp3dGetFabricTexture() {
     if (fp3dFabricTextureCache) return fp3dFabricTextureCache;
@@ -1147,6 +2573,15 @@
   }
 
   var fp3dFloorTextureCache = {};
+  // Real CC0 photo textures (Poly Haven / OpenGameArt, see assets/3d-models/
+  // textures/LICENSE.txt) replacing the earlier hand-drawn canvas patterns —
+  // same cache-by-kind and wrapS/wrapT/repeat contract as before, so every
+  // caller (and the roomLen/roomWid repeat.set at the floor-build call site)
+  // keeps working unchanged. THREE.TextureLoader loads async and fills the
+  // texture's image in once it arrives; since this scene has no animation
+  // loop, the onLoad callback re-renders explicitly, same pattern used for
+  // every async GLB model swap elsewhere in this file.
+  var fp3dTextureLoader = null;
   function fp3dGetFloorPatternTexture(floorText) {
     var t = (floorText || '').toLowerCase();
     var kind = 'wood';
@@ -1157,172 +2592,30 @@
     else if (t.indexOf('carpet') !== -1) kind = 'carpet';
     if (fp3dFloorTextureCache[kind]) return fp3dFloorTextureCache[kind];
 
-    var size = 256;
-    var canvas = document.createElement('canvas');
-    canvas.width = size; canvas.height = size;
-    var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, size, size);
-
-    if (kind === 'wood') {
-      // Longer, narrower planks running the texture's length, each a
-      // slightly different brightness (multiplied by the chosen wood
-      // color below) with a darker seam between planks and a few
-      // long grain streaks down each one — reads as actual boards
-      // rather than a flat tinted rectangle.
-      var plankCount = 6, plankH = size / plankCount;
-      for (var p = 0; p < plankCount; p++) {
-        var shade = 195 + Math.floor(Math.random() * 45);
-        ctx.fillStyle = 'rgb(' + shade + ',' + (shade - 6) + ',' + (shade - 14) + ')';
-        ctx.fillRect(0, p * plankH, size, plankH - 2);
-        ctx.strokeStyle = 'rgba(70,45,20,0.18)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(0, p * plankH + plankH - 1); ctx.lineTo(size, p * plankH + plankH - 1); ctx.stroke();
-        ctx.strokeStyle = 'rgba(60,38,16,0.09)';
-        ctx.lineWidth = 1;
-        for (var g = 0; g < 5; g++) {
-          var gy = p * plankH + 3 + Math.random() * (plankH - 6);
-          ctx.beginPath();
-          ctx.moveTo(0, gy);
-          for (var gx = 16; gx <= size; gx += 16) {
-            ctx.lineTo(gx, gy + (Math.random() - 0.5) * 3);
-          }
-          ctx.stroke();
-        }
-      }
-    } else if (kind === 'marble') {
-      ctx.fillStyle = '#f4f2ee';
-      ctx.fillRect(0, 0, size, size);
-      for (var v2 = 0; v2 < 11; v2++) {
-        ctx.strokeStyle = 'rgba(95,95,95,' + (0.14 + Math.random() * 0.16) + ')';
-        ctx.lineWidth = 1 + Math.random() * 1.8;
-        var sx = Math.random() * size, sy = Math.random() * size;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        for (var k = 0; k < 5; k++) {
-          sx += (Math.random() - 0.5) * 130;
-          sy += (Math.random() - 0.5) * 130;
-          ctx.lineTo(sx, sy);
-        }
-        ctx.stroke();
-      }
-    } else if (kind === 'tile') {
-      // Large floor tiles (porcelain/stone-look) — wider grid than ceramic,
-      // thicker grout, and a subtle per-tile shade shift so adjacent tiles
-      // don't all read as one identical surface.
-      var tileSize = size / 3;
-      for (var ty = 0; ty < 3; ty++) {
-        for (var tx = 0; tx < 3; tx++) {
-          var tshade = -10 + Math.random() * 20;
-          ctx.fillStyle = 'rgba(' + (128 + tshade) + ',' + (128 + tshade) + ',' + (128 + tshade) + ',0.12)';
-          ctx.fillRect(tx * tileSize, ty * tileSize, tileSize, tileSize);
-        }
-      }
-      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-      ctx.lineWidth = 4;
-      for (var ti = 0; ti <= 3; ti++) {
-        ctx.beginPath(); ctx.moveTo(ti * tileSize, 0); ctx.lineTo(ti * tileSize, size); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, ti * tileSize); ctx.lineTo(size, ti * tileSize); ctx.stroke();
-      }
-    } else if (kind === 'ceramic') {
-      // Smaller, glazed-look tiles — thinner light grout and a soft
-      // diagonal highlight streak per tile to suggest a glossy glaze.
-      // The base is drawn a touch off-white (not pure white, like the
-      // canvas already is) specifically so that highlight reads as a
-      // lighter streak instead of disappearing into an identical white.
-      ctx.fillStyle = '#f1efe9';
-      ctx.fillRect(0, 0, size, size);
-      var cerSize = size / 5;
-      ctx.strokeStyle = 'rgba(0,0,0,0.14)';
-      ctx.lineWidth = 2;
-      for (var ci = 0; ci <= 5; ci++) {
-        ctx.beginPath(); ctx.moveTo(ci * cerSize, 0); ctx.lineTo(ci * cerSize, size); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, ci * cerSize); ctx.lineTo(size, ci * cerSize); ctx.stroke();
-      }
-      for (var cy = 0; cy < 5; cy++) {
-        for (var cx = 0; cx < 5; cx++) {
-          var hx = cx * cerSize, hy = cy * cerSize;
-          ctx.fillStyle = 'rgba(255,255,255,0.35)';
-          ctx.beginPath();
-          ctx.moveTo(hx + cerSize * 0.15, hy + cerSize * 0.85);
-          ctx.lineTo(hx + cerSize * 0.75, hy + cerSize * 0.15);
-          ctx.lineTo(hx + cerSize * 0.9, hy + cerSize * 0.3);
-          ctx.lineTo(hx + cerSize * 0.3, hy + cerSize * 1.0);
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
-    } else if (kind === 'concrete') {
-      // Broad mottled patches first (the slow tonal variation real
-      // polished/poured concrete has), then fine aggregate speckle on top.
-      for (var b = 0; b < 16; b++) {
-        var bv = 150 + Math.random() * 55;
-        ctx.fillStyle = 'rgba(' + bv + ',' + (bv - 4) + ',' + (bv - 8) + ',0.18)';
-        ctx.beginPath();
-        ctx.arc(Math.random() * size, Math.random() * size, 30 + Math.random() * 55, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      for (var c = 0; c < 2200; c++) {
-        var cv = 150 + Math.random() * 70;
-        ctx.fillStyle = 'rgba(' + cv + ',' + cv + ',' + cv + ',0.28)';
-        ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-      }
-    } else if (kind === 'carpet') {
-      for (var f = 0; f < 3600; f++) {
-        var fv = 175 + Math.random() * 55;
-        ctx.fillStyle = 'rgba(' + fv + ',' + fv + ',' + fv + ',0.32)';
-        ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
-      }
-    }
-
-    var ftex = new THREE.CanvasTexture(canvas);
+    if (!fp3dTextureLoader) fp3dTextureLoader = new THREE.TextureLoader();
+    var ftex = fp3dTextureLoader.load('assets/3d-models/textures/floor-' + kind + '.jpg', function() {
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    });
     ftex.wrapS = ftex.wrapT = THREE.RepeatWrapping;
     fp3dFloorTextureCache[kind] = ftex;
     return ftex;
   }
 
   // Walls were going straight from flat-shaded box to a PBR material with
-  // no map at all — unlike the floor (which already gets a real wood/
-  // marble/tile pattern a few lines up), so painted walls read as a dead
-  // flat color no matter how good the lighting is. A real painted wall
-  // still has faint roller/brush texture and uneven coverage; this fakes
-  // that with the same cached-canvas-texture approach as the fabric/floor
-  // maps above (tinted by the wall's own material.color, one map for
-  // every wall color instead of one per color).
+  // no map at all — unlike the floor (which gets a real photo texture
+  // above), so painted walls read as a dead flat color no matter how good
+  // the lighting is. Real CC0 photo texture (Poly Haven "Beige Wall 001",
+  // see assets/3d-models/textures/LICENSE.txt) of a painted plaster wall,
+  // tinted by the wall's own material.color, one map for every wall color
+  // instead of one per color — same async-load + explicit re-render
+  // pattern as the floor textures above.
   var fp3dWallTextureCache = null;
   function fp3dGetWallTexture() {
     if (fp3dWallTextureCache) return fp3dWallTextureCache;
-    var size = 256;
-    var canvas = document.createElement('canvas');
-    canvas.width = size; canvas.height = size;
-    var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, size, size);
-    // Broad, soft patches — the slow coverage variation real paint has.
-    for (var b = 0; b < 10; b++) {
-      var bv = 240 + Math.random() * 15;
-      ctx.fillStyle = 'rgba(' + bv + ',' + bv + ',' + bv + ',0.3)';
-      ctx.beginPath();
-      ctx.arc(Math.random() * size, Math.random() * size, 50 + Math.random() * 80, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Faint horizontal roller streaks.
-    ctx.strokeStyle = 'rgba(0,0,0,0.035)';
-    ctx.lineWidth = 1;
-    for (var r = 0; r < 60; r++) {
-      var ry = Math.random() * size;
-      ctx.beginPath();
-      ctx.moveTo(0, ry);
-      ctx.lineTo(size, ry + (Math.random() - 0.5) * 6);
-      ctx.stroke();
-    }
-    // Fine speckle so it isn't perfectly smooth up close.
-    for (var n = 0; n < 1400; n++) {
-      var v = 225 + Math.random() * 30;
-      ctx.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.15)';
-      ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
-    }
-    var tex = new THREE.CanvasTexture(canvas);
+    if (!fp3dTextureLoader) fp3dTextureLoader = new THREE.TextureLoader();
+    var tex = fp3dTextureLoader.load('assets/3d-models/textures/wall-paint.jpg', function() {
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    });
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1.6, 1.6);
     fp3dWallTextureCache = tex;
@@ -1490,6 +2783,39 @@
       if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
     }).catch(function (err) {
       console.error('[design-3d] door model failed to load, keeping box placeholder:', fileName, err);
+    });
+    return g;
+  }
+
+  // Same pattern as fp3dBuildDoorFromModel — center-on-all-axes, since the
+  // window mark's caller also positions it by its own center (a fixed
+  // markY, not floor-relative).
+  function fp3dBuildWindowFromModel(fileName, w, h) {
+    var g = new THREE.Group();
+    g.userData.isModelBased = true;
+    var placeholder = fp3dPolish(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), new THREE.MeshLambertMaterial({ color: 0xFFFFFF })));
+    g.add(placeholder);
+    fp3dLoadModelTemplate(fileName).then(function (template) {
+      var instance = template.clone(true);
+      var size = new THREE.Box3().setFromObject(instance).getSize(new THREE.Vector3());
+      var sx = size.x > 0.0001 ? w / size.x : 1;
+      var sy = size.y > 0.0001 ? h / size.y : 1;
+      instance.scale.set(sx, sy, sx);
+      var box = new THREE.Box3().setFromObject(instance);
+      var center = box.getCenter(new THREE.Vector3());
+      instance.position.x -= center.x;
+      instance.position.y -= center.y;
+      instance.position.z -= center.z;
+      instance.traverse(function (node) {
+        if (!node.isMesh) return;
+        node.castShadow = true;
+        node.receiveShadow = true;
+      });
+      g.remove(placeholder);
+      g.add(instance);
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    }).catch(function (err) {
+      console.error('[design-3d] window model failed to load, keeping box placeholder:', fileName, err);
     });
     return g;
   }
@@ -2057,42 +3383,72 @@
   // the whole group at the wall raycast hit point and, on the W wall,
   // rotate it by the same fixed 90° used for switches without any of
   // these needing their own special-case rotation.
+  // Real model (reodesuxz's "Low Poly Entryway & Hallway" pack, free/no
+  // attribution, see LICENSE.txt), same wall-mount convention as the
+  // hand-built version: origin at the wall, face projecting outward.
   function fp3dBuildWallClock(color) {
     var g = new THREE.Group();
-    var r = 0.16;
-    var rim = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.03, 24), new THREE.MeshStandardMaterial({ color: color, metalness: 0.3, roughness: 0.4 }));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.z = 0.015;
-    g.add(rim);
-    var face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.88, 24), new THREE.MeshBasicMaterial({ color: 0xF5F3EE }));
-    face.position.z = 0.031;
-    g.add(face);
-    var hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.014, r * 0.42, 0.004), new THREE.MeshBasicMaterial({ color: 0x2B2B2E }));
-    hourHand.position.set(0, r * 0.18, 0.034);
-    g.add(hourHand);
-    var minHand = new THREE.Mesh(new THREE.BoxGeometry(r * 0.55, 0.01, 0.004), new THREE.MeshBasicMaterial({ color: 0x2B2B2E }));
-    minHand.position.set(r * 0.22, 0, 0.035);
-    g.add(minHand);
-    var pin = new THREE.Mesh(new THREE.CircleGeometry(0.01, 10), new THREE.MeshBasicMaterial({ color: 0x2B2B2E }));
-    pin.position.z = 0.036;
-    g.add(pin);
+    g.userData.isModelBased = true;
+    var placeholder = fp3dPolish(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 24), new THREE.MeshStandardMaterial({ color: color, metalness: 0.3, roughness: 0.4 })));
+    placeholder.rotation.x = Math.PI / 2;
+    g.add(placeholder);
+    fp3dLoadModelTemplate('wall_clock.glb').then(function (template) {
+      var instance = template.clone(true);
+      var box = new THREE.Box3().setFromObject(instance);
+      var size = box.getSize(new THREE.Vector3());
+      var scale = size.x > 0.0001 ? 0.32 / size.x : 1;
+      instance.scale.set(scale, scale, scale);
+      box = new THREE.Box3().setFromObject(instance);
+      var center = box.getCenter(new THREE.Vector3());
+      instance.position.x -= center.x;
+      instance.position.y -= center.y;
+      instance.position.z -= box.min.z;
+      instance.traverse(function (node) {
+        if (!node.isMesh) return;
+        node.castShadow = true;
+        node.receiveShadow = true;
+      });
+      g.remove(placeholder);
+      g.add(instance);
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    }).catch(function (err) {
+      console.error('[design-3d] wall clock model failed to load, keeping box placeholder:', err);
+    });
     return g;
   }
 
+  // Real model (CC0, samusaa's "Low poly household goods" pack), same
+  // wall-mount convention as the hand-built version it replaces: origin at
+  // the wall (back face flush against z=0), unit projecting outward in
+  // +z, vertically centered on the click point — scaled down to the old
+  // fixture's width since the source model is modeled much bigger.
   function fp3dBuildACUnit(color) {
     var g = new THREE.Group();
-    var w = 0.36, h = 0.14, depth = 0.1;
-    var body = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), new THREE.MeshStandardMaterial({ color: 0xF2F0EA, metalness: 0.1, roughness: 0.4 }));
-    body.position.z = depth / 2;
-    g.add(body);
-    for (var i = 0; i < 5; i++) {
-      var vent = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.006, 0.01), new THREE.MeshLambertMaterial({ color: 0xD8D4CA }));
-      vent.position.set(0, -h * 0.3 + i * 0.02, depth + 0.004);
-      g.add(vent);
-    }
-    var light = new THREE.Mesh(new THREE.CircleGeometry(0.008, 8), new THREE.MeshBasicMaterial({ color: 0x4A9C73 }));
-    light.position.set(w * 0.4, h * 0.3, depth + 0.004);
-    g.add(light);
+    g.userData.isModelBased = true;
+    var placeholder = fp3dPolish(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.1), new THREE.MeshStandardMaterial({ color: 0xF2F0EA, metalness: 0.1, roughness: 0.4 })));
+    g.add(placeholder);
+    fp3dLoadModelTemplate('air_conditioner_01.glb').then(function (template) {
+      var instance = template.clone(true);
+      var box = new THREE.Box3().setFromObject(instance);
+      var size = box.getSize(new THREE.Vector3());
+      var scale = size.x > 0.0001 ? 0.36 / size.x : 1;
+      instance.scale.set(scale, scale, scale);
+      box = new THREE.Box3().setFromObject(instance);
+      var center = box.getCenter(new THREE.Vector3());
+      instance.position.x -= center.x;
+      instance.position.y -= center.y;
+      instance.position.z -= box.min.z;
+      instance.traverse(function (node) {
+        if (!node.isMesh) return;
+        node.castShadow = true;
+        node.receiveShadow = true;
+      });
+      g.remove(placeholder);
+      g.add(instance);
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    }).catch(function (err) {
+      console.error('[design-3d] AC unit model failed to load, keeping box placeholder:', err);
+    });
     return g;
   }
 
@@ -2144,14 +3500,37 @@
     return g;
   }
 
+  // Real model, same source/convention as fp3dBuildWallClock above. The
+  // artwork is a fixed printed design (not a single flat color), so unlike
+  // the hand-built version this no longer tints to the furniture color —
+  // the same trade-off already accepted for the TV screen elsewhere here.
   function fp3dBuildWallArt(color) {
     var g = new THREE.Group();
-    var frame = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.025), new THREE.MeshStandardMaterial({ color: 0xC2A05E, metalness: 0.3, roughness: 0.5 }));
-    frame.position.z = 0.0125;
-    g.add(frame);
-    var canvas = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.28), new THREE.MeshLambertMaterial({ color: color, side: THREE.DoubleSide }));
-    canvas.position.z = 0.026;
-    g.add(canvas);
+    g.userData.isModelBased = true;
+    var placeholder = fp3dPolish(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.025), new THREE.MeshStandardMaterial({ color: 0xC2A05E, metalness: 0.3, roughness: 0.5 })));
+    g.add(placeholder);
+    fp3dLoadModelTemplate('picture_frame.glb').then(function (template) {
+      var instance = template.clone(true);
+      var box = new THREE.Box3().setFromObject(instance);
+      var size = box.getSize(new THREE.Vector3());
+      var scale = size.x > 0.0001 ? 0.46 / size.x : 1;
+      instance.scale.set(scale, scale, scale);
+      box = new THREE.Box3().setFromObject(instance);
+      var center = box.getCenter(new THREE.Vector3());
+      instance.position.x -= center.x;
+      instance.position.y -= center.y;
+      instance.position.z -= box.min.z;
+      instance.traverse(function (node) {
+        if (!node.isMesh) return;
+        node.castShadow = true;
+        node.receiveShadow = true;
+      });
+      g.remove(placeholder);
+      g.add(instance);
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    }).catch(function (err) {
+      console.error('[design-3d] wall art model failed to load, keeping box placeholder:', err);
+    });
     return g;
   }
 
@@ -2590,8 +3969,12 @@
     { keys: ['sofa bed'], w: 1.8, d: 0.95, h: 0.8, build: fp3dBuildSofa, model: 'loungeSofa.glb' },
     { keys: ['small bed', 'single bed', 'twin bed'], w: 1.0, d: 1.9, h: 0.5, build: fp3dBuildSingleBed, model: 'bedSingle.glb' },
     { keys: ['large bed', 'king bed', 'queen bed'], w: 2.0, d: 2.1, h: 0.6, build: fp3dBuildBed, model: 'bedDouble.glb' },
-    { keys: ['canopy bed'], w: 1.6, d: 2.0, h: 0.55, build: fp3dBuildCanopyBed },
-    { keys: ['platform bed'], w: 1.6, d: 2.0, h: 0.45, build: fp3dBuildPlatformBed },
+    // h is taller than every other bed here on purpose — unlike those, the
+    // real model's h target has to cover the whole four-poster frame
+    // (posts + canopy top), not just the mattress, or the swap would
+    // scale away the one feature that makes it a canopy bed.
+    { keys: ['canopy bed'], w: 1.6, d: 2.0, h: 2.0, build: fp3dBuildCanopyBed, model: 'canopy_bed.glb' },
+    { keys: ['platform bed'], w: 1.6, d: 2.0, h: 0.45, build: fp3dBuildPlatformBed, model: 'platform_bed.glb' },
     { keys: ['sleigh bed'], w: 1.6, d: 2.0, h: 0.58, build: fp3dBuildSleighBed },
     { keys: ['bed'], w: 1.6, d: 2.0, h: 0.55, build: fp3dBuildBed, model: 'bedDouble.glb' },
     { keys: ['l-shaped sofa', 'l shaped sofa', 'sectional sofa', 'corner sofa'], w: 2.2, d: 0.9, h: 0.8, build: fp3dBuildSectionalSofa, model: 'loungeSofaCorner.glb' },
@@ -2631,9 +4014,9 @@
     { keys: ['bathtub'], w: 1.7, d: 0.75, h: 0.55, build: fp3dBuildBathtub, model: 'bathtub.glb' },
     { keys: ['shower'], w: 0.9, d: 0.9, h: 1.9, build: fp3dBuildShower, model: 'shower.glb' },
     { keys: ['toilet'], w: 0.4, d: 0.6, h: 0.4, build: fp3dBuildToilet, model: 'toilet.glb' },
-    { keys: ['bidet'], w: 0.4, d: 0.55, h: 0.4, build: fp3dBuildBidet },
+    { keys: ['bidet'], w: 0.4, d: 0.55, h: 0.4, build: fp3dBuildBidet, model: 'bidet.glb' },
     { keys: ['bath mat'], w: 0.7, d: 0.45, h: 0.02, build: fp3dBuildMat, model: 'rugRectangle.glb' },
-    { keys: ['towel'], w: 0.6, d: 0.08, h: 0.6, build: fp3dBuildTowelRail },
+    { keys: ['towel'], w: 0.6, d: 0.08, h: 0.6, build: fp3dBuildTowelRail, model: 'Bathroom_Towel.glb' },
     { keys: ['trash bin', 'recycling bin'], w: 0.3, d: 0.3, h: 0.45, build: fp3dBuildHamper, model: 'trashcan.glb' },
     { keys: ['hamper', 'laundry'], w: 0.4, d: 0.4, h: 0.55, build: fp3dBuildHamper },
     { keys: ['dresser'], w: 1.0, d: 0.5, h: 0.9, build: fp3dBuildDresser, model: 'cabinetBedDrawer.glb' },
@@ -2641,9 +4024,9 @@
     { keys: ['bench'], w: 0.9, d: 0.35, h: 0.42, build: fp3dBuildBench, model: 'bench.glb' },
     { keys: ['armchair'], w: 1.0, d: 0.9, h: 0.8, build: fp3dBuildSofa, model: 'loungeSofa.glb' },
     { keys: ['floor lamp'], w: 0.3, d: 0.3, h: 1.5, build: fp3dBuildFloorLamp, model: 'lampSquareFloor.glb' },
-    { keys: ['dishwasher'], w: 0.6, d: 0.6, h: 0.82, build: fp3dBuildDishwasher },
+    { keys: ['dishwasher'], w: 0.6, d: 0.6, h: 0.82, build: fp3dBuildDishwasher, model: 'dishwasher.glb' },
     { keys: ['washing machine', 'washer'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildWashingMachine, model: 'washer.glb' },
-    { keys: ['standing fan', 'floor fan', 'fan'], w: 0.4, d: 0.4, h: 1.3, build: fp3dBuildStandingFan },
+    { keys: ['standing fan', 'floor fan', 'fan'], w: 0.4, d: 0.4, h: 1.3, build: fp3dBuildStandingFan, model: 'pedestal_fan.glb' },
     { keys: ['stove', 'oven'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildStove, model: 'kitchenStove.glb' },
     { keys: ['microwave'], w: 0.5, d: 0.4, h: 0.3, build: fp3dBuildMicrowave, model: 'kitchenMicrowave.glb' },
     { keys: ['bar stool'], w: 0.35, d: 0.35, h: 0.75, build: fp3dBuildBarStool, model: 'stoolBar.glb' },
@@ -2660,7 +4043,7 @@
     { keys: ['swivel chair'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildTaskChair, model: 'chairDesk.glb' },
     { keys: ['kids chair'], w: 0.35, d: 0.35, h: 0.35, build: fp3dBuildChair, model: 'chair.glb' },
     { keys: ['chair', 'stool'], w: 0.45, d: 0.45, h: 0.45, build: fp3dBuildChair, model: 'chair.glb' },
-    { keys: ['play tent', 'tent'], w: 0.9, d: 0.9, h: 1.1, build: fp3dBuildPlayTent },
+    { keys: ['play tent', 'tent'], w: 0.9, d: 0.9, h: 1.1, build: fp3dBuildPlayTent, model: 'Tent.glb' },
     { keys: ['play area'], w: 1.3, d: 1.3, h: 0.02, build: fp3dBuildMat, model: 'rugRectangle.glb' }
   ];
   var FP3D_DEFAULT_DEF = { keys: [], w: 0.8, d: 0.5, h: 0.6, build: fp3dBuildBox };
@@ -2792,60 +4175,18 @@
       return g;
     }
 
-    var isClassic = s.indexOf('classic') !== -1 || s.indexOf('arch') !== -1;
-    var frameColor = isClassic ? 0xF2EEE4 : 0xFFFFFF;
-    var glassColor = (s.indexOf('modern') !== -1 || s.indexOf('large') !== -1) ? 0xA9D4E8 : 0xBFE3F0;
-    var frameT2 = 0.045;
-
-    // Frame sits recessed in the wall; glass sits just in front of the
-    // frame's own front face (not inside its depth, or the opaque frame
-    // would fully hide it); mullions sit a hair further forward still, on
-    // top of the glass.
-    var frameDepth = 0.025;
-    var frameFrontZ = frameDepth / 2; // frame is centered on the wall plane (local z=0), like before
-    var glassZ = frameFrontZ + 0.006;
-    var mullionZ = glassZ + 0.006;
-
-    var outerFrame = new THREE.Mesh(new THREE.BoxGeometry(w + frameT2 * 2, h + frameT2 * 2, frameDepth), new THREE.MeshLambertMaterial({ color: frameColor }));
-    g.add(outerFrame);
-
-    var glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: glassColor, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
-    glass.position.z = glassZ;
-    g.add(glass);
-
-    var sill = new THREE.Mesh(new THREE.BoxGeometry(w + frameT2 * 3, 0.03, 0.06), new THREE.MeshLambertMaterial({ color: frameColor }));
-    sill.position.set(0, -h / 2 - frameT2 - 0.01, 0.02);
-    g.add(sill);
-
-    function mullion(mw, mh, x, y) {
-      var m = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, 0.018), new THREE.MeshLambertMaterial({ color: frameColor }));
-      m.position.set(x, y, mullionZ);
-      g.add(m);
-    }
-
-    if (s.indexOf('arch') !== -1) {
-      var arc = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 16, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: glassColor, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
-      arc.position.set(0, h / 2, glassZ);
-      g.add(arc);
-      mullion(0.025, h, 0, 0);
-    } else if (s.indexOf('grid') !== -1) {
-      mullion(0.025, h, 0, 0);
-      mullion(w, 0.025, 0, 0);
-    } else if (s.indexOf('sliding') !== -1 || s.indexOf('french') !== -1) {
-      mullion(0.03, h, 0, 0);
-    } else if (s.indexOf('casement') !== -1) {
-      // Off-center divider on the hinge side, with visible hinge hardware
-      // on the opposite (frame) edge — reads as a crank-open sash, not a
-      // centered grid.
-      mullion(0.025, h, -w * 0.28, 0);
-      [0.32, -0.32].forEach(function(fy) {
-        var hinge = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.012), new THREE.MeshStandardMaterial({ color: 0x8A8A86, metalness: 0.6, roughness: 0.35 }));
-        hinge.position.set(-w / 2 - 0.01, fy * h, mullionZ);
-        g.add(hinge);
-      });
-    }
-    // 'Modern Large Pane' falls through with no mullions: one big clean pane.
-    return g;
+    // Real CC0 models (Quaternius) exist for every remaining window style —
+    // only the circular porthole above has no match. Arched/grid/sliding
+    // French/casement map to the model that actually looks like that
+    // style; an unrecognized or unset style (including "Modern Large
+    // Pane", which has no distinguishing keyword of its own) falls back to
+    // the plain clean-pane model.
+    var windowModel = s.indexOf('arch') !== -1 ? 'Window_Round3.glb'
+      : (s.indexOf('grid') !== -1 ? 'Window_Large2.glb'
+      : ((s.indexOf('sliding') !== -1 || s.indexOf('french') !== -1) ? 'Window_Large1.glb'
+      : (s.indexOf('casement') !== -1 ? 'Window_Small1.glb'
+      : 'Window_Small3.glb')));
+    return fp3dBuildWindowFromModel(windowModel, w, h);
   }
 
   function fp3dSwitchColor(text) {
@@ -3136,7 +4477,14 @@
     floorShape.closePath();
 
     var floorTex = fp3dGetFloorPatternTexture(opts.floorText);
-    floorTex.repeat.set(Math.max(1, roomLen), Math.max(1, roomWid));
+    // ExtrudeGeometry's default UV generator maps UV directly to each
+    // vertex's raw shape coordinates (already in meters here, e.g. (0,0) to
+    // (roomLen,-roomWid)) rather than normalizing to 0-1 — so the texture
+    // already repeats once per meter with repeat left at its native (1,1);
+    // multiplying by roomLen/roomWid on top of that (the old canvas-pattern
+    // code did, harmlessly, since that pattern was abstract noise anyway)
+    // over-tiles a real photo texture into illegible fine grain.
+    floorTex.repeat.set(1, 1);
     // Extruded into a slab (not a flat zero-thickness plane) so the floor
     // reads as having real depth — visible as a short vertical edge
     // wherever the floor boundary isn't hidden behind a wall (the open S/E
@@ -4230,24 +5578,28 @@
   // ═══════════════════════════════════════════════
   // OPTIONAL AI PHOTOREAL RENDER (1 credit) — everything above this is the
   // free, real-time 3D view; this turns the current room+furniture into a
-  // photorealistic "miniature dollhouse model" photo via the same Flux→
-  // Nano pipeline every other tool uses, submitting the 3D canvas's own
-  // screenshot as the source image instead of a user-uploaded photo.
+  // photorealistic "miniature dollhouse model" photo via a depth-conditioned
+  // Flux→Nano pipeline (depth_mode: true below — see FLUX_DEPTH_SUBMIT_URL
+  // in api/generate.js), submitting the 3D canvas's own screenshot as the
+  // depth source instead of a user-uploaded photo edited directly.
   // ═══════════════════════════════════════════════
   var D3D_PR_POLL_INTERVAL_MS = 3000;
   var D3D_PR_POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
-  // Strong prompt lock on "nothing moves" — this has to preserve the exact
-  // room/furniture layout the user actually built, unlike a normal redesign
-  // which is free to invent a new layout. Lower strength than any other
-  // tool's prompt (0.45 vs. 0.6-0.85 elsewhere) for the same reason: it
-  // caps how far the model may drift from the source pixels, and drifting
-  // too far here means literally moving furniture the user placed.
+  // Depth-conditioned generation (see FLUX_DEPTH_SUBMIT_URL in api/generate.js)
+  // replaces the earlier low-strength img2img approach. The backend runs the
+  // 3D screenshot through its own depth-estimation pass and generates a new
+  // image from scratch, constrained by that depth map — so room shape, wall
+  // positions, camera angle and every piece of furniture's position/size are
+  // already locked by the geometry itself, not by keeping the prompt timid
+  // about "don't change anything". That frees this prompt to ask for a fully
+  // reimagined, genuinely photoreal material/lighting pass instead of a
+  // polish-the-same-pixels pass.
   var D3D_PHOTOREAL_PROMPT =
-    'Transform this photo of a miniature architectural dollhouse model into a professional, photorealistic version of the exact same miniature model — like a high-end product photograph of a real physical dollhouse or diorama.\n\n' +
-    'CRITICAL — do not change anything structural: keep the exact same room shape, wall positions, camera angle, and isometric cutaway composition, and keep every piece of furniture in the exact same position, orientation and arrangement already shown in this image. Do not add, remove, move, or restyle any furniture or architectural element.\n\n' +
-    'Only improve: make every material look real and tactile (genuine fabric weave, real wood grain, real metal and glass reflections), add soft, warm, professional studio lighting with realistic soft shadows, and photorealistic rendering quality. Render the walls and ceiling as smooth, clean, polished painted gypsum/plaster — a flat or satin matte paint finish with no texture, no visible grain, no stains, and no damage, like a freshly finished real room. Never render the walls as cardboard, cardstock, or any paper-like material.\n\n' +
-    'The result must still clearly read as a small-scale miniature model/diorama — not a full-size real room.';
+    'A professional, photorealistic product photograph of a miniature architectural dollhouse model — a real physical scale miniature built by hand, photographed like a high-end diorama/product shot with soft studio lighting.\n\n' +
+    'The depth map defines the exact room shape, wall positions, camera angle, and the exact position, size and orientation of every piece of furniture — follow it precisely. Do not add, remove, or relocate any architectural element or furniture piece.\n\n' +
+    'Fully reimagine every material as genuinely real and tactile: real wood grain, real woven fabric, real metal and glass reflections, real stone/tile texture with natural imperfections. Add soft, warm, professional studio lighting with realistic soft shadows and subtle ambient occlusion in corners and under furniture. Render the walls and ceiling as smooth, clean, freshly painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn.\n\n' +
+    'The result must still clearly read as a small-scale miniature model/diorama, viewed from outside through its open front — not a full-size real room.';
 
   var D3D_PHOTOREAL_REFINE_PROMPT =
     'This photo already shows a photorealistic miniature dollhouse model render. Your ONLY task is to further enhance photorealism, material detail, and lighting quality. The walls and ceiling must look like smooth, clean, polished painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn. Do NOT change the room layout, camera angle, furniture positions, or overall composition in any way — this is a quality-enhancement pass only.';
@@ -4270,12 +5622,52 @@
     return floorDesc ? ('\n\nThe floor material is specifically ' + floorDesc + ' — render the floor as exactly this material, not any other flooring type.') : '';
   }
 
+  // Depth-conditioned generation (unlike the old img2img pipeline) only ever
+  // sees a depth map derived from the 3D screenshot — no color/material
+  // information survives into what the model is given, so without this the
+  // model is free to invent any wall/furniture color it likes regardless of
+  // what the user actually picked (confirmed: a "Pure White" wall came back
+  // as a plain non-white gray/taupe). Same substring-keyword matching
+  // fp3dColorHex() uses elsewhere to tint the 3D scene itself, so a chip's
+  // exact label text never needs to be special-cased here.
+  function d3dColorPromptPhrase(text) {
+    var t = (text || '').toLowerCase();
+    if (t.indexOf('black') !== -1 && t.indexOf('gold') !== -1) return 'a deep matte black with brushed gold/brass accents';
+    if (t.indexOf('royal') !== -1) return 'a vivid royal blue';
+    if (t.indexOf('navy') !== -1) return 'a deep navy blue';
+    if (t.indexOf('emerald') !== -1) return 'a rich emerald green';
+    if (t.indexOf('sage') !== -1) return 'a muted sage green';
+    if (t.indexOf('terracotta') !== -1) return 'a warm terracotta/burnt-orange';
+    if (t.indexOf('mustard') !== -1) return 'a warm mustard yellow';
+    if (t.indexOf('charcoal') !== -1) return 'a dark charcoal gray';
+    if (t.indexOf('white') !== -1) return 'a pure, bright white';
+    if (t.indexOf('pink') !== -1) return 'a soft dusty pink';
+    if (t.indexOf('purple') !== -1) return 'a rich purple';
+    if (t.indexOf('yellow') !== -1) return 'a bright yellow';
+    if (t.indexOf('red') !== -1) return 'a bold red';
+    if (t.indexOf('green') !== -1) return 'a soft natural green';
+    if (t.indexOf('blue') !== -1) return 'a cool pale blue';
+    if (t.indexOf('wood') !== -1 || t.indexOf('warm') !== -1) return 'a warm beige/cream';
+    if (t.indexOf('gray') !== -1 || t.indexOf('grey') !== -1 || t.indexOf('neutral') !== -1) return 'a neutral light gray';
+    return null;
+  }
+
+  function d3dWallColorNote() {
+    var phrase = d3dColorPromptPhrase(d3dSelectedText('d3dColorChips'));
+    return phrase ? ('\n\nThe walls are painted ' + phrase + ' — render the walls as exactly this color, not any other color.') : '';
+  }
+
+  function d3dFurnitureColorNote() {
+    var phrase = d3dColorPromptPhrase(d3dSelectedText('d3dFurnitureColorChips'));
+    return phrase ? ('\n\nThe furniture\'s primary upholstery/finish color is ' + phrase + ' — keep the furniture in exactly this color family, not any other color.') : '';
+  }
+
   function d3dBuildPhotoRealPrompt() {
-    return D3D_PHOTOREAL_PROMPT + d3dFloorMaterialNote();
+    return D3D_PHOTOREAL_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote();
   }
 
   function d3dBuildPhotoRealRefinePrompt() {
-    return D3D_PHOTOREAL_REFINE_PROMPT + d3dFloorMaterialNote();
+    return D3D_PHOTOREAL_REFINE_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote();
   }
 
   function d3dFetchJson(url, options) {
@@ -4659,7 +6051,7 @@
 
         fetch('/api/generate', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-          body: JSON.stringify({ prompt: d3dBuildPhotoRealPrompt(), image_url: uploadResult.data.url, num_images: 1, guidance_scale: 6.5, strength: 0.45 })
+          body: JSON.stringify({ prompt: d3dBuildPhotoRealPrompt(), image_url: uploadResult.data.url, num_images: 1, guidance_scale: 6.5, depth_mode: true })
         })
         .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, status: res.status, data: data }; }); })
         .then(function(result) {
