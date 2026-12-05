@@ -4151,24 +4151,28 @@
   // ═══════════════════════════════════════════════
   // OPTIONAL AI PHOTOREAL RENDER (1 credit) — everything above this is the
   // free, real-time 3D view; this turns the current room+furniture into a
-  // photorealistic "miniature dollhouse model" photo via the same Flux→
-  // Nano pipeline every other tool uses, submitting the 3D canvas's own
-  // screenshot as the source image instead of a user-uploaded photo.
+  // photorealistic "miniature dollhouse model" photo via a depth-conditioned
+  // Flux→Nano pipeline (depth_mode: true below — see FLUX_DEPTH_SUBMIT_URL
+  // in api/generate.js), submitting the 3D canvas's own screenshot as the
+  // depth source instead of a user-uploaded photo edited directly.
   // ═══════════════════════════════════════════════
   var D3D_PR_POLL_INTERVAL_MS = 3000;
   var D3D_PR_POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
-  // Strong prompt lock on "nothing moves" — this has to preserve the exact
-  // room/furniture layout the user actually built, unlike a normal redesign
-  // which is free to invent a new layout. Lower strength than any other
-  // tool's prompt (0.45 vs. 0.6-0.85 elsewhere) for the same reason: it
-  // caps how far the model may drift from the source pixels, and drifting
-  // too far here means literally moving furniture the user placed.
+  // Depth-conditioned generation (see FLUX_DEPTH_SUBMIT_URL in api/generate.js)
+  // replaces the earlier low-strength img2img approach. The backend runs the
+  // 3D screenshot through its own depth-estimation pass and generates a new
+  // image from scratch, constrained by that depth map — so room shape, wall
+  // positions, camera angle and every piece of furniture's position/size are
+  // already locked by the geometry itself, not by keeping the prompt timid
+  // about "don't change anything". That frees this prompt to ask for a fully
+  // reimagined, genuinely photoreal material/lighting pass instead of a
+  // polish-the-same-pixels pass.
   var D3D_PHOTOREAL_PROMPT =
-    'Transform this photo of a miniature architectural dollhouse model into a professional, photorealistic version of the exact same miniature model — like a high-end product photograph of a real physical dollhouse or diorama.\n\n' +
-    'CRITICAL — do not change anything structural: keep the exact same room shape, wall positions, camera angle, and isometric cutaway composition, and keep every piece of furniture in the exact same position, orientation and arrangement already shown in this image. Do not add, remove, move, or restyle any furniture or architectural element.\n\n' +
-    'Only improve: make every material look real and tactile (genuine fabric weave, real wood grain, real metal and glass reflections), add soft, warm, professional studio lighting with realistic soft shadows, and photorealistic rendering quality. Render the walls and ceiling as smooth, clean, polished painted gypsum/plaster — a flat or satin matte paint finish with no texture, no visible grain, no stains, and no damage, like a freshly finished real room. Never render the walls as cardboard, cardstock, or any paper-like material.\n\n' +
-    'The result must still clearly read as a small-scale miniature model/diorama — not a full-size real room.';
+    'A professional, photorealistic product photograph of a miniature architectural dollhouse model — a real physical scale miniature built by hand, photographed like a high-end diorama/product shot with soft studio lighting.\n\n' +
+    'The depth map defines the exact room shape, wall positions, camera angle, and the exact position, size and orientation of every piece of furniture — follow it precisely. Do not add, remove, or relocate any architectural element or furniture piece.\n\n' +
+    'Fully reimagine every material as genuinely real and tactile: real wood grain, real woven fabric, real metal and glass reflections, real stone/tile texture with natural imperfections. Add soft, warm, professional studio lighting with realistic soft shadows and subtle ambient occlusion in corners and under furniture. Render the walls and ceiling as smooth, clean, freshly painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn.\n\n' +
+    'The result must still clearly read as a small-scale miniature model/diorama, viewed from outside through its open front — not a full-size real room.';
 
   var D3D_PHOTOREAL_REFINE_PROMPT =
     'This photo already shows a photorealistic miniature dollhouse model render. Your ONLY task is to further enhance photorealism, material detail, and lighting quality. The walls and ceiling must look like smooth, clean, polished painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn. Do NOT change the room layout, camera angle, furniture positions, or overall composition in any way — this is a quality-enhancement pass only.';
@@ -4580,7 +4584,7 @@
 
         fetch('/api/generate', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-          body: JSON.stringify({ prompt: d3dBuildPhotoRealPrompt(), image_url: uploadResult.data.url, num_images: 1, guidance_scale: 6.5, strength: 0.45 })
+          body: JSON.stringify({ prompt: d3dBuildPhotoRealPrompt(), image_url: uploadResult.data.url, num_images: 1, guidance_scale: 6.5, depth_mode: true })
         })
         .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, status: res.status, data: data }; }); })
         .then(function(result) {
