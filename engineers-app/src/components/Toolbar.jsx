@@ -84,9 +84,14 @@ const btnStyle = (active) => ({
 
 export default function Toolbar({
   t,
+  isNarrow = false,
   mode,
   standard = 'irc',
   onModeChange,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
   selectedRoom,
   onRenameRoom,
   onChangeRoomType,
@@ -106,14 +111,32 @@ export default function Toolbar({
   selectedWall,
   onDeleteWall
 }) {
+  // On narrow screens none of these rows wrap — each one scrolls
+  // horizontally on its own instead, so the total toolbar height stays
+  // fixed (a handful of single-line rows) no matter how many floors/tools
+  // exist or whether an entity is selected, leaving the rest of the
+  // viewport for the actual 2D/3D canvas. On wider screens the familiar
+  // wrapping layout is unchanged.
+  const rowStyle = isNarrow
+    ? { display: 'flex', flexWrap: 'nowrap', gap: 6, alignItems: 'center', padding: '8px 14px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }
+    : { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 14px' };
+  const itemNoShrink = isNarrow ? { flex: '0 0 auto', whiteSpace: 'nowrap' } : null;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', borderBottom: '1px solid #e5e7eb' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 14px', borderBottom: '1px solid #f3f4f6' }}>
+      <div style={{ ...rowStyle, borderBottom: '1px solid #f3f4f6' }}>
+        <button type="button" style={{ ...btnStyle(false), ...itemNoShrink, opacity: canUndo ? 1 : 0.4 }} disabled={!canUndo} onClick={onUndo} title={t('Undo')}>
+          ↶ {t('Undo')}
+        </button>
+        <button type="button" style={{ ...btnStyle(false), ...itemNoShrink, opacity: canRedo ? 1 : 0.4 }} disabled={!canRedo} onClick={onRedo} title={t('Redo')}>
+          ↷ {t('Redo')}
+        </button>
+        <span style={{ width: 1, alignSelf: 'stretch', background: '#e5e7eb', margin: '0 4px', flex: '0 0 auto' }} />
         {Array.from({ length: floorCount }, (_, i) => i).map((f) => (
           <button
             key={f}
             type="button"
-            style={btnStyle(f === activeFloor)}
+            style={{ ...btnStyle(f === activeFloor), ...itemNoShrink }}
             onClick={() => onSetActiveFloor && onSetActiveFloor(f)}
             title={floorLabel(f, t)}
           >
@@ -121,31 +144,34 @@ export default function Toolbar({
           </button>
         ))}
         {floorCount < FLOOR_CAP && (
-          <button type="button" style={btnStyle(false)} onClick={() => onAddFloor && onAddFloor()}>
+          <button type="button" style={{ ...btnStyle(false), ...itemNoShrink }} onClick={() => onAddFloor && onAddFloor()}>
             + {t('Add Floor')}
           </button>
         )}
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: '10px 14px' }}>
+      <div style={rowStyle}>
         {TOOLS.map((tool) => (
-          <button key={tool.id} type="button" style={btnStyle(mode === tool.id)} onClick={() => onModeChange(tool.id)}>
+          <button key={tool.id} type="button" style={{ ...btnStyle(mode === tool.id), ...itemNoShrink }} onClick={() => onModeChange(tool.id)}>
             {t(tool.label)}
           </button>
         ))}
 
         {mode === 'polygon' && (
-          <span style={{ fontSize: 12, color: '#6b7280' }}>
+          <span style={{ fontSize: 12, color: '#6b7280', ...itemNoShrink }}>
             {t('Tap to place each corner, then double-tap (or tap the first corner again) to finish')}
           </span>
         )}
 
         {mode === 'circle' && (
-          <span style={{ fontSize: 12, color: '#6b7280' }}>
+          <span style={{ fontSize: 12, color: '#6b7280', ...itemNoShrink }}>
             {t('Drag from the center to set the radius')}
           </span>
         )}
+      </div>
 
+      {(selectedRoom || selectedOpening || selectedStair || selectedColumn || selectedWall) && (
+        <div style={{ ...rowStyle, borderTop: '1px solid #f3f4f6' }}>
         {selectedRoom && (() => {
           const roomType = getRoomType(selectedRoom.room_type, standard);
           // A free-form room (polygon or circle) has no gw/gh inputs to clamp
@@ -158,11 +184,11 @@ export default function Toolbar({
           // rectangular room's own W×H are checked against.
           const belowMin = !!selectedRoom.points && (selectedRoom.gw < roomType.minW || selectedRoom.gh < roomType.minH);
           return (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginInlineStart: 12 }}>
+            <>
               <select
                 value={roomType.id}
                 onChange={(e) => onChangeRoomType(selectedRoom.id, e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13 }}
+                style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, ...itemNoShrink }}
               >
                 {ROOM_TYPES.map((rt) => (
                   <option key={rt.id} value={rt.id}>{t(rt.label)}</option>
@@ -171,11 +197,11 @@ export default function Toolbar({
               <input
                 value={selectedRoom.name}
                 onChange={(e) => onRenameRoom(selectedRoom.id, e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, width: 140 }}
+                style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, width: 140, ...itemNoShrink }}
               />
               {!selectedRoom.points && (
                 <>
-                  <label style={{ fontSize: 12, color: '#6b7280' }}>
+                  <label style={{ fontSize: 12, color: '#6b7280', ...itemNoShrink }}>
                     {t('W')}
                     <DimensionField
                       entityId={selectedRoom.id}
@@ -185,7 +211,7 @@ export default function Toolbar({
                       style={{ width: 60, marginInlineStart: 4, padding: '4px 6px', borderRadius: 6, border: '1px solid #d1d5db' }}
                     />
                   </label>
-                  <label style={{ fontSize: 12, color: '#6b7280' }}>
+                  <label style={{ fontSize: 12, color: '#6b7280', ...itemNoShrink }}>
                     {t('H')}
                     <DimensionField
                       entityId={selectedRoom.id}
@@ -197,19 +223,27 @@ export default function Toolbar({
                   </label>
                 </>
               )}
-              <span style={{ fontSize: 11, color: belowMin ? '#b91c1c' : '#9ca3af', fontWeight: belowMin ? 700 : 400 }}>
+              <span style={{ fontSize: 11, color: belowMin ? '#b91c1c' : '#9ca3af', fontWeight: belowMin ? 700 : 400, ...itemNoShrink }}>
                 {t('Min')} {roomType.minW}×{roomType.minH} m{roomType.codeBased ? ' (' + roomType.codeRef + ')' : ''}
                 {belowMin ? ' — ' + t('too small for this room type') : ''}
               </span>
-              <button type="button" style={btnStyle(false)} onClick={() => onDeleteRoom(selectedRoom.id)}>
+              <button
+                type="button"
+                style={{ ...btnStyle(false), ...itemNoShrink }}
+                onClick={() => { if (window.confirm(t('Delete this? This cannot be undone.'))) onDeleteRoom(selectedRoom.id); }}
+              >
                 {t('Delete Room')}
               </button>
-            </div>
+            </>
           );
         })()}
 
         {selectedOpening && (
-          <button type="button" style={btnStyle(false)} onClick={() => onDeleteOpening(selectedOpening.roomId, selectedOpening.openingId)}>
+          <button
+            type="button"
+            style={{ ...btnStyle(false), ...itemNoShrink }}
+            onClick={() => { if (window.confirm(t('Delete this? This cannot be undone.'))) onDeleteOpening(selectedOpening.roomId, selectedOpening.openingId); }}
+          >
             {t('Delete Opening')}
           </button>
         )}
@@ -217,8 +251,8 @@ export default function Toolbar({
         {selectedStair && (() => {
           const minWidth = stairMinWidth(standard);
           return (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginInlineStart: 12 }}>
-              <label style={{ fontSize: 12, color: '#6b7280' }}>
+            <>
+              <label style={{ fontSize: 12, color: '#6b7280', ...itemNoShrink }}>
                 {t('Width')}
                 <DimensionField
                   entityId={selectedStair.id}
@@ -229,28 +263,41 @@ export default function Toolbar({
                   style={{ width: 60, marginInlineStart: 4, padding: '4px 6px', borderRadius: 6, border: '1px solid #d1d5db' }}
                 />
               </label>
-              <span style={{ fontSize: 11, color: '#9ca3af' }}>
+              <span style={{ fontSize: 11, color: '#9ca3af', ...itemNoShrink }}>
                 {t('Min')} {minWidth} m ({stairMinWidthCodeRef(standard)})
               </span>
-              <button type="button" style={btnStyle(false)} onClick={() => onDeleteStair(selectedStair.id)}>
+              <button
+                type="button"
+                style={{ ...btnStyle(false), ...itemNoShrink }}
+                onClick={() => { if (window.confirm(t('Delete this? This cannot be undone.'))) onDeleteStair(selectedStair.id); }}
+              >
                 {t('Delete Stairs')}
               </button>
-            </div>
+            </>
           );
         })()}
 
         {selectedColumn && (
-          <button type="button" style={btnStyle(false)} onClick={() => onDeleteColumn(selectedColumn.id)}>
+          <button
+            type="button"
+            style={{ ...btnStyle(false), ...itemNoShrink }}
+            onClick={() => { if (window.confirm(t('Delete this? This cannot be undone.'))) onDeleteColumn(selectedColumn.id); }}
+          >
             {t('Delete Column')}
           </button>
         )}
 
         {selectedWall && (
-          <button type="button" style={btnStyle(false)} onClick={() => onDeleteWall(selectedWall.id)}>
+          <button
+            type="button"
+            style={{ ...btnStyle(false), ...itemNoShrink }}
+            onClick={() => { if (window.confirm(t('Delete this? This cannot be undone.'))) onDeleteWall(selectedWall.id); }}
+          >
             {t('Delete Wall')}
           </button>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
