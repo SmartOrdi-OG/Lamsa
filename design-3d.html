@@ -70,12 +70,28 @@
     font-family: 'Tajawal', sans-serif; cursor: pointer; white-space: nowrap; transition: all 0.2s;
   }
   .nav-logout:hover { border-color: var(--gold); color: var(--gold); }
-  .lang-toggle-btn {
+  .lang-dropdown { position: relative; }
+  .lang-selected {
     background: transparent; border: 1px solid var(--border); color: var(--gray);
     padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;
-    font-family: 'Tajawal', sans-serif; cursor: pointer; white-space: nowrap; transition: all 0.2s;
+    cursor: pointer; display: flex; align-items: center; gap: 4px;
+    transition: all 0.2s; font-family: 'Tajawal', sans-serif; white-space: nowrap;
   }
-  .lang-toggle-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .lang-selected:hover { border-color: var(--gold); color: var(--gold); }
+  .lang-arrow { font-size: 10px; opacity: 0.6; }
+  .lang-menu {
+    display: none; position: absolute; top: calc(100% + 8px); right: 0;
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    overflow: hidden; min-width: 140px; z-index: 200; box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+  }
+  .lang-menu.open { display: block; animation: fadeDown 0.2s ease; }
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  .lang-option {
+    padding: 10px 16px; font-size: 13px; cursor: pointer; color: var(--light);
+    transition: all 0.15s; display: flex; align-items: center; gap: 8px;
+  }
+  .lang-option:hover { background: var(--gold-dim); color: var(--gold); }
+  .lang-option.active { color: var(--gold); font-weight: 700; }
   [dir="rtl"] .icon-svg.rtl-flip { transform: scaleX(-1); }
 
   .wrap { max-width: 680px; margin: 0 auto; padding: 100px 20px 60px; }
@@ -321,7 +337,21 @@
   </a>
   <div class="nav-right">
     <a class="back-link" href="lamsa-bilingual.html"><svg class="icon-svg rtl-flip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> <span data-en="Full Designer" data-ar="المصمم الكامل">Full Designer</span></a>
-    <button type="button" class="lang-toggle-btn" id="d3dLangToggleBtn" onclick="d3dToggleLang()">AR</button>
+    <div class="lang-dropdown" id="d3dLangDropdown">
+      <button type="button" class="lang-selected" onclick="d3dToggleLangMenu()">
+        <span id="d3dLangFlag">🇬🇧</span><span id="d3dLangCode">EN</span><span class="lang-arrow">▾</span>
+      </button>
+      <div class="lang-menu" id="d3dLangMenu">
+        <div class="lang-option" onclick="d3dSetLang('ar')">🇸🇦 العربية</div>
+        <div class="lang-option" onclick="d3dSetLang('en')">🇬🇧 English</div>
+        <div class="lang-option" onclick="d3dSetLang('de')">🇩🇪 Deutsch</div>
+        <div class="lang-option" onclick="d3dSetLang('es')">🇪🇸 Español</div>
+        <div class="lang-option" onclick="d3dSetLang('tr')">🇹🇷 Türkçe</div>
+        <div class="lang-option" onclick="d3dSetLang('fr')">🇫🇷 Français</div>
+        <div class="lang-option" onclick="d3dSetLang('it')">🇮🇹 Italiano</div>
+        <div class="lang-option" onclick="d3dSetLang('ru')">🇷🇺 Русский</div>
+      </div>
+    </div>
     <a class="nav-logout" href="lamsa-auth.html" id="navSignInBtn" style="display:none;text-decoration:none;" data-en="Sign In" data-ar="تسجيل الدخول">Sign In</a>
     <button type="button" class="nav-logout" onclick="logout()" id="navLogoutBtn" data-en="Log Out" data-ar="تسجيل الخروج">Log Out</button>
   </div>
@@ -707,13 +737,27 @@
   }
 
   // ═══════════════════════════════════════════════
-  // LANGUAGE (EN/AR) — mirrors the data-en/data-ar + setLang pattern used
-  // on the rest of the site (lamsa-bilingual.html, lamsa-auth.html), scoped
-  // down to just the two languages this page needs. Persisted so the choice
-  // made on the main app page carries over here, and vice versa.
+  // LANGUAGE (all 8 — ar/en/de/es/tr/fr/it/ru) — mirrors the data-en/data-ar
+  // + setLang/T[lang] pattern used on the rest of the site (lamsa-bilingual.
+  // html, lamsa-auth.html). Persisted under the SAME localStorage key the
+  // rest of the site uses, so the choice made on the main app page carries
+  // over here, and vice versa. Arabic still gets its own data-ar attribute
+  // (unchanged from before); the other 6 non-English languages fall back
+  // through D3D_I18N[lang] (keyed by the element's own data-en value),
+  // mirroring how the main site's T[lang] table works.
   // ═══════════════════════════════════════════════
   var D3D_LANG_KEY = 'lamsa_lang';
   var currentLang = 'en';
+  var D3D_LANGS = {
+    ar: { flag: '🇸🇦', code: 'ع', dir: 'rtl' },
+    en: { flag: '🇬🇧', code: 'EN', dir: 'ltr' },
+    de: { flag: '🇩🇪', code: 'DE', dir: 'ltr' },
+    es: { flag: '🇪🇸', code: 'ES', dir: 'ltr' },
+    tr: { flag: '🇹🇷', code: 'TR', dir: 'ltr' },
+    fr: { flag: '🇫🇷', code: 'FR', dir: 'ltr' },
+    it: { flag: '🇮🇹', code: 'IT', dir: 'ltr' },
+    ru: { flag: '🇷🇺', code: 'RU', dir: 'ltr' }
+  };
 
   // Everything rendered from JS rather than static markup (furniture/category
   // names, dynamic hints, popup titles) — static text uses data-en/data-ar
@@ -759,7 +803,16 @@
     'Long-press the image and save it': 'اضغط مطوّلاً على الصورة واحفظها',
     'e.g. 20': 'مثلاً 20'
   };
-  function d3dTr(enText) { return (currentLang === 'ar' && D3D_AR[enText]) ? D3D_AR[enText] : enText; }
+
+  // de/es/tr/fr/it/ru translations for every data-en/d3dTr() string on this
+  // page (D3D_I18N_PLACEHOLDER filled in below this block).
+  var D3D_I18N = { de: {}, es: {}, tr: {}, fr: {}, it: {}, ru: {} };
+
+  function d3dTr(enText) {
+    if (currentLang === 'ar') return D3D_AR[enText] || enText;
+    var table = D3D_I18N[currentLang];
+    return (table && table[enText]) ? table[enText] : enText;
+  }
 
   // Chips get a real rendered icon/thumbnail prepended as a permanent child
   // span by d3dInjectChipIcons/d3dInjectOpeningThumbs (see below) — a plain
@@ -772,18 +825,41 @@
     el.appendChild(document.createTextNode(text));
   }
 
-  function d3dToggleLang() { d3dSetLang(currentLang === 'ar' ? 'en' : 'ar'); }
+  var d3dLangMenuOpen = false;
+  function d3dToggleLangMenu() {
+    d3dLangMenuOpen = !d3dLangMenuOpen;
+    var menu = document.getElementById('d3dLangMenu');
+    if (menu) menu.classList.toggle('open', d3dLangMenuOpen);
+  }
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('#d3dLangDropdown')) {
+      d3dLangMenuOpen = false;
+      var menu = document.getElementById('d3dLangMenu');
+      if (menu) menu.classList.remove('open');
+    }
+  });
 
   function d3dSetLang(lang) {
+    if (!D3D_LANGS[lang]) lang = 'en';
     currentLang = lang;
     try { localStorage.setItem(D3D_LANG_KEY, lang); } catch (e) {}
+    d3dLangMenuOpen = false;
+    var menu = document.getElementById('d3dLangMenu');
+    if (menu) menu.classList.remove('open');
+
+    var cfg = D3D_LANGS[lang];
     document.documentElement.setAttribute('lang', lang);
-    document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
-    var btn = document.getElementById('d3dLangToggleBtn');
-    if (btn) btn.textContent = lang === 'ar' ? 'EN' : 'AR';
+    document.documentElement.setAttribute('dir', cfg.dir);
+    var flagEl = document.getElementById('d3dLangFlag');
+    var codeEl = document.getElementById('d3dLangCode');
+    if (flagEl) flagEl.textContent = cfg.flag;
+    if (codeEl) codeEl.textContent = cfg.code;
+    document.querySelectorAll('.lang-option').forEach(function(o) {
+      o.classList.toggle('active', o.getAttribute('onclick') === "d3dSetLang('" + lang + "')");
+    });
 
     document.querySelectorAll('[data-en][data-ar]').forEach(function(el) {
-      var text = lang === 'ar' ? el.getAttribute('data-ar') : el.getAttribute('data-en');
+      var text = (lang === 'ar') ? el.getAttribute('data-ar') : d3dTr(el.getAttribute('data-en'));
       if (el.querySelector('.d3d-chip-icon')) {
         d3dSetChipText(el, text);
       } else {
@@ -791,7 +867,7 @@
       }
     });
     document.querySelectorAll('[data-ph-en][data-ph-ar]').forEach(function(el) {
-      el.placeholder = lang === 'ar' ? el.getAttribute('data-ph-ar') : el.getAttribute('data-ph-en');
+      el.placeholder = (lang === 'ar') ? el.getAttribute('data-ph-ar') : d3dTr(el.getAttribute('data-ph-en'));
     });
 
     // Re-render everything built from JS (furniture catalog, category tabs,
