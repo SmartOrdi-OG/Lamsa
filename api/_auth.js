@@ -128,14 +128,24 @@ export async function verifyGoogleIdToken(idToken) {
 }
 
 // Same idea for "Sign in with Apple" — the identity token Apple returns to
-// the page. Apple's token carries the email but never the user's name; the
-// name (first/last) is only ever handed over once, in the client-side
+// the page (web) or to the native AuthenticationServices flow (iOS app).
+// Apple's token carries the email but never the user's name; the name
+// (first/last) is only ever handed over once, in the client-side
 // authorization response on the very first sign-in, so the caller passes
 // it through separately as `fullName` when it has it.
+//
+// The token's `aud` claim differs by flow: the web JS SDK signs it with the
+// Services ID (APPLE_CLIENT_ID, e.g. "com.lamsaai.web"); the native iOS
+// flow signs it with the app's own Bundle ID instead ("com.lamsaai.app",
+// hardcoded here rather than via another env var — it's not a secret and
+// already appears throughout the repo, e.g. ios-app/capacitor.config.json).
+// jose's `audience` check accepts an array and passes if the token matches
+// any entry, so both flows verify through this one function.
+const APPLE_IOS_BUNDLE_ID = 'com.lamsaai.app';
 export async function verifyAppleIdToken(idToken) {
   const { payload } = await jwtVerify(idToken, appleJWKS, {
     issuer: 'https://appleid.apple.com',
-    audience: process.env.APPLE_CLIENT_ID
+    audience: [process.env.APPLE_CLIENT_ID, APPLE_IOS_BUNDLE_ID].filter(Boolean)
   });
   if (!payload.email) throw new Error('Apple account has no email');
   return { email: payload.email, emailVerified: payload.email_verified === true || payload.email_verified === 'true' };
