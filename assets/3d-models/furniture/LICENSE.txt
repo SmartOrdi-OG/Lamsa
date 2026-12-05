@@ -75,3 +75,32 @@ Already shipped as .glb (no conversion needed).
 
 Only air_conditioner_01.glb is included here, used for the "AC Unit"
 wall item.
+
+---
+
+Low Poly Entryway & Hallway Furniture Pack - Free 3D Assets
+Copyright (c) 2026 reodesuxz (https://reodesuxz.itch.io)
+
+License (custom, NOT CC0/CC-BY — copied verbatim from the pack's own
+LICENSE.txt):
+
+  Permitted:
+  - Use in unlimited personal and commercial projects (games, apps,
+    films, renders, prototypes).
+  - Modify the assets for use in your projects.
+  - No attribution required (credit appreciated: "Low Poly Entryway &
+    Hallway Furniture Pack - Free 3D Assets by reodesuxz").
+
+  Not permitted:
+  - Reselling, sublicensing or redistributing the asset files, modified
+    or unmodified, as standalone assets or as part of another asset
+    pack or library.
+  - Using the assets to train or fine-tune AI models.
+
+Original files were OBJ/MTL (no textures, flat vertex colors only);
+converted to GLB with obj2gltf, same gamma-lift color correction as
+the Quaternius models above (Blender's OBJ export came out darker than
+intended here too).
+
+Only wall_clock.glb and picture_frame.glb are included here, used for
+the "Wall Clock" and "Wall Art" wall items respectively.
