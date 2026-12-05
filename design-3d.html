@@ -4195,12 +4195,52 @@
     return floorDesc ? ('\n\nThe floor material is specifically ' + floorDesc + ' — render the floor as exactly this material, not any other flooring type.') : '';
   }
 
+  // Depth-conditioned generation (unlike the old img2img pipeline) only ever
+  // sees a depth map derived from the 3D screenshot — no color/material
+  // information survives into what the model is given, so without this the
+  // model is free to invent any wall/furniture color it likes regardless of
+  // what the user actually picked (confirmed: a "Pure White" wall came back
+  // as a plain non-white gray/taupe). Same substring-keyword matching
+  // fp3dColorHex() uses elsewhere to tint the 3D scene itself, so a chip's
+  // exact label text never needs to be special-cased here.
+  function d3dColorPromptPhrase(text) {
+    var t = (text || '').toLowerCase();
+    if (t.indexOf('black') !== -1 && t.indexOf('gold') !== -1) return 'a deep matte black with brushed gold/brass accents';
+    if (t.indexOf('royal') !== -1) return 'a vivid royal blue';
+    if (t.indexOf('navy') !== -1) return 'a deep navy blue';
+    if (t.indexOf('emerald') !== -1) return 'a rich emerald green';
+    if (t.indexOf('sage') !== -1) return 'a muted sage green';
+    if (t.indexOf('terracotta') !== -1) return 'a warm terracotta/burnt-orange';
+    if (t.indexOf('mustard') !== -1) return 'a warm mustard yellow';
+    if (t.indexOf('charcoal') !== -1) return 'a dark charcoal gray';
+    if (t.indexOf('white') !== -1) return 'a pure, bright white';
+    if (t.indexOf('pink') !== -1) return 'a soft dusty pink';
+    if (t.indexOf('purple') !== -1) return 'a rich purple';
+    if (t.indexOf('yellow') !== -1) return 'a bright yellow';
+    if (t.indexOf('red') !== -1) return 'a bold red';
+    if (t.indexOf('green') !== -1) return 'a soft natural green';
+    if (t.indexOf('blue') !== -1) return 'a cool pale blue';
+    if (t.indexOf('wood') !== -1 || t.indexOf('warm') !== -1) return 'a warm beige/cream';
+    if (t.indexOf('gray') !== -1 || t.indexOf('grey') !== -1 || t.indexOf('neutral') !== -1) return 'a neutral light gray';
+    return null;
+  }
+
+  function d3dWallColorNote() {
+    var phrase = d3dColorPromptPhrase(d3dSelectedText('d3dColorChips'));
+    return phrase ? ('\n\nThe walls are painted ' + phrase + ' — render the walls as exactly this color, not any other color.') : '';
+  }
+
+  function d3dFurnitureColorNote() {
+    var phrase = d3dColorPromptPhrase(d3dSelectedText('d3dFurnitureColorChips'));
+    return phrase ? ('\n\nThe furniture\'s primary upholstery/finish color is ' + phrase + ' — keep the furniture in exactly this color family, not any other color.') : '';
+  }
+
   function d3dBuildPhotoRealPrompt() {
-    return D3D_PHOTOREAL_PROMPT + d3dFloorMaterialNote();
+    return D3D_PHOTOREAL_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote();
   }
 
   function d3dBuildPhotoRealRefinePrompt() {
-    return D3D_PHOTOREAL_REFINE_PROMPT + d3dFloorMaterialNote();
+    return D3D_PHOTOREAL_REFINE_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote();
   }
 
   function d3dFetchJson(url, options) {
