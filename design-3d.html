@@ -20,6 +20,7 @@
 <script src="js/capacitor-iap-bridge.js"></script>
 <script src="js/icons.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <style>
   .icon-svg { width: 1.15em; height: 1.15em; vertical-align: -0.18em; display: inline-block; flex-shrink: 0; }
   :root {
@@ -1280,6 +1281,54 @@
     return ftex;
   }
 
+  // Walls were going straight from flat-shaded box to a PBR material with
+  // no map at all — unlike the floor (which already gets a real wood/
+  // marble/tile pattern a few lines up), so painted walls read as a dead
+  // flat color no matter how good the lighting is. A real painted wall
+  // still has faint roller/brush texture and uneven coverage; this fakes
+  // that with the same cached-canvas-texture approach as the fabric/floor
+  // maps above (tinted by the wall's own material.color, one map for
+  // every wall color instead of one per color).
+  var fp3dWallTextureCache = null;
+  function fp3dGetWallTexture() {
+    if (fp3dWallTextureCache) return fp3dWallTextureCache;
+    var size = 256;
+    var canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    // Broad, soft patches — the slow coverage variation real paint has.
+    for (var b = 0; b < 10; b++) {
+      var bv = 240 + Math.random() * 15;
+      ctx.fillStyle = 'rgba(' + bv + ',' + bv + ',' + bv + ',0.3)';
+      ctx.beginPath();
+      ctx.arc(Math.random() * size, Math.random() * size, 50 + Math.random() * 80, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Faint horizontal roller streaks.
+    ctx.strokeStyle = 'rgba(0,0,0,0.035)';
+    ctx.lineWidth = 1;
+    for (var r = 0; r < 60; r++) {
+      var ry = Math.random() * size;
+      ctx.beginPath();
+      ctx.moveTo(0, ry);
+      ctx.lineTo(size, ry + (Math.random() - 0.5) * 6);
+      ctx.stroke();
+    }
+    // Fine speckle so it isn't perfectly smooth up close.
+    for (var n = 0; n < 1400; n++) {
+      var v = 225 + Math.random() * 30;
+      ctx.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.15)';
+      ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
+    }
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1.6, 1.6);
+    fp3dWallTextureCache = tex;
+    return tex;
+  }
+
   // Upgrades a flat-shaded MeshLambertMaterial to a PBR MeshStandardMaterial
   // (so it actually responds to the soft shadows/warm lighting below) and
   // turns on shadow casting/receiving — applied to every built mesh group
@@ -1288,14 +1337,15 @@
   // plates, glass) are left alone on purpose: those want a flat, unlit look.
   // `fabric`, when true, layers the shared woven-texture map onto the
   // upgraded material (tinted by its own color) for upholstered pieces.
-  function fp3dUpgradeMaterial(mesh, roughness, metalness, fabric) {
+  // `wallPaint`, when true, layers the roller-texture map above instead.
+  function fp3dUpgradeMaterial(mesh, roughness, metalness, fabric, wallPaint) {
     var m = mesh.material;
     if (!m || !(m instanceof THREE.MeshLambertMaterial)) return;
     mesh.material = new THREE.MeshStandardMaterial({
       color: m.color, roughness: (roughness !== undefined) ? roughness : 0.72,
       metalness: (metalness !== undefined) ? metalness : 0.04,
       transparent: m.transparent, opacity: m.opacity, side: m.side,
-      map: fabric ? fp3dGetFabricTexture() : null
+      map: fabric ? fp3dGetFabricTexture() : (wallPaint ? fp3dGetWallTexture() : null)
     });
   }
 
@@ -1314,10 +1364,10 @@
     return mesh;
   }
 
-  function fp3dPolish(obj, roughness, metalness, fabric) {
+  function fp3dPolish(obj, roughness, metalness, fabric, wallPaint) {
     obj.traverse(function(node) {
       if (node.isMesh) {
-        fp3dUpgradeMaterial(node, roughness, metalness, fabric);
+        fp3dUpgradeMaterial(node, roughness, metalness, fabric, wallPaint);
         node.castShadow = true;
         node.receiveShadow = true;
       }
@@ -1335,6 +1385,75 @@
       if (nameLower.indexOf(FP3D_FABRIC_KEYS[i]) !== -1) return true;
     }
     return false;
+  }
+
+  // Real glTF furniture models (Kenney's CC0 "Furniture Kit", kenney.nl) —
+  // loaded once per URL and cached as a template Object3D; every placed
+  // instance clones that template rather than re-fetching/re-parsing it.
+  var FP3D_MODEL_BASE = 'assets/3d-models/furniture/';
+  var FP3D_MODEL_CACHE = {};
+  var fp3dGLTFLoader = (typeof THREE !== 'undefined' && THREE.GLTFLoader) ? new THREE.GLTFLoader() : null;
+  function fp3dLoadModelTemplate(fileName) {
+    if (!FP3D_MODEL_CACHE[fileName]) {
+      FP3D_MODEL_CACHE[fileName] = new Promise(function (resolve, reject) {
+        if (!fp3dGLTFLoader) { reject(new Error('GLTFLoader unavailable')); return; }
+        fp3dGLTFLoader.load(FP3D_MODEL_BASE + fileName, function (gltf) { resolve(gltf.scene); }, undefined, reject);
+      });
+    }
+    return FP3D_MODEL_CACHE[fileName];
+  }
+
+  // The Kenney kit names the one material meant to carry a piece's own
+  // color "carpet" on every model (upholstery, bedding, rug pile) — never
+  // "carpetWhite"/"carpetDarker"/wood/metal/glass, which stay as shipped so
+  // appliance bodies and hard surfaces don't get tinted by mistake.
+  function fp3dTintModelMaterial(node, color) {
+    if (!node.isMesh || !node.material || node.material.name !== 'carpet') return;
+    node.material = node.material.clone();
+    node.material.color.set(color);
+  }
+
+  // Returns a THREE.Group immediately (same synchronous contract every
+  // other fp3dBuildXxx has) containing a plain box as a loading placeholder,
+  // then swaps in the real model — scaled to the item's (w, h, d) footprint,
+  // sat on the floor, re-centered, tinted and shadow-enabled — once the
+  // (cached, so usually instant after the first placement) glTF resolves.
+  // Falls back to leaving the box in place if the model fails to load.
+  function fp3dBuildFromModel(fileName, w, d, h, color) {
+    var g = new THREE.Group();
+    g.userData.isModelBased = true;
+    var placeholder = fp3dPolish(fp3dBuildBox(w, d, h, color));
+    g.add(placeholder);
+    fp3dLoadModelTemplate(fileName).then(function (template) {
+      var instance = template.clone(true);
+      var size = new THREE.Box3().setFromObject(instance).getSize(new THREE.Vector3());
+      instance.scale.set(
+        size.x > 0.0001 ? w / size.x : 1,
+        size.y > 0.0001 ? h / size.y : 1,
+        size.z > 0.0001 ? d / size.z : 1
+      );
+      var box = new THREE.Box3().setFromObject(instance);
+      var center = box.getCenter(new THREE.Vector3());
+      instance.position.x -= center.x;
+      instance.position.z -= center.z;
+      instance.position.y -= box.min.y;
+      instance.traverse(function (node) {
+        if (!node.isMesh) return;
+        fp3dTintModelMaterial(node, color);
+        node.castShadow = true;
+        node.receiveShadow = true;
+      });
+      g.remove(placeholder);
+      g.add(instance);
+      // This scene has no animation loop — the canvas only repaints when
+      // something explicitly renders it — so without this the swap above
+      // happens in the scene graph but never reaches the screen until some
+      // unrelated interaction (orbit, select) forces the next frame.
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    }).catch(function (err) {
+      console.error('[design-3d] furniture model failed to load, keeping box placeholder:', fileName, err);
+    });
+    return g;
   }
 
   function fp3dBuildBox(w, d, h, color) {
@@ -2411,85 +2530,85 @@
   // the manual placement palette below (each stamp label is one of
   // these keys, matched exactly).
   var FP3D_DEFS = [
-    { keys: ['bunk bed'], w: 1.0, d: 2.0, h: 1.6, build: fp3dBuildBunkBed },
-    { keys: ['nightstand', 'bedside'], w: 0.45, d: 0.4, h: 0.5, build: fp3dBuildNightstand },
-    { keys: ['kids bed', 'toddler bed'], w: 0.7, d: 1.4, h: 0.4, build: fp3dBuildSingleBed },
+    { keys: ['bunk bed'], w: 1.0, d: 2.0, h: 1.6, build: fp3dBuildBunkBed, model: 'bedBunk.glb' },
+    { keys: ['nightstand', 'bedside'], w: 0.45, d: 0.4, h: 0.5, build: fp3dBuildNightstand, model: 'cabinetBedDrawer.glb' },
+    { keys: ['kids bed', 'toddler bed'], w: 0.7, d: 1.4, h: 0.4, build: fp3dBuildSingleBed, model: 'bedSingle.glb' },
     { keys: ['round bed'], w: 1.9, d: 1.9, h: 0.55, build: fp3dBuildRoundBed },
-    { keys: ['sofa bed'], w: 1.8, d: 0.95, h: 0.8, build: fp3dBuildSofa },
-    { keys: ['small bed', 'single bed', 'twin bed'], w: 1.0, d: 1.9, h: 0.5, build: fp3dBuildSingleBed },
-    { keys: ['large bed', 'king bed', 'queen bed'], w: 2.0, d: 2.1, h: 0.6, build: fp3dBuildBed },
+    { keys: ['sofa bed'], w: 1.8, d: 0.95, h: 0.8, build: fp3dBuildSofa, model: 'loungeSofa.glb' },
+    { keys: ['small bed', 'single bed', 'twin bed'], w: 1.0, d: 1.9, h: 0.5, build: fp3dBuildSingleBed, model: 'bedSingle.glb' },
+    { keys: ['large bed', 'king bed', 'queen bed'], w: 2.0, d: 2.1, h: 0.6, build: fp3dBuildBed, model: 'bedDouble.glb' },
     { keys: ['canopy bed'], w: 1.6, d: 2.0, h: 0.55, build: fp3dBuildCanopyBed },
     { keys: ['platform bed'], w: 1.6, d: 2.0, h: 0.45, build: fp3dBuildPlatformBed },
     { keys: ['sleigh bed'], w: 1.6, d: 2.0, h: 0.58, build: fp3dBuildSleighBed },
-    { keys: ['bed'], w: 1.6, d: 2.0, h: 0.55, build: fp3dBuildBed },
-    { keys: ['l-shaped sofa', 'l shaped sofa', 'sectional sofa', 'corner sofa'], w: 2.2, d: 0.9, h: 0.8, build: fp3dBuildSectionalSofa },
+    { keys: ['bed'], w: 1.6, d: 2.0, h: 0.55, build: fp3dBuildBed, model: 'bedDouble.glb' },
+    { keys: ['l-shaped sofa', 'l shaped sofa', 'sectional sofa', 'corner sofa'], w: 2.2, d: 0.9, h: 0.8, build: fp3dBuildSectionalSofa, model: 'loungeSofaCorner.glb' },
     { keys: ['curved sofa'], w: 2.2, d: 0.9, h: 0.8, build: fp3dBuildCurvedSofa },
     { keys: ['chesterfield'], w: 2.0, d: 0.9, h: 0.85, build: fp3dBuildChesterfieldSofa },
-    { keys: ['loveseat'], w: 1.5, d: 0.9, h: 0.8, build: fp3dBuildSofa },
-    { keys: ['u-shaped sofa', 'u shaped sofa'], w: 2.4, d: 1.8, h: 0.8, build: fp3dBuildSectionalSofa },
-    { keys: ['sofa', 'couch'], w: 2.0, d: 0.9, h: 0.8, build: fp3dBuildSofa },
-    { keys: ['kids wardrobe'], w: 0.9, d: 0.5, h: 1.5, build: fp3dBuildWardrobe },
-    { keys: ['wardrobe', 'closet'], w: 1.2, d: 0.6, h: 2.0, build: fp3dBuildWardrobe },
-    { keys: ['toy shelf'], w: 0.8, d: 0.3, h: 0.9, build: fp3dBuildBookshelf },
-    { keys: ['bookshelf', 'shelf'], w: 0.9, d: 0.35, h: 1.9, build: fp3dBuildBookshelf },
-    { keys: ['pantry cabinet', 'pantry'], w: 0.8, d: 0.5, h: 2.0, build: fp3dBuildCabinet },
+    { keys: ['loveseat'], w: 1.5, d: 0.9, h: 0.8, build: fp3dBuildSofa, model: 'loungeSofa.glb' },
+    { keys: ['u-shaped sofa', 'u shaped sofa'], w: 2.4, d: 1.8, h: 0.8, build: fp3dBuildSectionalSofa, model: 'loungeSofaCorner.glb' },
+    { keys: ['sofa', 'couch'], w: 2.0, d: 0.9, h: 0.8, build: fp3dBuildSofa, model: 'loungeSofa.glb' },
+    { keys: ['kids wardrobe'], w: 0.9, d: 0.5, h: 1.5, build: fp3dBuildWardrobe, model: 'bookcaseClosedWide.glb' },
+    { keys: ['wardrobe', 'closet'], w: 1.2, d: 0.6, h: 2.0, build: fp3dBuildWardrobe, model: 'bookcaseClosedWide.glb' },
+    { keys: ['toy shelf'], w: 0.8, d: 0.3, h: 0.9, build: fp3dBuildBookshelf, model: 'bookcaseOpen.glb' },
+    { keys: ['bookshelf', 'shelf'], w: 0.9, d: 0.35, h: 1.9, build: fp3dBuildBookshelf, model: 'bookcaseOpen.glb' },
+    { keys: ['pantry cabinet', 'pantry'], w: 0.8, d: 0.5, h: 2.0, build: fp3dBuildCabinet, model: 'bookcaseClosedDoors.glb' },
     { keys: ['storage trunk', 'storage chest'], w: 0.9, d: 0.45, h: 0.45, build: fp3dBuildToyBox },
-    { keys: ['shoe cabinet'], w: 0.8, d: 0.3, h: 0.9, build: fp3dBuildCabinet },
-    { keys: ['display cabinet'], w: 1.0, d: 0.4, h: 1.6, build: fp3dBuildOpenShelf },
-    { keys: ['filing cabinet', 'cabinet', 'storage', 'sideboard'], w: 0.9, d: 0.45, h: 1.0, build: fp3dBuildCabinet },
-    { keys: ['tv unit', 'tv stand', 'television'], w: 1.4, d: 0.4, h: 0.5, build: fp3dBuildTVUnit },
+    { keys: ['shoe cabinet'], w: 0.8, d: 0.3, h: 0.9, build: fp3dBuildCabinet, model: 'bookcaseClosedDoors.glb' },
+    { keys: ['display cabinet'], w: 1.0, d: 0.4, h: 1.6, build: fp3dBuildOpenShelf, model: 'bookcaseOpen.glb' },
+    { keys: ['filing cabinet', 'cabinet', 'storage', 'sideboard'], w: 0.9, d: 0.45, h: 1.0, build: fp3dBuildCabinet, model: 'bookcaseClosedDoors.glb' },
+    { keys: ['tv unit', 'tv stand', 'television'], w: 1.4, d: 0.4, h: 0.5, build: fp3dBuildTVUnit, model: 'cabinetTelevision.glb' },
     { keys: ['tv'], w: 1.1, d: 0.35, h: 0.45, build: fp3dBuildTVOnStand },
-    { keys: ['l-shaped desk', 'l shaped desk'], w: 1.4, d: 1.3, h: 0.75, build: fp3dBuildLDesk },
-    { keys: ['study desk'], w: 0.9, d: 0.5, h: 0.6, build: fp3dBuildTable },
-    { keys: ['desk'], w: 1.2, d: 0.6, h: 0.75, build: fp3dBuildTable },
-    { keys: ['round coffee table'], w: 0.9, d: 0.9, h: 0.42, build: fp3dBuildSideTable },
-    { keys: ['coffee table'], w: 1.0, d: 0.55, h: 0.42, build: fp3dBuildTable },
-    { keys: ['round dining table'], w: 1.3, d: 1.3, h: 0.75, build: fp3dBuildSideTable },
-    { keys: ['oval table'], w: 1.6, d: 1.0, h: 0.75, build: fp3dBuildOvalTable },
-    { keys: ['dining table'], w: 1.5, d: 0.9, h: 0.75, build: fp3dBuildTable },
-    { keys: ['side table'], w: 0.45, d: 0.45, h: 0.5, build: fp3dBuildSideTable },
-    { keys: ['table lamp'], w: 0.22, d: 0.22, h: 0.45, build: fp3dBuildFloorLamp },
-    { keys: ['dressing table', 'makeup vanity'], w: 1.1, d: 0.45, h: 0.75, build: fp3dBuildDresser },
-    { keys: ['table'], w: 1.2, d: 0.7, h: 0.75, build: fp3dBuildTable },
+    { keys: ['l-shaped desk', 'l shaped desk'], w: 1.4, d: 1.3, h: 0.75, build: fp3dBuildLDesk, model: 'deskCorner.glb' },
+    { keys: ['study desk'], w: 0.9, d: 0.5, h: 0.6, build: fp3dBuildTable, model: 'table.glb' },
+    { keys: ['desk'], w: 1.2, d: 0.6, h: 0.75, build: fp3dBuildTable, model: 'table.glb' },
+    { keys: ['round coffee table'], w: 0.9, d: 0.9, h: 0.42, build: fp3dBuildSideTable, model: 'tableCoffee.glb' },
+    { keys: ['coffee table'], w: 1.0, d: 0.55, h: 0.42, build: fp3dBuildTable, model: 'tableCoffee.glb' },
+    { keys: ['round dining table'], w: 1.3, d: 1.3, h: 0.75, build: fp3dBuildSideTable, model: 'tableRound.glb' },
+    { keys: ['oval table'], w: 1.6, d: 1.0, h: 0.75, build: fp3dBuildOvalTable, model: 'tableRound.glb' },
+    { keys: ['dining table'], w: 1.5, d: 0.9, h: 0.75, build: fp3dBuildTable, model: 'table.glb' },
+    { keys: ['side table'], w: 0.45, d: 0.45, h: 0.5, build: fp3dBuildSideTable, model: 'sideTable.glb' },
+    { keys: ['table lamp'], w: 0.22, d: 0.22, h: 0.45, build: fp3dBuildFloorLamp, model: 'lampSquareFloor.glb' },
+    { keys: ['dressing table', 'makeup vanity'], w: 1.1, d: 0.45, h: 0.75, build: fp3dBuildDresser, model: 'cabinetBedDrawer.glb' },
+    { keys: ['table'], w: 1.2, d: 0.7, h: 0.75, build: fp3dBuildTable, model: 'table.glb' },
     { keys: ['countertop', 'counter'], w: 1.3, d: 0.6, h: 0.9, build: fp3dBuildCounter },
     { keys: ['island'], w: 1.3, d: 0.65, h: 0.9, build: fp3dBuildCounter },
-    { keys: ['double vanity', 'double sink'], w: 1.8, d: 0.55, h: 0.85, build: fp3dBuildVanity },
-    { keys: ['vanity', 'sink'], w: 1.3, d: 0.55, h: 0.85, build: fp3dBuildVanity },
-    { keys: ['mirror'], w: 0.9, d: 0.04, h: 1.1, build: fp3dBuildMirror },
-    { keys: ['bathtub'], w: 1.7, d: 0.75, h: 0.55, build: fp3dBuildBathtub },
-    { keys: ['shower'], w: 0.9, d: 0.9, h: 1.9, build: fp3dBuildShower },
-    { keys: ['toilet'], w: 0.4, d: 0.6, h: 0.4, build: fp3dBuildToilet },
+    { keys: ['double vanity', 'double sink'], w: 1.8, d: 0.55, h: 0.85, build: fp3dBuildVanity, model: 'bathroomSink.glb' },
+    { keys: ['vanity', 'sink'], w: 1.3, d: 0.55, h: 0.85, build: fp3dBuildVanity, model: 'bathroomSink.glb' },
+    { keys: ['mirror'], w: 0.9, d: 0.04, h: 1.1, build: fp3dBuildMirror, model: 'bathroomMirror.glb' },
+    { keys: ['bathtub'], w: 1.7, d: 0.75, h: 0.55, build: fp3dBuildBathtub, model: 'bathtub.glb' },
+    { keys: ['shower'], w: 0.9, d: 0.9, h: 1.9, build: fp3dBuildShower, model: 'shower.glb' },
+    { keys: ['toilet'], w: 0.4, d: 0.6, h: 0.4, build: fp3dBuildToilet, model: 'toilet.glb' },
     { keys: ['bidet'], w: 0.4, d: 0.55, h: 0.4, build: fp3dBuildBidet },
-    { keys: ['bath mat'], w: 0.7, d: 0.45, h: 0.02, build: fp3dBuildMat },
+    { keys: ['bath mat'], w: 0.7, d: 0.45, h: 0.02, build: fp3dBuildMat, model: 'rugRectangle.glb' },
     { keys: ['towel'], w: 0.6, d: 0.08, h: 0.6, build: fp3dBuildTowelRail },
     { keys: ['trash bin', 'recycling bin'], w: 0.3, d: 0.3, h: 0.45, build: fp3dBuildHamper },
     { keys: ['hamper', 'laundry'], w: 0.4, d: 0.4, h: 0.55, build: fp3dBuildHamper },
-    { keys: ['dresser'], w: 1.0, d: 0.5, h: 0.9, build: fp3dBuildDresser },
-    { keys: ['ottoman', 'pouf'], w: 0.5, d: 0.5, h: 0.4, build: fp3dBuildOttoman },
-    { keys: ['bench'], w: 0.9, d: 0.35, h: 0.42, build: fp3dBuildBench },
-    { keys: ['armchair'], w: 1.0, d: 0.9, h: 0.8, build: fp3dBuildSofa },
-    { keys: ['floor lamp'], w: 0.3, d: 0.3, h: 1.5, build: fp3dBuildFloorLamp },
+    { keys: ['dresser'], w: 1.0, d: 0.5, h: 0.9, build: fp3dBuildDresser, model: 'cabinetBedDrawer.glb' },
+    { keys: ['ottoman', 'pouf'], w: 0.5, d: 0.5, h: 0.4, build: fp3dBuildOttoman, model: 'loungeSofaOttoman.glb' },
+    { keys: ['bench'], w: 0.9, d: 0.35, h: 0.42, build: fp3dBuildBench, model: 'bench.glb' },
+    { keys: ['armchair'], w: 1.0, d: 0.9, h: 0.8, build: fp3dBuildSofa, model: 'loungeSofa.glb' },
+    { keys: ['floor lamp'], w: 0.3, d: 0.3, h: 1.5, build: fp3dBuildFloorLamp, model: 'lampSquareFloor.glb' },
     { keys: ['dishwasher'], w: 0.6, d: 0.6, h: 0.82, build: fp3dBuildDishwasher },
-    { keys: ['washing machine', 'washer'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildWashingMachine },
+    { keys: ['washing machine', 'washer'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildWashingMachine, model: 'washer.glb' },
     { keys: ['standing fan', 'floor fan', 'fan'], w: 0.4, d: 0.4, h: 1.3, build: fp3dBuildStandingFan },
-    { keys: ['stove', 'oven'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildStove },
-    { keys: ['microwave'], w: 0.5, d: 0.4, h: 0.3, build: fp3dBuildMicrowave },
-    { keys: ['bar stool'], w: 0.35, d: 0.35, h: 0.75, build: fp3dBuildBarStool },
-    { keys: ['task chair'], w: 0.55, d: 0.55, h: 0.85, build: fp3dBuildTaskChair },
-    { keys: ['dining chair'], w: 0.45, d: 0.45, h: 0.85, build: fp3dBuildDiningChair },
+    { keys: ['stove', 'oven'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildStove, model: 'kitchenStove.glb' },
+    { keys: ['microwave'], w: 0.5, d: 0.4, h: 0.3, build: fp3dBuildMicrowave, model: 'kitchenMicrowave.glb' },
+    { keys: ['bar stool'], w: 0.35, d: 0.35, h: 0.75, build: fp3dBuildBarStool, model: 'stoolBar.glb' },
+    { keys: ['task chair'], w: 0.55, d: 0.55, h: 0.85, build: fp3dBuildTaskChair, model: 'chairDesk.glb' },
+    { keys: ['dining chair'], w: 0.45, d: 0.45, h: 0.85, build: fp3dBuildDiningChair, model: 'chairCushion.glb' },
     { keys: ['recliner'], w: 0.85, d: 0.95, h: 0.85, build: fp3dBuildRecliner },
     { keys: ['wingback', 'wing chair'], w: 0.75, d: 0.75, h: 1.05, build: fp3dBuildWingbackChair },
     { keys: ['rocking chair', 'rocker'], w: 0.5, d: 0.6, h: 0.85, build: fp3dBuildRockingChair },
-    { keys: ['rug'], w: 1.6, d: 1.0, h: 0.02, build: fp3dBuildMat },
+    { keys: ['rug'], w: 1.6, d: 1.0, h: 0.02, build: fp3dBuildMat, model: 'rugRectangle.glb' },
     { keys: ['toy box', 'toybox'], w: 0.6, d: 0.4, h: 0.4, build: fp3dBuildToyBox },
-    { keys: ['fridge', 'refrigerator'], w: 0.75, d: 0.7, h: 1.8, build: fp3dBuildFridge },
-    { keys: ['freezer'], w: 0.65, d: 0.7, h: 1.7, build: fp3dBuildFridge },
-    { keys: ['indoor plant', 'plant'], w: 0.4, d: 0.4, h: 0.9, build: fp3dBuildPlant },
-    { keys: ['swivel chair'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildTaskChair },
-    { keys: ['kids chair'], w: 0.35, d: 0.35, h: 0.35, build: fp3dBuildChair },
-    { keys: ['chair', 'stool'], w: 0.45, d: 0.45, h: 0.45, build: fp3dBuildChair },
+    { keys: ['fridge', 'refrigerator'], w: 0.75, d: 0.7, h: 1.8, build: fp3dBuildFridge, model: 'kitchenFridge.glb' },
+    { keys: ['freezer'], w: 0.65, d: 0.7, h: 1.7, build: fp3dBuildFridge, model: 'kitchenFridge.glb' },
+    { keys: ['indoor plant', 'plant'], w: 0.4, d: 0.4, h: 0.9, build: fp3dBuildPlant, model: 'pottedPlant.glb' },
+    { keys: ['swivel chair'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildTaskChair, model: 'chairDesk.glb' },
+    { keys: ['kids chair'], w: 0.35, d: 0.35, h: 0.35, build: fp3dBuildChair, model: 'chair.glb' },
+    { keys: ['chair', 'stool'], w: 0.45, d: 0.45, h: 0.45, build: fp3dBuildChair, model: 'chair.glb' },
     { keys: ['play tent', 'tent'], w: 0.9, d: 0.9, h: 1.1, build: fp3dBuildPlayTent },
-    { keys: ['play area'], w: 1.3, d: 1.3, h: 0.02, build: fp3dBuildMat }
+    { keys: ['play area'], w: 1.3, d: 1.3, h: 0.02, build: fp3dBuildMat, model: 'rugRectangle.glb' }
   ];
   var FP3D_DEFAULT_DEF = { keys: [], w: 0.8, d: 0.5, h: 0.6, build: fp3dBuildBox };
 
@@ -2703,6 +2822,9 @@
   }
 
   function fp3dApplyShapeVariant(group, w, d, h, shapeText, furnColor) {
+    // A real furniture model already has its own legs/trim baked in —
+    // these decorative extras are only meaningful on the old box shapes.
+    if (group.userData && group.userData.isModelBased) return;
     var s = (shapeText || '').toLowerCase();
     if (s.indexOf('round') !== -1 || s.indexOf('curv') !== -1) {
       var r = Math.min(w, d, h) * 0.08;
@@ -2975,8 +3097,8 @@
     nWall.position.set(nWallOffset + nWallLen / 2, wallH / 2, 0);
     var wWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, wWallLen), wallMat);
     wWall.position.set(0, wallH / 2, wWallOffset + wWallLen / 2);
-    fp3dPolish(nWall, 0.88, 0);
-    fp3dPolish(wWall, 0.88, 0);
+    fp3dPolish(nWall, 0.88, 0, false, true);
+    fp3dPolish(wWall, 0.88, 0, false, true);
     scene.add(nWall);
     scene.add(wWall);
 
@@ -3006,7 +3128,7 @@
       extraWalls.push(fp3dBuildWallSeg(uGapLo, cutD, uGapHi, cutD, wallH, wallT, wallMat));
       extraWalls.push(fp3dBuildWallSeg(uGapHi, cutD, uGapHi, 0, wallH, wallT, wallMat));
     }
-    extraWalls.forEach(function(w) { fp3dPolish(w, 0.88, 0); scene.add(w); });
+    extraWalls.forEach(function(w) { fp3dPolish(w, 0.88, 0, false, true); scene.add(w); });
 
     var fpItemsList = opts.fpItems || [];
     fpItemsList.forEach(function(item) {
@@ -3361,7 +3483,7 @@
       } else {
         var def = fp3dClassify(itemKey.toLowerCase());
         w = def.w; d = def.d; h = def.h;
-        mesh = def.build(def.w, def.d, def.h, d3dFurnColor);
+        mesh = def.model ? fp3dBuildFromModel(def.model, def.w, def.d, def.h, d3dFurnColor) : def.build(def.w, def.d, def.h, d3dFurnColor);
         fp3dApplyShapeVariant(mesh, def.w, def.d, def.h, d3dFurnShapeText, d3dFurnColor);
         fp3dPolish(mesh, undefined, undefined, fp3dIsFabricItem(itemKey.toLowerCase()));
       }
@@ -3556,7 +3678,7 @@
         if (item.wallSide === 'W') mesh.rotation.y = Math.PI / 2;
       } else {
         var def = fp3dClassify(item.key.toLowerCase());
-        mesh = def.build(def.w, def.d, def.h, d3dFurnColor);
+        mesh = def.model ? fp3dBuildFromModel(def.model, def.w, def.d, def.h, d3dFurnColor) : def.build(def.w, def.d, def.h, d3dFurnColor);
         fp3dApplyShapeVariant(mesh, def.w, def.d, def.h, d3dFurnShapeText, d3dFurnColor);
         fp3dPolish(mesh, undefined, undefined, fp3dIsFabricItem(item.key.toLowerCase()));
         mesh.add(fp3dBuildContactShadow(def.w, def.d));
