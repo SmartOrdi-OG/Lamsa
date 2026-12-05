@@ -1112,13 +1112,12 @@
     return (r << 16) | (g << 8) | b;
   }
 
-  // Real photographic textures aren't an option here (no network access to
-  // fetch/license image assets, and this file has never depended on any
-  // external asset — every shape, color and material is generated in code).
-  // Canvas-drawn patterns applied as texture maps are the practical
-  // equivalent: a shared, cached, zero-dependency "map" that tints with the
-  // mesh's own material.color, so one generated pattern serves every color
-  // choice instead of needing a texture per color.
+  // Upholstery fabric stays a generated canvas pattern (unlike the floor/
+  // wall textures below, which now use real CC0 photos) — there's no single
+  // standalone "fabric weave" furniture asset to source a photo from here,
+  // and the weave only needs to read as fabric at this schematic's scale.
+  // Tints with the mesh's own material.color, so one generated pattern
+  // serves every color choice instead of needing a texture per color.
   var fp3dFabricTextureCache = null;
   function fp3dGetFabricTexture() {
     if (fp3dFabricTextureCache) return fp3dFabricTextureCache;
@@ -1147,6 +1146,15 @@
   }
 
   var fp3dFloorTextureCache = {};
+  // Real CC0 photo textures (Poly Haven / OpenGameArt, see assets/3d-models/
+  // textures/LICENSE.txt) replacing the earlier hand-drawn canvas patterns —
+  // same cache-by-kind and wrapS/wrapT/repeat contract as before, so every
+  // caller (and the roomLen/roomWid repeat.set at the floor-build call site)
+  // keeps working unchanged. THREE.TextureLoader loads async and fills the
+  // texture's image in once it arrives; since this scene has no animation
+  // loop, the onLoad callback re-renders explicitly, same pattern used for
+  // every async GLB model swap elsewhere in this file.
+  var fp3dTextureLoader = null;
   function fp3dGetFloorPatternTexture(floorText) {
     var t = (floorText || '').toLowerCase();
     var kind = 'wood';
@@ -1157,172 +1165,30 @@
     else if (t.indexOf('carpet') !== -1) kind = 'carpet';
     if (fp3dFloorTextureCache[kind]) return fp3dFloorTextureCache[kind];
 
-    var size = 256;
-    var canvas = document.createElement('canvas');
-    canvas.width = size; canvas.height = size;
-    var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, size, size);
-
-    if (kind === 'wood') {
-      // Longer, narrower planks running the texture's length, each a
-      // slightly different brightness (multiplied by the chosen wood
-      // color below) with a darker seam between planks and a few
-      // long grain streaks down each one — reads as actual boards
-      // rather than a flat tinted rectangle.
-      var plankCount = 6, plankH = size / plankCount;
-      for (var p = 0; p < plankCount; p++) {
-        var shade = 195 + Math.floor(Math.random() * 45);
-        ctx.fillStyle = 'rgb(' + shade + ',' + (shade - 6) + ',' + (shade - 14) + ')';
-        ctx.fillRect(0, p * plankH, size, plankH - 2);
-        ctx.strokeStyle = 'rgba(70,45,20,0.18)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(0, p * plankH + plankH - 1); ctx.lineTo(size, p * plankH + plankH - 1); ctx.stroke();
-        ctx.strokeStyle = 'rgba(60,38,16,0.09)';
-        ctx.lineWidth = 1;
-        for (var g = 0; g < 5; g++) {
-          var gy = p * plankH + 3 + Math.random() * (plankH - 6);
-          ctx.beginPath();
-          ctx.moveTo(0, gy);
-          for (var gx = 16; gx <= size; gx += 16) {
-            ctx.lineTo(gx, gy + (Math.random() - 0.5) * 3);
-          }
-          ctx.stroke();
-        }
-      }
-    } else if (kind === 'marble') {
-      ctx.fillStyle = '#f4f2ee';
-      ctx.fillRect(0, 0, size, size);
-      for (var v2 = 0; v2 < 11; v2++) {
-        ctx.strokeStyle = 'rgba(95,95,95,' + (0.14 + Math.random() * 0.16) + ')';
-        ctx.lineWidth = 1 + Math.random() * 1.8;
-        var sx = Math.random() * size, sy = Math.random() * size;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        for (var k = 0; k < 5; k++) {
-          sx += (Math.random() - 0.5) * 130;
-          sy += (Math.random() - 0.5) * 130;
-          ctx.lineTo(sx, sy);
-        }
-        ctx.stroke();
-      }
-    } else if (kind === 'tile') {
-      // Large floor tiles (porcelain/stone-look) — wider grid than ceramic,
-      // thicker grout, and a subtle per-tile shade shift so adjacent tiles
-      // don't all read as one identical surface.
-      var tileSize = size / 3;
-      for (var ty = 0; ty < 3; ty++) {
-        for (var tx = 0; tx < 3; tx++) {
-          var tshade = -10 + Math.random() * 20;
-          ctx.fillStyle = 'rgba(' + (128 + tshade) + ',' + (128 + tshade) + ',' + (128 + tshade) + ',0.12)';
-          ctx.fillRect(tx * tileSize, ty * tileSize, tileSize, tileSize);
-        }
-      }
-      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-      ctx.lineWidth = 4;
-      for (var ti = 0; ti <= 3; ti++) {
-        ctx.beginPath(); ctx.moveTo(ti * tileSize, 0); ctx.lineTo(ti * tileSize, size); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, ti * tileSize); ctx.lineTo(size, ti * tileSize); ctx.stroke();
-      }
-    } else if (kind === 'ceramic') {
-      // Smaller, glazed-look tiles — thinner light grout and a soft
-      // diagonal highlight streak per tile to suggest a glossy glaze.
-      // The base is drawn a touch off-white (not pure white, like the
-      // canvas already is) specifically so that highlight reads as a
-      // lighter streak instead of disappearing into an identical white.
-      ctx.fillStyle = '#f1efe9';
-      ctx.fillRect(0, 0, size, size);
-      var cerSize = size / 5;
-      ctx.strokeStyle = 'rgba(0,0,0,0.14)';
-      ctx.lineWidth = 2;
-      for (var ci = 0; ci <= 5; ci++) {
-        ctx.beginPath(); ctx.moveTo(ci * cerSize, 0); ctx.lineTo(ci * cerSize, size); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, ci * cerSize); ctx.lineTo(size, ci * cerSize); ctx.stroke();
-      }
-      for (var cy = 0; cy < 5; cy++) {
-        for (var cx = 0; cx < 5; cx++) {
-          var hx = cx * cerSize, hy = cy * cerSize;
-          ctx.fillStyle = 'rgba(255,255,255,0.35)';
-          ctx.beginPath();
-          ctx.moveTo(hx + cerSize * 0.15, hy + cerSize * 0.85);
-          ctx.lineTo(hx + cerSize * 0.75, hy + cerSize * 0.15);
-          ctx.lineTo(hx + cerSize * 0.9, hy + cerSize * 0.3);
-          ctx.lineTo(hx + cerSize * 0.3, hy + cerSize * 1.0);
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
-    } else if (kind === 'concrete') {
-      // Broad mottled patches first (the slow tonal variation real
-      // polished/poured concrete has), then fine aggregate speckle on top.
-      for (var b = 0; b < 16; b++) {
-        var bv = 150 + Math.random() * 55;
-        ctx.fillStyle = 'rgba(' + bv + ',' + (bv - 4) + ',' + (bv - 8) + ',0.18)';
-        ctx.beginPath();
-        ctx.arc(Math.random() * size, Math.random() * size, 30 + Math.random() * 55, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      for (var c = 0; c < 2200; c++) {
-        var cv = 150 + Math.random() * 70;
-        ctx.fillStyle = 'rgba(' + cv + ',' + cv + ',' + cv + ',0.28)';
-        ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
-      }
-    } else if (kind === 'carpet') {
-      for (var f = 0; f < 3600; f++) {
-        var fv = 175 + Math.random() * 55;
-        ctx.fillStyle = 'rgba(' + fv + ',' + fv + ',' + fv + ',0.32)';
-        ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
-      }
-    }
-
-    var ftex = new THREE.CanvasTexture(canvas);
+    if (!fp3dTextureLoader) fp3dTextureLoader = new THREE.TextureLoader();
+    var ftex = fp3dTextureLoader.load('assets/3d-models/textures/floor-' + kind + '.jpg', function() {
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    });
     ftex.wrapS = ftex.wrapT = THREE.RepeatWrapping;
     fp3dFloorTextureCache[kind] = ftex;
     return ftex;
   }
 
   // Walls were going straight from flat-shaded box to a PBR material with
-  // no map at all — unlike the floor (which already gets a real wood/
-  // marble/tile pattern a few lines up), so painted walls read as a dead
-  // flat color no matter how good the lighting is. A real painted wall
-  // still has faint roller/brush texture and uneven coverage; this fakes
-  // that with the same cached-canvas-texture approach as the fabric/floor
-  // maps above (tinted by the wall's own material.color, one map for
-  // every wall color instead of one per color).
+  // no map at all — unlike the floor (which gets a real photo texture
+  // above), so painted walls read as a dead flat color no matter how good
+  // the lighting is. Real CC0 photo texture (Poly Haven "Beige Wall 001",
+  // see assets/3d-models/textures/LICENSE.txt) of a painted plaster wall,
+  // tinted by the wall's own material.color, one map for every wall color
+  // instead of one per color — same async-load + explicit re-render
+  // pattern as the floor textures above.
   var fp3dWallTextureCache = null;
   function fp3dGetWallTexture() {
     if (fp3dWallTextureCache) return fp3dWallTextureCache;
-    var size = 256;
-    var canvas = document.createElement('canvas');
-    canvas.width = size; canvas.height = size;
-    var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, size, size);
-    // Broad, soft patches — the slow coverage variation real paint has.
-    for (var b = 0; b < 10; b++) {
-      var bv = 240 + Math.random() * 15;
-      ctx.fillStyle = 'rgba(' + bv + ',' + bv + ',' + bv + ',0.3)';
-      ctx.beginPath();
-      ctx.arc(Math.random() * size, Math.random() * size, 50 + Math.random() * 80, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Faint horizontal roller streaks.
-    ctx.strokeStyle = 'rgba(0,0,0,0.035)';
-    ctx.lineWidth = 1;
-    for (var r = 0; r < 60; r++) {
-      var ry = Math.random() * size;
-      ctx.beginPath();
-      ctx.moveTo(0, ry);
-      ctx.lineTo(size, ry + (Math.random() - 0.5) * 6);
-      ctx.stroke();
-    }
-    // Fine speckle so it isn't perfectly smooth up close.
-    for (var n = 0; n < 1400; n++) {
-      var v = 225 + Math.random() * 30;
-      ctx.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.15)';
-      ctx.fillRect(Math.random() * size, Math.random() * size, 1, 1);
-    }
-    var tex = new THREE.CanvasTexture(canvas);
+    if (!fp3dTextureLoader) fp3dTextureLoader = new THREE.TextureLoader();
+    var tex = fp3dTextureLoader.load('assets/3d-models/textures/wall-paint.jpg', function() {
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    });
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1.6, 1.6);
     fp3dWallTextureCache = tex;
@@ -3184,7 +3050,14 @@
     floorShape.closePath();
 
     var floorTex = fp3dGetFloorPatternTexture(opts.floorText);
-    floorTex.repeat.set(Math.max(1, roomLen), Math.max(1, roomWid));
+    // ExtrudeGeometry's default UV generator maps UV directly to each
+    // vertex's raw shape coordinates (already in meters here, e.g. (0,0) to
+    // (roomLen,-roomWid)) rather than normalizing to 0-1 — so the texture
+    // already repeats once per meter with repeat left at its native (1,1);
+    // multiplying by roomLen/roomWid on top of that (the old canvas-pattern
+    // code did, harmlessly, since that pattern was abstract noise anyway)
+    // over-tiles a real photo texture into illegible fine grain.
+    floorTex.repeat.set(1, 1);
     // Extruded into a slab (not a flat zero-thickness plane) so the floor
     // reads as having real depth — visible as a short vertical edge
     // wherever the floor boundary isn't hidden behind a wall (the open S/E

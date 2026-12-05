@@ -1,0 +1,44 @@
+Floor and wall surface textures used by the free 3D Designer view
+(design-3d.html's fp3dGetFloorPatternTexture / fp3dGetWallTexture),
+replacing the earlier hand-drawn canvas patterns. All sources below are
+genuinely CC0 (public domain, zero restriction, no attribution required)
+— deliberately kept to CC0-only for these, unlike some of the furniture
+models in ../furniture/LICENSE.txt which accept CC-BY/custom permissive
+terms. Downloaded at 1k/2k resolution and resized/re-compressed to
+512x512 JPEG here (same visual content, smaller file size) — geometry/
+color content unchanged from source.
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+floor-wood.jpg
+  "Laminate Floor 02" by Poly Haven (polyhaven.com)
+  https://polyhaven.com/a/laminate_floor_02
+
+floor-tile.jpg
+  "Tiled Floor 001" by Poly Haven (polyhaven.com)
+  https://polyhaven.com/a/tiled_floor_001
+
+floor-ceramic.jpg
+  "Square Tiles" by Poly Haven (polyhaven.com)
+  https://polyhaven.com/a/square_tiles
+
+floor-concrete.jpg
+  "Concrete Floor 03" by Poly Haven (polyhaven.com)
+  https://polyhaven.com/a/concrete_floor_03
+
+wall-paint.jpg
+  "Beige Wall 001" by Poly Haven (polyhaven.com)
+  https://polyhaven.com/a/beige_wall_001
+
+floor-marble.jpg
+  "PBR Marble and Tile Texture Set" (the "marble_2" variant) by Vosuna,
+  OpenGameArt.org, CC0.
+  https://opengameart.org/content/pbr-marble-and-tile-texture-set
+
+floor-carpet.jpg
+  "Soft Carpet (Sand)" by StarNinjas, OpenGameArt.org, CC0 — a flat near-
+  white carpet weave photo, deliberately light so it tints cleanly with
+  the user's chosen floor color (the pack's own description notes it was
+  made white "for easy colour changing").
+  https://opengameart.org/content/soft-carpet-sand (node 157768)
