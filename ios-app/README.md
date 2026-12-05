@@ -75,14 +75,23 @@ flag (mirrors the existing `window.isAndroidTWA` pattern) hides the
 Google button entirely inside the iOS app shell — Google Sign-In is
 untouched on the regular website, and no native Google plugin is planned.
 
-Apple Sign-In, unlike Google, now works natively in the app: the "Sign in
-with Apple" capability is enabled on the `com.lamsaai.app` App ID, and
-`iap-bridge/` bundles `@capawesome/capacitor-apple-sign-in` (pure SPM, same
-as the RevenueCat plugin above) into `window.LamsaAppleSignIn`, used by
+Apple Sign-In, unlike Google, now works natively in the app — **confirmed
+working on a real device via TestFlight**: the "Sign in with Apple"
+capability is enabled on the `com.lamsaai.app` App ID, and `iap-bridge/`
+bundles `@capawesome/capacitor-apple-sign-in` (pure SPM, same as the
+RevenueCat plugin above) into `window.LamsaAppleSignIn`, used by
 `lamsa-auth.html`'s `handleAppleButtonClick()` whenever `isCapacitorApp` is
 true — native `AuthenticationServices` instead of the web AppleID JS SDK.
 The returned identity token is verified server-side the same way as the
 web flow (`api/_auth.js`'s `verifyAppleIdToken`, which now accepts either
 the web Services ID or the app's own Bundle ID as a valid token audience).
-No extra manual setup needed beyond the capability already enabled for
-Sign In with Apple on the web.
+
+Getting this working also required `ios/App/App/App.entitlements`
+(declaring `com.apple.developer.applesignin`), wired in via
+`CODE_SIGN_ENTITLEMENTS` in both build configs — enabling the capability on
+the App ID in the Apple Developer Portal alone is **not** enough; without
+an entitlements file in the Xcode project itself, the compiled binary's
+code signature never actually carries it, and the native sign-in call
+fails at runtime with `AuthorizationError` code 1000. Codemagic's
+`xcode-project use-profiles` step applies whatever's in the provisioning
+profile but doesn't fabricate an entitlements file the project never had.
