@@ -1,4 +1,4 @@
-import { useReducer, useMemo, useCallback } from 'react';
+import { useReducer, useMemo, useCallback, useRef, useState } from 'react';
 
 // The data model lives here as plain objects, matching the shape the
 // ported lib/build3d.js + lib/planGeometry.js already expect (see
@@ -239,37 +239,106 @@ function reducer(state, action) {
   }
 }
 
+// Drag gestures (moving/resizing a room, dragging a wall/stair/column/
+// opening) dispatch dozens of MOVE_*/UPDATE_ROOM actions per second, one per
+// pointermove — recording undo history on every single one of those would
+// make Undo nearly useless (one click would barely move anything back).
+// Instead, these "continuous" action types are coalesced: a history entry
+// is only pushed for the FIRST action of a given (type, entity) pair within
+// COALESCE_MS of the previous one, so one whole drag gesture = one Undo
+// step. Every other action type (add/delete/rename/commit-on-blur) always
+// gets its own step.
+const CONTINUOUS_ACTION_KEYS = {
+  UPDATE_ROOM: 'roomId',
+  MOVE_OPENING: 'roomId',
+  MOVE_FURNITURE: 'roomId',
+  MOVE_STAIR: 'stairId',
+  MOVE_COLUMN: 'columnId',
+  MOVE_WALL: 'wallId'
+};
+const COALESCE_MS = 800;
+const HISTORY_LIMIT = 100;
+
 export function useProjectStore(initialProject) {
   const [state, dispatch] = useReducer(reducer, initialProject || createEmptyProject());
+  const past = useRef([]);
+  const future = useRef([]);
+  const lastCoalesceKey = useRef(null);
+  const lastCoalesceAt = useRef(0);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  // past/future live in refs (not state) so a drag's many coalesced
+  // dispatches don't themselves trigger extra renders — this counter just
+  // forces Undo/Redo's disabled state to update after a push/pop.
+  const [, setHistoryTick] = useState(0);
+
+  const trackedDispatch = useCallback((action) => {
+    const entityField = CONTINUOUS_ACTION_KEYS[action.type];
+    const key = entityField ? action.type + ':' + action[entityField] : null;
+    const now = Date.now();
+    const isCoalescedContinuation =
+      key && key === lastCoalesceKey.current && now - lastCoalesceAt.current < COALESCE_MS;
+
+    if (!isCoalescedContinuation) {
+      past.current = [...past.current.slice(-(HISTORY_LIMIT - 1)), stateRef.current];
+      future.current = [];
+    }
+    lastCoalesceKey.current = key;
+    lastCoalesceAt.current = now;
+    dispatch(action);
+    setHistoryTick((n) => n + 1);
+  }, []);
+
+  const undo = useCallback(() => {
+    if (!past.current.length) return;
+    const previous = past.current[past.current.length - 1];
+    past.current = past.current.slice(0, -1);
+    future.current = [...future.current, stateRef.current];
+    lastCoalesceKey.current = null;
+    dispatch({ type: 'SET_PROJECT', project: previous });
+    setHistoryTick((n) => n + 1);
+  }, []);
+
+  const redo = useCallback(() => {
+    if (!future.current.length) return;
+    const next = future.current[future.current.length - 1];
+    future.current = future.current.slice(0, -1);
+    past.current = [...past.current, stateRef.current];
+    lastCoalesceKey.current = null;
+    dispatch({ type: 'SET_PROJECT', project: next });
+    setHistoryTick((n) => n + 1);
+  }, []);
 
   const actions = useMemo(
     () => ({
-      setProject: (project) => dispatch({ type: 'SET_PROJECT', project }),
-      setMeta: (patch) => dispatch({ type: 'SET_META', patch }),
-      addRoom: (room) => dispatch({ type: 'ADD_ROOM', room }),
-      updateRoom: (roomId, patch) => dispatch({ type: 'UPDATE_ROOM', roomId, patch }),
-      removeRoom: (roomId) => dispatch({ type: 'REMOVE_ROOM', roomId }),
+      setProject: (project) => trackedDispatch({ type: 'SET_PROJECT', project }),
+      setMeta: (patch) => trackedDispatch({ type: 'SET_META', patch }),
+      addRoom: (room) => trackedDispatch({ type: 'ADD_ROOM', room }),
+      updateRoom: (roomId, patch) => trackedDispatch({ type: 'UPDATE_ROOM', roomId, patch }),
+      removeRoom: (roomId) => trackedDispatch({ type: 'REMOVE_ROOM', roomId }),
       addOpening: (roomId, kind, wall, edgeIndex, position) =>
-        dispatch({ type: 'ADD_OPENING', roomId, kind, wall, edgeIndex, position }),
+        trackedDispatch({ type: 'ADD_OPENING', roomId, kind, wall, edgeIndex, position }),
       moveOpening: (roomId, openingId, wall, position) =>
-        dispatch({ type: 'MOVE_OPENING', roomId, openingId, wall, position }),
-      removeOpening: (roomId, openingId) => dispatch({ type: 'REMOVE_OPENING', roomId, openingId }),
-      addFurniture: (roomId, kind, x, y) => dispatch({ type: 'ADD_FURNITURE', roomId, kind, x, y }),
+        trackedDispatch({ type: 'MOVE_OPENING', roomId, openingId, wall, position }),
+      removeOpening: (roomId, openingId) => trackedDispatch({ type: 'REMOVE_OPENING', roomId, openingId }),
+      addFurniture: (roomId, kind, x, y) => trackedDispatch({ type: 'ADD_FURNITURE', roomId, kind, x, y }),
       moveFurniture: (roomId, furnitureId, x, y, rotation) =>
-        dispatch({ type: 'MOVE_FURNITURE', roomId, furnitureId, x, y, rotation }),
-      removeFurniture: (roomId, furnitureId) => dispatch({ type: 'REMOVE_FURNITURE', roomId, furnitureId }),
-      addStair: (stair) => dispatch({ type: 'ADD_STAIR', stair }),
-      moveStair: (stairId, x, y, rotation) => dispatch({ type: 'MOVE_STAIR', stairId, x, y, rotation }),
-      updateStair: (stairId, patch) => dispatch({ type: 'UPDATE_STAIR', stairId, patch }),
-      removeStair: (stairId) => dispatch({ type: 'REMOVE_STAIR', stairId }),
-      addColumn: (column) => dispatch({ type: 'ADD_COLUMN', column }),
-      moveColumn: (columnId, x, y) => dispatch({ type: 'MOVE_COLUMN', columnId, x, y }),
-      removeColumn: (columnId) => dispatch({ type: 'REMOVE_COLUMN', columnId }),
-      addWall: (wall) => dispatch({ type: 'ADD_WALL', wall }),
-      moveWall: (wallId, x1, y1, x2, y2) => dispatch({ type: 'MOVE_WALL', wallId, x1, y1, x2, y2 }),
-      removeWall: (wallId) => dispatch({ type: 'REMOVE_WALL', wallId })
+        trackedDispatch({ type: 'MOVE_FURNITURE', roomId, furnitureId, x, y, rotation }),
+      removeFurniture: (roomId, furnitureId) => trackedDispatch({ type: 'REMOVE_FURNITURE', roomId, furnitureId }),
+      addStair: (stair) => trackedDispatch({ type: 'ADD_STAIR', stair }),
+      moveStair: (stairId, x, y, rotation) => trackedDispatch({ type: 'MOVE_STAIR', stairId, x, y, rotation }),
+      updateStair: (stairId, patch) => trackedDispatch({ type: 'UPDATE_STAIR', stairId, patch }),
+      removeStair: (stairId) => trackedDispatch({ type: 'REMOVE_STAIR', stairId }),
+      addColumn: (column) => trackedDispatch({ type: 'ADD_COLUMN', column }),
+      moveColumn: (columnId, x, y) => trackedDispatch({ type: 'MOVE_COLUMN', columnId, x, y }),
+      removeColumn: (columnId) => trackedDispatch({ type: 'REMOVE_COLUMN', columnId }),
+      addWall: (wall) => trackedDispatch({ type: 'ADD_WALL', wall }),
+      moveWall: (wallId, x1, y1, x2, y2) => trackedDispatch({ type: 'MOVE_WALL', wallId, x1, y1, x2, y2 }),
+      removeWall: (wallId) => trackedDispatch({ type: 'REMOVE_WALL', wallId }),
+      undo,
+      redo
     }),
-    []
+    [trackedDispatch, undo, redo]
   );
 
   const addRectRoom = useCallback(
@@ -296,6 +365,8 @@ export function useProjectStore(initialProject) {
     stairs: state.stairs,
     columns: state.columns || [],
     walls: state.walls || [],
+    canUndo: past.current.length > 0,
+    canRedo: future.current.length > 0,
     actions: { ...actions, addRectRoom, addPolygonRoom }
   };
 }

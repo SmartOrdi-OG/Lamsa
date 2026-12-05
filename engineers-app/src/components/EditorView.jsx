@@ -11,7 +11,7 @@ import { exportProjectToIfc } from '../lib/ifcExport.js';
 import { floorLabel } from '../lib/planGeometry.js';
 
 export default function EditorView({ initialProject, projectId, onBack, onSave, t }) {
-  const { project, rooms, stairs, columns, walls, actions } = useProjectStore(initialProject);
+  const { project, rooms, stairs, columns, walls, canUndo, canRedo, actions } = useProjectStore(initialProject);
   const standard = project.code_standard || 'irc';
   const [mode, setMode] = useState('select');
   const [activeFloor, setActiveFloor] = useState(0);
@@ -22,7 +22,11 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
   const [selectedWallId, setSelectedWallId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
-  const [dollhouse, setDollhouse] = useState(false);
+  // Defaults to ON while actively editing — seeing the inside of the room
+  // you just drew is far more useful than a closed, roofed box from above
+  // (which is what "off" looks like until there's more than one floor).
+  // Still a toggle: switching it off shows the closed exterior massing.
+  const [dollhouse, setDollhouse] = useState(true);
   const [renderView, setRenderView] = useState(false);
   const [showFoundation, setShowFoundation] = useState(true);
   const [showPhotoReal, setShowPhotoReal] = useState(false);
@@ -37,6 +41,27 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  // Cmd/Ctrl+Z to undo, Cmd/Ctrl+Shift+Z (or Cmd/Ctrl+Y) to redo — ignored
+  // while typing in a text field/select so it doesn't fight the browser's
+  // own undo inside the room-name input, etc.
+  useEffect(() => {
+    function onKeyDown(e) {
+      const isMod = e.metaKey || e.ctrlKey;
+      if (!isMod || e.key.toLowerCase() !== 'z' && e.key.toLowerCase() !== 'y') return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        actions.redo();
+      } else if (e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        actions.undo();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [actions]);
 
   const selectedRoom = rooms.find((r) => r.id === selectedRoomId) || null;
   const selectedStair = stairs.find((s) => s.id === selectedStairId) || null;
@@ -153,22 +178,33 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
             item that is itself a flex-wrap container by its *unwrapped*
             content width, so it never actually shrinks enough to let its
             own buttons wrap, and the overflow gets clipped by the page's
-            overflowX:hidden instead of showing on a new line. */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', rowGap: 8, gap: 8, alignItems: 'center', justifyContent: 'flex-end', flexBasis: '100%', minWidth: 0 }}>
-          <span style={{ fontSize: 12, color: '#6b7280' }}>{saveMsg}</span>
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4 }}>
+            overflowX:hidden instead of showing on a new line.
+            On narrow screens this row doesn't wrap at all — it scrolls
+            horizontally instead, so these controls cost one fixed-height
+            row no matter how many of them there are, leaving the 2D/3D
+            canvas (the actual point of the page) the rest of the viewport
+            instead of being pushed below the fold under 4-5 wrapped rows. */}
+        <div
+          style={
+            isNarrow
+              ? { display: 'flex', flexWrap: 'nowrap', gap: 8, alignItems: 'center', flexBasis: '100%', minWidth: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 2 }
+              : { display: 'flex', flexWrap: 'wrap', rowGap: 8, gap: 8, alignItems: 'center', justifyContent: 'flex-end', flexBasis: '100%', minWidth: 0 }
+          }
+        >
+          <span style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap' }}>{saveMsg}</span>
+          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} />
             {t('Dollhouse view')}
           </label>
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4 }}>
+          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             <input type="checkbox" checked={renderView} onChange={(e) => setRenderView(e.target.checked)} />
             {t('Render view')}
           </label>
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4 }}>
+          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             <input type="checkbox" checked={showFoundation} onChange={(e) => setShowFoundation(e.target.checked)} />
             {t('Show Foundation')}
           </label>
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4 }}>
+          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             {t('Code Standard')}
             <select
               value={standard}
@@ -180,20 +216,20 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
               <option value="uae">{t('UAE (DBC)')}</option>
             </select>
           </label>
-          <button type="button" onClick={handleExportPdf} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+          <button type="button" onClick={handleExportPdf} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             {t('Export plan')}
           </button>
-          <button type="button" onClick={handleExportDxf} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+          <button type="button" onClick={handleExportDxf} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             {t('Export DXF')}
           </button>
-          <button type="button" onClick={handleExportIfc} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+          <button type="button" onClick={handleExportIfc} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             {t('Export IFC')}
           </button>
           <button
             type="button"
             onClick={handleOpenPhotoReal}
             title={t('Optional — uses 1 credit from your weekly/monthly plan')}
-            style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
+            style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}
           >
             {t('Generate realistic image')}
           </button>
@@ -201,7 +237,7 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
             type="button"
             onClick={handleSave}
             disabled={saving}
-            style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#c9a96e', color: '#1b1e22', fontWeight: 800, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}
+            style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#c9a96e', color: '#1b1e22', fontWeight: 800, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.6 : 1, whiteSpace: 'nowrap', flex: '0 0 auto' }}
           >
             {saving ? t('Saving…') : t('Save')}
           </button>
@@ -210,9 +246,14 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
 
       <Toolbar
         t={t}
+        isNarrow={isNarrow}
         standard={standard}
         mode={mode}
         onModeChange={setMode}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={actions.undo}
+        onRedo={actions.redo}
         selectedRoom={selectedRoom}
         onRenameRoom={(id, name) => actions.updateRoom(id, { name })}
         onChangeRoomType={(id, roomTypeId) => {
