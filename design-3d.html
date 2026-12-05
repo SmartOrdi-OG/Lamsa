@@ -3002,7 +3002,10 @@
     var wWallLen = isT ? (roomWid - cutD) : roomWid;
     var eWallOffset = (isL || isDiag || isT) ? cutD : 0;
     var eWallLen = (isL || isDiag || isT) ? (roomWid - cutD) : roomWid;
-    var wallH = 2.6, wallT = 0.1;
+    // A real block/brick wall reads as roughly 20cm thick — the old 0.1
+    // was closer to drywall and barely showed any depth on the exposed
+    // top/end edges at this scene's oblique dollhouse camera angle.
+    var wallH = 2.6, wallT = 0.2;
     var width = container.clientWidth || 320, height = 420;
     container.style.height = height + 'px';
 
@@ -3104,6 +3107,21 @@
     fp3dPolish(wWall, 0.88, 0, false, true);
     scene.add(nWall);
     scene.add(wWall);
+
+    // S and E stay fully open (no full-height wall) so the dollhouse camera
+    // can see into the room — but with nothing there at all they didn't
+    // read as walls, just a floor that stops. A single low course (one
+    // "block" tall, same thickness as the real walls) along each open edge
+    // signals "this is a wall, cut away for viewing" without blocking it.
+    var stubH = wallT;
+    var sStub = new THREE.Mesh(new THREE.BoxGeometry(roomLen, stubH, wallT), wallMat);
+    sStub.position.set(roomLen / 2, stubH / 2, roomWid - wallT / 2);
+    var eStub = new THREE.Mesh(new THREE.BoxGeometry(wallT, stubH, eWallLen), wallMat);
+    eStub.position.set(roomLen - wallT / 2, stubH / 2, eWallOffset + eWallLen / 2);
+    fp3dPolish(sStub, 0.88, 0, false, true);
+    fp3dPolish(eStub, 0.88, 0, false, true);
+    scene.add(sStub);
+    scene.add(eStub);
 
     // Extra walls beyond the main N/W pair, needed by every non-rectangle
     // shape to close off whatever it cuts away or adds — none of these
@@ -3428,7 +3446,7 @@
   var d3dWalkLooking = false, d3dWalkLookMoved = false;
   var d3dWalkLookStartX = 0, d3dWalkLookStartY = 0, d3dWalkLookStartYaw = 0, d3dWalkLookStartPitch = 0;
   var d3dWalkMoveTimer = null;
-  var d3dRoomLen = 4, d3dRoomWid = 4, d3dWallH = 2.6, d3dWallT = 0.1;
+  var d3dRoomLen = 4, d3dRoomWid = 4, d3dWallH = 2.6, d3dWallT = 0.2;
   // Room shape: 'rect' | 'L' | 'T' | 'U' | 'diag'. Each non-rect shape
   // carves part of the rectangle away using cutW/cutD (L, diag), stemW
   // (T) or gapW (U) — whichever don't apply to the current shape stay 0,
