@@ -3108,6 +3108,21 @@
     scene.add(nWall);
     scene.add(wWall);
 
+    // S and E stay fully open (no full-height wall) so the dollhouse camera
+    // can see into the room — but with nothing there at all they didn't
+    // read as walls, just a floor that stops. A single low course (one
+    // "block" tall, same thickness as the real walls) along each open edge
+    // signals "this is a wall, cut away for viewing" without blocking it.
+    var stubH = wallT;
+    var sStub = new THREE.Mesh(new THREE.BoxGeometry(roomLen, stubH, wallT), wallMat);
+    sStub.position.set(roomLen / 2, stubH / 2, roomWid - wallT / 2);
+    var eStub = new THREE.Mesh(new THREE.BoxGeometry(wallT, stubH, eWallLen), wallMat);
+    eStub.position.set(roomLen - wallT / 2, stubH / 2, eWallOffset + eWallLen / 2);
+    fp3dPolish(sStub, 0.88, 0, false, true);
+    fp3dPolish(eStub, 0.88, 0, false, true);
+    scene.add(sStub);
+    scene.add(eStub);
+
     // Extra walls beyond the main N/W pair, needed by every non-rectangle
     // shape to close off whatever it cuts away or adds — none of these
     // are reachable by door/window placement or the Switch tool, same as
