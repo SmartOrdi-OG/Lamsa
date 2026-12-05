@@ -6,6 +6,7 @@
 // touching the native plugin bridge.
 import { Purchases } from '@revenuecat/purchases-capacitor';
 import { InAppReview } from '@capacitor-community/in-app-review';
+import { AppleSignIn, SignInScope } from '@capawesome/capacitor-apple-sign-in';
 
 let configuredForEmail = null;
 let configuring = null;
@@ -114,4 +115,25 @@ async function requestReview() {
   }
 }
 
+// On iOS this plugin uses the native AuthenticationServices framework
+// directly — no initialize()/clientId call needed (that's only required on
+// Android/Web, which this app shell never runs on). email/givenName/
+// familyName only come back on the user's very first sign-in with this app;
+// on every later sign-in Apple returns them as null, so the server-side
+// user record created on that first call is what later logins rely on —
+// same constraint the web AppleID.auth.signIn() flow already has.
+async function appleSignIn() {
+  if (!window.isCapacitorApp) return { ok: false, error: 'Not available outside the iOS app' };
+  try {
+    const result = await AppleSignIn.signIn({ scopes: [SignInScope.Email, SignInScope.FullName] });
+    if (!result || !result.idToken) return { ok: false, error: 'Apple sign-in failed — please try again' };
+    const fullName = [result.givenName, result.familyName].filter(Boolean).join(' ') || null;
+    return { ok: true, idToken: result.idToken, fullName };
+  } catch (err) {
+    if (err && err.code === 'SIGN_IN_CANCELED') return { ok: false, cancelled: true };
+    return { ok: false, error: (err && err.message) || 'Apple sign-in failed' };
+  }
+}
+
 window.LamsaIAP = { init, purchase, restorePurchases, requestReview };
+window.LamsaAppleSignIn = { signIn: appleSignIn };

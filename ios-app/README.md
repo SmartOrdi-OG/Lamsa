@@ -70,12 +70,19 @@ need a decision before (or the app risks rejection after) submission:
 ~~2. Google Sign-In / 3. Missing "Sign in with Apple"~~ — **fixed**:
 confirmed via a real TestFlight install that Google's Identity Services
 JS library does refuse to run inside this Capacitor WebView (blank
-`accounts.google.com` page). Rather than building native plugins for
-both, `js/platform.js`'s `window.isCapacitorApp` flag (mirrors the
-existing `window.isAndroidTWA` pattern) now hides the Google and Apple
-buttons entirely inside the iOS app shell — only email/password shows,
-which already works end-to-end. This also resolves guideline 4.8 (it
-only applies when a third-party social login is actually offered).
-Google Sign-In is untouched on the regular website. A native
-Capacitor Google/Apple Sign-In plugin remains a possible follow-up if
-social login on iOS is wanted later.
+`accounts.google.com` page). `js/platform.js`'s `window.isCapacitorApp`
+flag (mirrors the existing `window.isAndroidTWA` pattern) hides the
+Google button entirely inside the iOS app shell — Google Sign-In is
+untouched on the regular website, and no native Google plugin is planned.
+
+Apple Sign-In, unlike Google, now works natively in the app: the "Sign in
+with Apple" capability is enabled on the `com.lamsaai.app` App ID, and
+`iap-bridge/` bundles `@capawesome/capacitor-apple-sign-in` (pure SPM, same
+as the RevenueCat plugin above) into `window.LamsaAppleSignIn`, used by
+`lamsa-auth.html`'s `handleAppleButtonClick()` whenever `isCapacitorApp` is
+true — native `AuthenticationServices` instead of the web AppleID JS SDK.
+The returned identity token is verified server-side the same way as the
+web flow (`api/_auth.js`'s `verifyAppleIdToken`, which now accepts either
+the web Services ID or the app's own Bundle ID as a valid token audience).
+No extra manual setup needed beyond the capability already enabled for
+Sign In with Apple on the web.

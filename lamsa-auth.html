@@ -16,6 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
 <script src="js/platform.js"></script>
 <script src="js/icons.js"></script>
+<script src="js/capacitor-iap-bridge.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
@@ -1174,18 +1175,16 @@
   }
 
   // Google's own JS SDK refuses to run inside an embedded WebView (exactly
-  // what the Capacitor iOS app is), and there's no real Apple sign-in wired
-  // up yet either — so inside that app shell, only email/password is a
-  // working option. Hides both buttons and the "or" divider between them,
-  // leaving the primary email button as the only choice.
+  // what the Capacitor iOS app is), and no native Google plugin is wired up
+  // — so Google stays hidden in-app. Apple is different: inside the app,
+  // handleAppleButtonClick() below routes to the native AuthenticationServices
+  // plugin (window.LamsaAppleSignIn) instead of the web AppleID JS SDK, so
+  // the Apple button and the "or" divider both stay visible there.
   function hideSocialLoginInApp() {
     if (!window.isCapacitorApp) return;
     var google = document.getElementById('googleSignInBtn');
-    var divider = document.getElementById('methodDivider');
     if (google) google.style.display = 'none';
     if (google && google.nextElementSibling) google.nextElementSibling.style.display = 'none'; // #gsiButtonContainer
-    if (divider && divider.previousElementSibling) divider.previousElementSibling.style.display = 'none'; // Apple button
-    if (divider) divider.style.display = 'none';
   }
 
   // GOOGLE SIGN-IN — fetches the Client ID from the server (not a secret,
@@ -1258,9 +1257,10 @@
   // clicks to — AppleID.auth.signIn() can be called directly from our own
   // button's click handler.
   var appleSignInReady = false;
-  // Skipped entirely inside the Capacitor iOS app shell (see
-  // hideSocialLoginInApp()) — same reasoning as Google, kept web-only until
-  // a native Sign in with Apple flow is wired up for the app.
+  // The web AppleID JS SDK is only initialized outside the Capacitor app —
+  // inside it, handleAppleButtonClick() below calls the native plugin
+  // (window.LamsaAppleSignIn, from js/capacitor-iap-bridge.js) instead, which
+  // needs no init() call of its own on iOS.
   if (!window.isCapacitorApp) {
     fetch('/api/me?view=config', { credentials: 'include' })
       .then(function(r) { return r.json(); })
@@ -1286,7 +1286,49 @@
     setTimeout(function() { initAppleSignInWhenLoaded(clientId); }, 150);
   }
 
+  // Shared by both the web AppleID JS SDK path and the native plugin path
+  // below — same backend call either way, just a different idToken/fullName
+  // source.
+  function completeAppleSignIn(idToken, fullName) {
+    fetch('/api/auth-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ action: 'oauth', provider: 'apple', idToken: idToken, fullName: fullName })
+    })
+    .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
+    .then(function(result) {
+      if (!result.ok) {
+        showToast(result.data.error || 'Apple sign-in failed');
+        return;
+      }
+      cacheLoggedInUser(result.data);
+      document.getElementById('authMethodChooser').style.display = 'none';
+      showSuccess(result.data.username);
+    })
+    .catch(function(err) {
+      console.error('[apple-signin] request failed:', err);
+      showToast('Connection error, please try again');
+    });
+  }
+
   function handleAppleButtonClick() {
+    // Inside the Capacitor iOS app, route to the native AuthenticationServices
+    // plugin instead of the web AppleID JS SDK (that SDK isn't even loaded
+    // there — see the isCapacitorApp guard above initAppleSignInWhenLoaded).
+    if (window.isCapacitorApp) {
+      if (!window.LamsaAppleSignIn) { showToast('Apple sign-in failed — please try again'); return; }
+      window.LamsaAppleSignIn.signIn().then(function(result) {
+        if (result.cancelled) return;
+        if (!result.ok) { showToast(result.error || 'Apple sign-in failed'); return; }
+        completeAppleSignIn(result.idToken, result.fullName);
+      }).catch(function(error) {
+        console.error('[apple-signin] native sign-in failed:', error);
+        showToast('Apple sign-in failed');
+      });
+      return;
+    }
+
     if (!appleSignInReady) { handleSocialComingSoon('Apple'); return; }
     AppleID.auth.signIn().then(function(response) {
       var idToken = response && response.authorization && response.authorization.id_token;
@@ -1298,26 +1340,7 @@
       if (response.user && response.user.name) {
         fullName = [response.user.name.firstName, response.user.name.lastName].filter(Boolean).join(' ') || null;
       }
-      fetch('/api/auth-login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ action: 'oauth', provider: 'apple', idToken: idToken, fullName: fullName })
-      })
-      .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
-      .then(function(result) {
-        if (!result.ok) {
-          showToast(result.data.error || 'Apple sign-in failed');
-          return;
-        }
-        cacheLoggedInUser(result.data);
-        document.getElementById('authMethodChooser').style.display = 'none';
-        showSuccess(result.data.username);
-      })
-      .catch(function(err) {
-        console.error('[apple-signin] request failed:', err);
-        showToast('Connection error, please try again');
-      });
+      completeAppleSignIn(idToken, fullName);
     }).catch(function(error) {
       // The user closing the popup themselves lands here too (error.error
       // === 'popup_closed_by_user') — not a real failure, nothing to show.
