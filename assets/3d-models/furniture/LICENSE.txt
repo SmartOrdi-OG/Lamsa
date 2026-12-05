@@ -104,3 +104,17 @@ intended here too).
 
 Only wall_clock.glb and picture_frame.glb are included here, used for
 the "Wall Clock" and "Wall Art" wall items respectively.
+
+Four more packs by the same creator (reodesuxz), same license terms
+exactly as above — "Low Poly Bathroom & Laundry Furniture Pack",
+"Low Poly Bedroom Furniture Pack Vol. 3", "Low Poly Kitchen Cabinets &
+Appliances Pack Vol. 2", and "Low Poly Bedroom & Bathroom Pack Vol. 2"
+— all free 3D assets from https://reodesuxz.itch.io. These four ship
+their own already-correct GLB exports (no OBJ conversion or color
+correction needed):
+
+  bidet.glb         — "Bidet" furniture type
+  dishwasher.glb    — "Dishwasher" furniture type
+  pedestal_fan.glb  — "Standing Fan" / "Floor Fan" furniture type
+  canopy_bed.glb    — "Canopy Bed" furniture type
+  platform_bed.glb  — "Platform Bed" furniture type
