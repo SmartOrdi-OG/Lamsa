@@ -2112,20 +2112,38 @@
     return g;
   }
 
+  // Real model (CC0, samusaa's "Low poly household goods" pack), same
+  // wall-mount convention as the hand-built version it replaces: origin at
+  // the wall (back face flush against z=0), unit projecting outward in
+  // +z, vertically centered on the click point — scaled down to the old
+  // fixture's width since the source model is modeled much bigger.
   function fp3dBuildACUnit(color) {
     var g = new THREE.Group();
-    var w = 0.36, h = 0.14, depth = 0.1;
-    var body = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), new THREE.MeshStandardMaterial({ color: 0xF2F0EA, metalness: 0.1, roughness: 0.4 }));
-    body.position.z = depth / 2;
-    g.add(body);
-    for (var i = 0; i < 5; i++) {
-      var vent = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.006, 0.01), new THREE.MeshLambertMaterial({ color: 0xD8D4CA }));
-      vent.position.set(0, -h * 0.3 + i * 0.02, depth + 0.004);
-      g.add(vent);
-    }
-    var light = new THREE.Mesh(new THREE.CircleGeometry(0.008, 8), new THREE.MeshBasicMaterial({ color: 0x4A9C73 }));
-    light.position.set(w * 0.4, h * 0.3, depth + 0.004);
-    g.add(light);
+    g.userData.isModelBased = true;
+    var placeholder = fp3dPolish(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.1), new THREE.MeshStandardMaterial({ color: 0xF2F0EA, metalness: 0.1, roughness: 0.4 })));
+    g.add(placeholder);
+    fp3dLoadModelTemplate('air_conditioner_01.glb').then(function (template) {
+      var instance = template.clone(true);
+      var box = new THREE.Box3().setFromObject(instance);
+      var size = box.getSize(new THREE.Vector3());
+      var scale = size.x > 0.0001 ? 0.36 / size.x : 1;
+      instance.scale.set(scale, scale, scale);
+      box = new THREE.Box3().setFromObject(instance);
+      var center = box.getCenter(new THREE.Vector3());
+      instance.position.x -= center.x;
+      instance.position.y -= center.y;
+      instance.position.z -= box.min.z;
+      instance.traverse(function (node) {
+        if (!node.isMesh) return;
+        node.castShadow = true;
+        node.receiveShadow = true;
+      });
+      g.remove(placeholder);
+      g.add(instance);
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    }).catch(function (err) {
+      console.error('[design-3d] AC unit model failed to load, keeping box placeholder:', err);
+    });
     return g;
   }
 

@@ -60,3 +60,18 @@ correction as the Ultimate House Interior Pack above.
 
 Only Tent.glb is included here, used for the "play tent" furniture
 type.
+
+---
+
+Low poly household goods
+Created/distributed by samusaa (https://ko-fi.com/samusaa)
+Source: https://mastjie.itch.io/low-poly-household-goods
+
+License: Creative Commons Zero (CC0 1.0 Universal)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal, educational and commercial projects.
+Already shipped as .glb (no conversion needed).
+
+Only air_conditioner_01.glb is included here, used for the "AC Unit"
+wall item.
