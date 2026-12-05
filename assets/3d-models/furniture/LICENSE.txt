@@ -24,3 +24,21 @@ Crediting Kenney / www.kenney.nl is appreciated but not required.
 
 Only chest.glb (+ its Textures/colormap.png) is included here, used
 for the "storage trunk / storage chest" furniture type.
+
+---
+
+Ultimate House Interior Pack
+Created/distributed by Quaternius (quaternius.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal and commercial projects, no attribution
+required. Original files were OBJ/MTL (no textures, flat vertex
+colors only); converted to GLB with obj2gltf for this project —
+geometry/materials unchanged, only the file container differs.
+
+Window_Large1.glb, Window_Large2.glb, Window_Round3.glb,
+Window_Small1.glb and Window_Small3.glb are used for the door/window
+"Windows & Doors" step's window styles; Bathroom_Towel.glb is used
+for the "towel" furniture type.

@@ -1494,6 +1494,39 @@
     return g;
   }
 
+  // Same pattern as fp3dBuildDoorFromModel — center-on-all-axes, since the
+  // window mark's caller also positions it by its own center (a fixed
+  // markY, not floor-relative).
+  function fp3dBuildWindowFromModel(fileName, w, h) {
+    var g = new THREE.Group();
+    g.userData.isModelBased = true;
+    var placeholder = fp3dPolish(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), new THREE.MeshLambertMaterial({ color: 0xFFFFFF })));
+    g.add(placeholder);
+    fp3dLoadModelTemplate(fileName).then(function (template) {
+      var instance = template.clone(true);
+      var size = new THREE.Box3().setFromObject(instance).getSize(new THREE.Vector3());
+      var sx = size.x > 0.0001 ? w / size.x : 1;
+      var sy = size.y > 0.0001 ? h / size.y : 1;
+      instance.scale.set(sx, sy, sx);
+      var box = new THREE.Box3().setFromObject(instance);
+      var center = box.getCenter(new THREE.Vector3());
+      instance.position.x -= center.x;
+      instance.position.y -= center.y;
+      instance.position.z -= center.z;
+      instance.traverse(function (node) {
+        if (!node.isMesh) return;
+        node.castShadow = true;
+        node.receiveShadow = true;
+      });
+      g.remove(placeholder);
+      g.add(instance);
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    }).catch(function (err) {
+      console.error('[design-3d] window model failed to load, keeping box placeholder:', fileName, err);
+    });
+    return g;
+  }
+
   function fp3dBuildBox(w, d, h, color) {
     var g = new THREE.Group();
     var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: color }));
@@ -2633,7 +2666,7 @@
     { keys: ['toilet'], w: 0.4, d: 0.6, h: 0.4, build: fp3dBuildToilet, model: 'toilet.glb' },
     { keys: ['bidet'], w: 0.4, d: 0.55, h: 0.4, build: fp3dBuildBidet },
     { keys: ['bath mat'], w: 0.7, d: 0.45, h: 0.02, build: fp3dBuildMat, model: 'rugRectangle.glb' },
-    { keys: ['towel'], w: 0.6, d: 0.08, h: 0.6, build: fp3dBuildTowelRail },
+    { keys: ['towel'], w: 0.6, d: 0.08, h: 0.6, build: fp3dBuildTowelRail, model: 'Bathroom_Towel.glb' },
     { keys: ['trash bin', 'recycling bin'], w: 0.3, d: 0.3, h: 0.45, build: fp3dBuildHamper, model: 'trashcan.glb' },
     { keys: ['hamper', 'laundry'], w: 0.4, d: 0.4, h: 0.55, build: fp3dBuildHamper },
     { keys: ['dresser'], w: 1.0, d: 0.5, h: 0.9, build: fp3dBuildDresser, model: 'cabinetBedDrawer.glb' },
@@ -2792,60 +2825,18 @@
       return g;
     }
 
-    var isClassic = s.indexOf('classic') !== -1 || s.indexOf('arch') !== -1;
-    var frameColor = isClassic ? 0xF2EEE4 : 0xFFFFFF;
-    var glassColor = (s.indexOf('modern') !== -1 || s.indexOf('large') !== -1) ? 0xA9D4E8 : 0xBFE3F0;
-    var frameT2 = 0.045;
-
-    // Frame sits recessed in the wall; glass sits just in front of the
-    // frame's own front face (not inside its depth, or the opaque frame
-    // would fully hide it); mullions sit a hair further forward still, on
-    // top of the glass.
-    var frameDepth = 0.025;
-    var frameFrontZ = frameDepth / 2; // frame is centered on the wall plane (local z=0), like before
-    var glassZ = frameFrontZ + 0.006;
-    var mullionZ = glassZ + 0.006;
-
-    var outerFrame = new THREE.Mesh(new THREE.BoxGeometry(w + frameT2 * 2, h + frameT2 * 2, frameDepth), new THREE.MeshLambertMaterial({ color: frameColor }));
-    g.add(outerFrame);
-
-    var glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: glassColor, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
-    glass.position.z = glassZ;
-    g.add(glass);
-
-    var sill = new THREE.Mesh(new THREE.BoxGeometry(w + frameT2 * 3, 0.03, 0.06), new THREE.MeshLambertMaterial({ color: frameColor }));
-    sill.position.set(0, -h / 2 - frameT2 - 0.01, 0.02);
-    g.add(sill);
-
-    function mullion(mw, mh, x, y) {
-      var m = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, 0.018), new THREE.MeshLambertMaterial({ color: frameColor }));
-      m.position.set(x, y, mullionZ);
-      g.add(m);
-    }
-
-    if (s.indexOf('arch') !== -1) {
-      var arc = new THREE.Mesh(new THREE.CircleGeometry(w / 2, 16, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: glassColor, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
-      arc.position.set(0, h / 2, glassZ);
-      g.add(arc);
-      mullion(0.025, h, 0, 0);
-    } else if (s.indexOf('grid') !== -1) {
-      mullion(0.025, h, 0, 0);
-      mullion(w, 0.025, 0, 0);
-    } else if (s.indexOf('sliding') !== -1 || s.indexOf('french') !== -1) {
-      mullion(0.03, h, 0, 0);
-    } else if (s.indexOf('casement') !== -1) {
-      // Off-center divider on the hinge side, with visible hinge hardware
-      // on the opposite (frame) edge — reads as a crank-open sash, not a
-      // centered grid.
-      mullion(0.025, h, -w * 0.28, 0);
-      [0.32, -0.32].forEach(function(fy) {
-        var hinge = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.012), new THREE.MeshStandardMaterial({ color: 0x8A8A86, metalness: 0.6, roughness: 0.35 }));
-        hinge.position.set(-w / 2 - 0.01, fy * h, mullionZ);
-        g.add(hinge);
-      });
-    }
-    // 'Modern Large Pane' falls through with no mullions: one big clean pane.
-    return g;
+    // Real CC0 models (Quaternius) exist for every remaining window style —
+    // only the circular porthole above has no match. Arched/grid/sliding
+    // French/casement map to the model that actually looks like that
+    // style; an unrecognized or unset style (including "Modern Large
+    // Pane", which has no distinguishing keyword of its own) falls back to
+    // the plain clean-pane model.
+    var windowModel = s.indexOf('arch') !== -1 ? 'Window_Round3.glb'
+      : (s.indexOf('grid') !== -1 ? 'Window_Large2.glb'
+      : ((s.indexOf('sliding') !== -1 || s.indexOf('french') !== -1) ? 'Window_Large1.glb'
+      : (s.indexOf('casement') !== -1 ? 'Window_Small1.glb'
+      : 'Window_Small3.glb')));
+    return fp3dBuildWindowFromModel(windowModel, w, h);
   }
 
   function fp3dSwitchColor(text) {
