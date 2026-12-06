@@ -121,3 +121,34 @@ correction needed):
   pedestal_fan.glb  — "Standing Fan" / "Floor Fan" furniture type
   canopy_bed.glb    — "Canopy Bed" furniture type
   platform_bed.glb  — "Platform Bed" furniture type
+
+---
+
+ArmChair_01 (1k)
+Created/distributed by Poly Haven (https://polyhaven.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal, educational and commercial projects, no
+attribution required. Source was a .blend file with PBR textures;
+converted to GLB with Blender's own glTF exporter (geometry and
+materials unchanged), with all textures downscaled to 256x256 before
+export to keep file size reasonable for room-scale furniture.
+
+armchairPolyHaven.glb is used for the "armchair" furniture type.
+
+---
+
+wooden_display_shelves_01 (1k)
+Created/distributed by Poly Haven (https://polyhaven.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal, educational and commercial projects, no
+attribution required. Same Blender -> GLB conversion and 256x256
+texture downscale as ArmChair_01 above.
+
+displayShelvesPolyHaven.glb is used for the "display shelves" /
+"wooden shelves" furniture type.
