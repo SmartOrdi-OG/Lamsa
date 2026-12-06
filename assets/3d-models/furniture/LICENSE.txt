@@ -191,3 +191,28 @@ loungeSofa.glb model is also shared by "sofa bed" and "loveseat".
 A second wooden_display_shelves_01 (1k) upload was also checked against
 this pack and found to be the exact same Poly Haven asset as the one
 already included above — not re-added.
+
+---
+
+Bathroom_ToiletPaper
+Created/distributed by Quaternius (quaternius.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal and commercial projects, no attribution
+required. Same pack as the Ultimate House Interior Pack above
+(Bathroom_Towel.glb); this time supplied as a native .blend-exported
+FBX rather than OBJ/MTL, so it was converted straight to GLB with
+Blender's own glTF exporter (no obj2gltf step or gamma correction
+needed — its flat Phong material colors came through unchanged).
+
+toiletPaper.glb is used for the new "toilet paper" / "toilet roll"
+furniture type.
+
+A larger batch of FBX uploads from this same pack (mirrors, sink,
+bathtub, shower, toilet, washing machine, king bed, bunk bed, single
+bed, bookshelf, a toilet-paper-pile variant) was checked against the
+project's existing furniture types and found to already have a
+purpose-built, already-textured model for every one of those — so none
+of them were added, per "don't duplicate what we already have."
