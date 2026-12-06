@@ -31,7 +31,10 @@
 //   approximation build3d.js's 3D foundation and DXF export use (exact
 //   for a rectangular footprint, an honest approximation for an
 //   irregular one).
-import { WALL_T, ROOF_T, COLUMN_SIZE, FOUNDATION_OVERHANG, FOUNDATION_DEPTH, computeFloorBaseYMap, openingRowToShape, foundationFootprint } from "./build3d";
+import {
+  WALL_T, ROOF_T, COLUMN_SIZE, FOUNDATION_OVERHANG, FOUNDATION_DEPTH, computeFloorBaseYMap, openingRowToShape, foundationFootprint,
+  miterExtension, dirBetween, isConvexVertex, polygonSignedArea, computeWallJoinExtensions,
+} from "./build3d";
 import { floorLabel, floorToFloorHeight, stairEffectiveFootprint } from "./planGeometry";
 
 const IFC_GUID_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
@@ -172,23 +175,52 @@ function addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, pla
   });
 }
 
-function rectRoomEdges(room) {
+// Same miter-join idea build3d.js's rebuildGroup applies to the 3D
+// viewport's walls (and dxfExport.js's own equivalent), reused here so
+// the corner gap is closed in the exported IFC solids too. See
+// dxfExport.js's extendedRectWallEdges for why a flat WALL_T/2 at both
+// ends of every rect-room edge is correct here specifically: this file
+// never strips a shared-boundary portion between touching rooms either
+// (documented v1 limit above), so every edge always touches both of its
+// own true corners in full.
+function extendedRectRoomEdges(room) {
+  const half = WALL_T / 2;
   const { gx, gy, gw, gh } = room;
   return [
-    { wall: "top", p1: { x: gx, y: gy }, p2: { x: gx + gw, y: gy } },
-    { wall: "bottom", p1: { x: gx, y: gy + gh }, p2: { x: gx + gw, y: gy + gh } },
-    { wall: "left", p1: { x: gx, y: gy }, p2: { x: gx, y: gy + gh } },
-    { wall: "right", p1: { x: gx + gw, y: gy }, p2: { x: gx + gw, y: gy + gh } },
+    { wall: "top", p1: { x: gx - half, y: gy }, p2: { x: gx + gw + half, y: gy } },
+    { wall: "bottom", p1: { x: gx - half, y: gy + gh }, p2: { x: gx + gw + half, y: gy + gh } },
+    { wall: "left", p1: { x: gx, y: gy - half }, p2: { x: gx, y: gy + gh + half } },
+    { wall: "right", p1: { x: gx + gw, y: gy - half }, p2: { x: gx + gw, y: gy + gh + half } },
   ];
+}
+
+// Per-vertex miter extension for a free-form room's own edges — identical
+// math to buildPolygonRoomShell's vertexExt in build3d.js (concave/reflex
+// vertices excluded the same way, see isConvexVertex's docs there).
+function polygonVertexExtensions(points) {
+  const windingSign = Math.sign(polygonSignedArea(points)) || 1;
+  return points.map((pt, i) => {
+    const pPrev = points[(i - 1 + points.length) % points.length];
+    const pNext = points[(i + 1) % points.length];
+    if (!isConvexVertex(pPrev, pt, pNext, windingSign)) return 0;
+    return miterExtension(dirBetween(pt, pPrev), dirBetween(pt, pNext));
+  });
 }
 
 function addRoomWallsAndSlabs(w, ctx, room, wallHeight, ownerHistory, placementId, elementIds) {
   if (room.points && room.points.length >= 3) {
     const n = room.points.length;
+    const vertexExt = polygonVertexExtensions(room.points);
     for (let i = 0; i < n; i++) {
       const p1 = room.points[i], p2 = room.points[(i + 1) % n];
-      const edgeOpenings = (room.openings || []).filter((o) => o.edge_index === i);
-      addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds);
+      const startExt = vertexExt[i], endExt = vertexExt[(i + 1) % n];
+      const dir = dirBetween(p1, p2);
+      const extP1 = { x: p1.x - dir.x * startExt, y: p1.y - dir.y * startExt };
+      const extP2 = { x: p2.x + dir.x * endExt, y: p2.y + dir.y * endExt };
+      const edgeOpenings = (room.openings || [])
+        .filter((o) => o.edge_index === i)
+        .map((o) => ({ ...o, position: o.position + startExt }));
+      addWallEdge(w, ctx, extP1, extP2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds);
     }
     const floorSolid = extrudedSolid(w, room.points, 0.06, -0.06, ctx.zAxis, ctx.xAxis, ctx.zAxis);
     elementIds.push(addBuildingElement(w, "IFCSLAB", ".FLOOR.", ownerHistory, "Floor", placementId, productShape(w, ctx.context, floorSolid)));
@@ -199,8 +231,10 @@ function addRoomWallsAndSlabs(w, ctx, room, wallHeight, ownerHistory, placementI
     return;
   }
 
-  rectRoomEdges(room).forEach(({ wall, p1, p2 }) => {
-    const edgeOpenings = (room.openings || []).filter((o) => o.wall === wall);
+  extendedRectRoomEdges(room).forEach(({ wall, p1, p2 }) => {
+    const edgeOpenings = (room.openings || [])
+      .filter((o) => o.wall === wall)
+      .map((o) => ({ ...o, position: o.position + WALL_T / 2 }));
     addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds);
   });
 
@@ -251,10 +285,19 @@ function addColumn(w, ctx, c, floorBaseY, defaultWallHeight, ownerHistory, place
 // A standalone wall segment (not a room's own edge) — same addWallEdge
 // helper every room wall already uses, just called directly on the
 // segment's two endpoints with its own openings array (doors/windows
-// placed directly on this wall, not tied to any room).
-function addWall(w, ctx, wseg, defaultWallHeight, ownerHistory, placementId, elementIds) {
+// placed directly on this wall, not tied to any room). Each end is
+// extended the same miter-join way the 3D viewport's rebuildGroup and
+// dxfExport.js do, via the caller-supplied extension (computed once per
+// floor from computeWallJoinExtensions against both other standalone
+// walls and room corners).
+function addWall(w, ctx, wseg, defaultWallHeight, ownerHistory, placementId, elementIds, ext) {
   const height = wseg.height ?? defaultWallHeight;
-  addWallEdge(w, ctx, { x: wseg.x1, y: wseg.y1 }, { x: wseg.x2, y: wseg.y2 }, wseg.openings || [], height, ownerHistory, placementId, elementIds);
+  const { startExt, endExt } = ext || { startExt: 0, endExt: 0 };
+  const dir = dirBetween({ x: wseg.x1, y: wseg.y1 }, { x: wseg.x2, y: wseg.y2 });
+  const p1 = { x: wseg.x1 - dir.x * startExt, y: wseg.y1 - dir.y * startExt };
+  const p2 = { x: wseg.x2 + dir.x * endExt, y: wseg.y2 + dir.y * endExt };
+  const openings = (wseg.openings || []).map((o) => ({ ...o, position: o.position + startExt }));
+  addWallEdge(w, ctx, p1, p2, openings, height, ownerHistory, placementId, elementIds);
 }
 
 function addGroundFloorFoundation(w, ctx, allRooms, columnsForGroundFloor, ownerHistory, placementId, elementIds) {
@@ -360,8 +403,10 @@ export function exportProjectToIfc(project, allRooms, stairsList, columnsList, w
       addColumn(w, ctx, c, elevation, wallHeight, ownerHistory, elementPlacement, elementIds);
     });
 
-    (wallsList || []).filter((wseg) => (wseg.floor ?? 0) === floorNum).forEach((wseg) => {
-      addWall(w, ctx, wseg, wallHeight, ownerHistory, elementPlacement, elementIds);
+    const floorWalls = (wallsList || []).filter((wseg) => (wseg.floor ?? 0) === floorNum);
+    const wallJoinExt = computeWallJoinExtensions(floorWalls, floorRooms);
+    floorWalls.forEach((wseg) => {
+      addWall(w, ctx, wseg, wallHeight, ownerHistory, elementPlacement, elementIds, wallJoinExt.get(wseg.id));
     });
 
     if (floorNum === 0) {

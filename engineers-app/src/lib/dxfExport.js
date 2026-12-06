@@ -9,7 +9,10 @@
 // القياسي بملفات CAD) بيصير بخطوة أخيرة صريحة (flip) على كل نقطة قبل كتابتها، وبعدين أي حساب
 // إضافي (زوايا فتح الباب، مضلعات الجدران) بيصير بفراغ DXF المُسطّح مباشرة — نفس المعادلات
 // بالضبط، بس بلا أي حاجة للقلق بخصوص كيف الانعكاس بيأثر على الزوايا حسابياً
-import { DOOR_W, WIN_W, WALL_T, COLUMN_SIZE, roomArea, foundationFootprint, FOUNDATION_OVERHANG } from "./build3d";
+import {
+  DOOR_W, WIN_W, WALL_T, COLUMN_SIZE, roomArea, foundationFootprint, FOUNDATION_OVERHANG,
+  miterExtension, dirBetween, isConvexVertex, polygonSignedArea, computeWallJoinExtensions,
+} from "./build3d";
 import { openingMarkPoints, wallOpeningMarkPoints, roomCentroid, DIM_OFFSET, DIM_EXT, stairEffectiveFootprint, floorToFloorHeight } from "./planGeometry";
 
 // ISO 13567 (CAD layer organization) / AIA CAD Layer Guidelines-style
@@ -96,14 +99,39 @@ function drawWallEdge(entities, p1, p2, openings, xOffset) {
   });
 }
 
-function rectWallEdges(room) {
+// Same miter-join idea build3d.js's rebuildGroup applies to the 3D
+// viewport's walls, reused here so the corner gap is closed in the
+// exported CAD geometry too, not just the 3D preview. A rectangular
+// room's 4 corners are always convex 90°, and — unlike the 3D viewport —
+// this file never strips out a shared-boundary portion between adjacent
+// rooms (every room draws its own full 4 edges independently, a
+// pre-existing, unrelated simplification), so every edge here always
+// touches both of its own true corners in full: the flat WALL_T/2
+// extension applies unconditionally at both ends of every edge, matching
+// exactly what the 3D viewport's own per-room loop computes for a room
+// with no shared neighbor.
+function extendedRectWallEdges(room) {
+  const half = WALL_T / 2;
   const { gx, gy, gw, gh } = room;
   return [
-    { wall: "top", p1: { x: gx, y: gy }, p2: { x: gx + gw, y: gy } },
-    { wall: "bottom", p1: { x: gx, y: gy + gh }, p2: { x: gx + gw, y: gy + gh } },
-    { wall: "left", p1: { x: gx, y: gy }, p2: { x: gx, y: gy + gh } },
-    { wall: "right", p1: { x: gx + gw, y: gy }, p2: { x: gx + gw, y: gy + gh } },
+    { wall: "top", p1: { x: gx - half, y: gy }, p2: { x: gx + gw + half, y: gy } },
+    { wall: "bottom", p1: { x: gx - half, y: gy + gh }, p2: { x: gx + gw + half, y: gy + gh } },
+    { wall: "left", p1: { x: gx, y: gy - half }, p2: { x: gx, y: gy + gh + half } },
+    { wall: "right", p1: { x: gx + gw, y: gy - half }, p2: { x: gx + gw, y: gy + gh + half } },
   ];
+}
+
+// Per-vertex miter extension for a free-form room's own edges — identical
+// math to buildPolygonRoomShell's vertexExt in build3d.js (concave/reflex
+// vertices excluded the same way, see isConvexVertex's docs there).
+function polygonVertexExtensions(points) {
+  const windingSign = Math.sign(polygonSignedArea(points)) || 1;
+  return points.map((pt, i) => {
+    const pPrev = points[(i - 1 + points.length) % points.length];
+    const pNext = points[(i + 1) % points.length];
+    if (!isConvexVertex(pPrev, pt, pNext, windingSign)) return 0;
+    return miterExtension(dirBetween(pt, pPrev), dirBetween(pt, pNext));
+  });
 }
 
 // قوس اتجاه فتح الباب — نفس معادلات drawDoorSwing (planGeometry.js) بالضبط، بس على نقاط
@@ -312,11 +340,20 @@ function drawTitleBlockDxf(entities, projectName, standard, t) {
 // Standalone wall segments (not a room's own edges) — same double-line/
 // thickness representation drawWallEdge already gives a room's wall,
 // pillared around its own openings (doors/windows placed directly on
-// this wall, not tied to any room) the same way.
-function drawWallsDxf(entities, wallsForFloor, xOffset) {
+// this wall, not tied to any room) the same way. Each end is extended the
+// same miter-join way the 3D viewport's rebuildGroup does — against
+// another standalone wall sharing an endpoint, or against a room's own
+// corner — whenever one was drawn to meet it there; an unconnected end
+// keeps its flat cap.
+function drawWallsDxf(entities, wallsForFloor, floorRooms, xOffset) {
+  const wallJoinExt = computeWallJoinExtensions(wallsForFloor, floorRooms);
   wallsForFloor.forEach((w) => {
-    const opens = (w.openings || []).map((o) => ({ position: o.position, width: o.kind === "door" ? DOOR_W : WIN_W }));
-    drawWallEdge(entities, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, opens, xOffset);
+    const { startExt, endExt } = wallJoinExt.get(w.id) || { startExt: 0, endExt: 0 };
+    const dir = dirBetween({ x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 });
+    const p1 = { x: w.x1 - dir.x * startExt, y: w.y1 - dir.y * startExt };
+    const p2 = { x: w.x2 + dir.x * endExt, y: w.y2 + dir.y * endExt };
+    const opens = (w.openings || []).map((o) => ({ position: o.position + startExt, width: o.kind === "door" ? DOOR_W : WIN_W }));
+    drawWallEdge(entities, p1, p2, opens, xOffset);
     (w.openings || []).forEach((o) => {
       if (o.kind === "door") drawWallDoorSwingDxf(entities, w, o, xOffset);
       else drawWallWindowMarkDxf(entities, w, o, xOffset);
@@ -331,18 +368,23 @@ function buildFloorEntities(allRooms, floorRoomsList, stairsForFloor, columnsFor
   floorRoomsList.forEach((room) => {
     if (room.points && room.points.length >= 3) {
       const n = room.points.length;
+      const vertexExt = polygonVertexExtensions(room.points);
       for (let i = 0; i < n; i++) {
         const p1 = room.points[i], p2 = room.points[(i + 1) % n];
+        const startExt = vertexExt[i], endExt = vertexExt[(i + 1) % n];
+        const dir = dirBetween(p1, p2);
+        const extP1 = { x: p1.x - dir.x * startExt, y: p1.y - dir.y * startExt };
+        const extP2 = { x: p2.x + dir.x * endExt, y: p2.y + dir.y * endExt };
         const opens = (room.openings || [])
           .filter((o) => o.edge_index === i)
-          .map((o) => ({ position: o.position, width: o.kind === "door" ? DOOR_W : WIN_W }));
-        drawWallEdge(entities, p1, p2, opens, xOffset);
+          .map((o) => ({ position: o.position + startExt, width: o.kind === "door" ? DOOR_W : WIN_W }));
+        drawWallEdge(entities, extP1, extP2, opens, xOffset);
       }
     } else {
-      rectWallEdges(room).forEach(({ wall, p1, p2 }) => {
+      extendedRectWallEdges(room).forEach(({ wall, p1, p2 }) => {
         const opens = (room.openings || [])
           .filter((o) => o.wall === wall)
-          .map((o) => ({ position: o.position, width: o.kind === "door" ? DOOR_W : WIN_W }));
+          .map((o) => ({ position: o.position + WALL_T / 2, width: o.kind === "door" ? DOOR_W : WIN_W }));
         drawWallEdge(entities, p1, p2, opens, xOffset);
       });
       if (showDimensions) drawRoomDimensionsDxf(entities, room, xOffset);
@@ -358,7 +400,7 @@ function buildFloorEntities(allRooms, floorRoomsList, stairsForFloor, columnsFor
 
   drawStairsDxf(entities, allRooms, stairsForFloor, wallHeight, xOffset);
   drawColumnsDxf(entities, columnsForFloor, xOffset);
-  drawWallsDxf(entities, wallsForFloor, xOffset);
+  drawWallsDxf(entities, wallsForFloor, floorRoomsList, xOffset);
   if (isGroundFloor) drawFoundationDxf(entities, allRooms, columnsForFloor, xOffset);
   return entities;
 }

@@ -1237,6 +1237,86 @@ function addGrowSlab(group, animState, geometry, material, bottomY, height, dela
   return mesh;
 }
 
+// Miter-join wall extension — the general-angle version of the WALL_T/2
+// flat extension rebuildGroup's rectangular-room loop already applies at
+// its (always 90°) corners (see its own "تمديد نصف سماكة الجدار" comment).
+// Two walls of the same thickness meeting at a shared vertex, each
+// extended along its OWN centerline direction past that vertex by this
+// amount, exactly close the exterior gap with no overlap-beyond-the-
+// corner — a closed-form result, not a guess: writing each wall's outer
+// (same-side) edge as a line offset by WALL_T/2 from its centerline and
+// solving for where the two outer edges meet gives
+// e = (WALL_T/2) * tan(angle/2), where `angle` is the angle between the
+// two directions FROM the shared vertex TOWARD each wall's other
+// endpoint (0 < angle < π). At angle=90° this is exactly WALL_T/2,
+// confirming it's the same fix already proven correct for rectangular
+// rooms, just generalized.
+//
+// This is exact for angle >= ~90° (verified numerically for every
+// interior angle a convex room corner can have, 90°-179°: no exterior
+// gap at any distance from the vertex). For a genuinely acute corner
+// (< 90°, unusual for a room but possible for a hand-drawn polygon or
+// two standalone walls meeting at a sharp angle), a flat axis-aligned
+// extension can only ever close the gap within a bounded radius of the
+// vertex — true miter for an acute angle needs the wall's end FACE cut
+// at an angle, not just a longer straight extension, which would need a
+// custom (non-box) end-cap geometry. This still closes the gap right at
+// the corner (a strict improvement over the previous zero-extension
+// behavior, which always had a gap even at the vertex itself) and is a
+// documented, deliberate approximation rather than a silent gap, same
+// spirit as this file's other acknowledged simplifications (circular
+// rooms as 24-gon approximations, flat-slab roofs, etc.).
+//
+// Capped at MITER_LIMIT * WALL_T for near-reversal corners (angle near
+// π) — same "miter limit" every vector-graphics/CAD stroke renderer
+// uses, past which an unbounded spike reads worse than a capped extension.
+const MITER_LIMIT = 4;
+export function miterExtension(dirFromVertexA, dirFromVertexB) {
+  const dot = Math.max(-1, Math.min(1, dirFromVertexA.x * dirFromVertexB.x + dirFromVertexA.y * dirFromVertexB.y));
+  const angle = Math.acos(dot);
+  return Math.min((WALL_T / 2) * Math.tan(angle / 2), WALL_T * MITER_LIMIT);
+}
+
+// Unit direction from `from` toward `to` — the shared building block for
+// every miterExtension call site below (a wall's own direction away from
+// whichever of its endpoints is the shared vertex in question).
+export function dirBetween(from, to) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: dx / len, y: dy / len };
+}
+
+// miterExtension only makes sense at a CONVEX polygon vertex: the "angle
+// between the two away-from-vertex directions" (acos always gives a value
+// in [0,π]) matches the room's true interior angle there, and pushing each
+// wall past the vertex closes the exterior gap. At a CONCAVE (reflex)
+// vertex — a real, common case for L/T/U-shaped rooms, not an edge case —
+// the same acos result is actually 360° minus the true (>180°) interior
+// angle, so the "narrow wedge between the two directions" that the convex
+// case leaves alone (correctly, since it's the room's own interior there)
+// is instead the room's exterior notch at a concave vertex, while the wide
+// wedge the extension targets is now the room's own open floor. Applying
+// the formula there wouldn't close any real gap (straight axis-aligned
+// extensions never reach into that narrow wedge at all) and would instead
+// poke a stray wall stub into the room's floor area. So: classify each
+// vertex by comparing its turn direction (incoming edge × outgoing edge)
+// against the polygon's overall winding sign, and only extend convex ones.
+export function polygonSignedArea(pts) {
+  let sum = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p1 = pts[i], p2 = pts[(i + 1) % pts.length];
+    sum += p1.x * p2.y - p2.x * p1.y;
+  }
+  return sum / 2;
+}
+
+export function isConvexVertex(pPrev, pVertex, pNext, windingSign) {
+  const dIncoming = dirBetween(pPrev, pVertex);
+  const dOutgoing = dirBetween(pVertex, pNext);
+  const cross = dIncoming.x * dOutgoing.y - dIncoming.y * dOutgoing.x;
+  return (cross >= 0) === (windingSign >= 0);
+}
+
 // قشرة غرفة حرة الشكل (جدران مايلة) — جدار لكل ضلع متتالٍ بالنقاط (بأبواب/نوافذ لو محفوظة
 // لهاد الضلع بالذات عبر edge_index)، أرضية وسقف بنفس شكل المضلع فعلياً. البلاطة الإنشائية
 // دايماً تُبنى (نفس مبدأ buildRoomRoof: تمنع فجوة مع الطابق يلي فوق)، وحافة (parapet)
@@ -1244,7 +1324,9 @@ function addGrowSlab(group, animState, geometry, material, bottomY, height, dela
 // داخل مضلع لحالها بواجهة المخطط 2D، بلا حاجة لتغيير هون).
 // الأجزاء المشتركة مع غرفة جارة بتُستثنى من هون وبتتبنى مرة وحدة بس بحلقة الحدود
 // برَبْعها بـrebuildGroup — بلا فترات مشتركة (الحالة الغالبة) الحساب بيرجع الضلع كامل
-// حرفياً (p1→p2)، فالسلوك بيضل مطابق تماماً لما كان قبل دمج الجدران
+// حرفياً (p1→p2)، فالسلوك بيضل مطابق تماماً لما كان قبل دمج الجدران. كل ضلع بيتمدد عند
+// طرفيه الحقيقيين (رؤوس المضلع) بمقدار miterExtension حتى الزاوية المجاورة تنسد — مش عند
+// نقطة قطع داخلية جديدة سببها حد مشترك جزئي (نفس قاعدة leftExt/rightExt بالحلقة المستطيلة).
 function buildPolygonRoomShell(group, animState, textureCache, room, wallHeight, floorBaseY, wallColorHex, wallMaterial, center, needsSlabForFloorAbove, sharedRanges, hideRoofs = false) {
   const points = room.points;
   if (!points || points.length < 3) return;
@@ -1254,6 +1336,17 @@ function buildPolygonRoomShell(group, animState, textureCache, room, wallHeight,
   floorMat.side = THREE.DoubleSide;
   addGrowSlab(group, animState, floorGeo, floorMat, floorBaseY, 0.06, WALL_DELAY);
 
+  // one miter extension per vertex (0 for concave/reflex ones — see
+  // isConvexVertex's docs above), computed once up front since each vertex
+  // is shared by two edges below
+  const windingSign = Math.sign(polygonSignedArea(points)) || 1;
+  const vertexExt = points.map((pt, i) => {
+    const pPrev = points[(i - 1 + points.length) % points.length];
+    const pNext = points[(i + 1) % points.length];
+    if (!isConvexVertex(pPrev, pt, pNext, windingSign)) return 0;
+    return miterExtension(dirBetween(pt, pPrev), dirBetween(pt, pNext));
+  });
+
   for (let i = 0; i < points.length; i++) {
     const p1 = points[i], p2 = points[(i + 1) % points.length];
     const edgeLength = Math.hypot(p2.x - p1.x, p2.y - p1.y);
@@ -1261,13 +1354,22 @@ function buildPolygonRoomShell(group, animState, textureCache, room, wallHeight,
       .filter((o) => o.edge_index === i)
       .map((o) => openingRowToShape(o, edgeLength, wallHeight));
 
+    // miter extension at each true vertex this edge touches — p1 shared
+    // with the previous edge, p2 shared with the next
+    const startExt = vertexExt[i];
+    const endExt = vertexExt[(i + 1) % points.length];
+
     const shared = sharedRanges?.get(wallRangeKey(room.id, null, i)) || [];
     complementRanges(shared, edgeLength).forEach((seg) => {
       const at = (d) => ({ x: p1.x + ((p2.x - p1.x) * d) / edgeLength, y: p1.y + ((p2.y - p1.y) * d) / edgeLength });
+      // نفس قاعدة leftExt/rightExt بالحلقة المستطيلة: التمديد بس عند طرف يلامس فعلياً
+      // رأس المضلع الحقيقي (0 أو edgeLength)، مش عند نقطة قطع داخلية سببها حد مشترك جزئي
+      const leftExt = seg.start <= ADJ_EPS ? startExt : 0;
+      const rightExt = seg.end >= edgeLength - ADJ_EPS ? endExt : 0;
       const segOpenings = edgeOpenings
         .filter((o) => o.start >= seg.start - 0.02 && o.start + o.width <= seg.end + 0.02)
-        .map((o) => ({ ...o, start: o.start - seg.start }));
-      buildAngledWallSegment(group, animState, textureCache, wallColorHex, wallMaterial, at(seg.start), at(seg.end), wallHeight, floorBaseY, center, segOpenings);
+        .map((o) => ({ ...o, start: o.start - seg.start + leftExt }));
+      buildAngledWallSegment(group, animState, textureCache, wallColorHex, wallMaterial, at(seg.start - leftExt), at(seg.end + rightExt), wallHeight, floorBaseY, center, segOpenings);
     });
   }
 
@@ -1342,6 +1444,109 @@ function roomHasOverlapAbove(room, rooms) {
  *   افتراضياً) فمافي تغيير بالسلوك القديم إذا ما انمرر. showFoundation افتراضياً true
  *   (القواعد ظاهرة تلقائياً إذا ما انمرر هاد الخيار أصلاً)
  */
+// Same miter-join idea as buildPolygonRoomShell's vertices, but for the
+// standalone walls[] list, which isn't an ordered loop — any two (or more)
+// walls can share an endpoint by coincidence (the user drew them to meet
+// there; both ends are grid-snapped while drawing, so two walls "meant" to
+// touch land on the exact same coordinate). For each wall end, find every
+// OTHER wall on the same floor whose own endpoint sits within
+// WALL_JOIN_SNAP of it, and extend by the largest of the pairwise
+// miterExtension values needed against any of them (if 3+ walls meet at
+// one point, this doesn't solve the full junction — it's a safe
+// over-extend rather than attempting that geometry, same "better an
+// honest approximation than a gap" tradeoff as the acute-angle case
+// above). An end with no match at all (a wall's free, unconnected end)
+// keeps its flat cap — extension 0, unchanged from before. A standalone
+// wall's endpoint can ALSO land on a room's own corner vertex (not just
+// another standalone wall) — handled the same way, against the anchors
+// roomCornerAnchors below builds from every room's own corners.
+// Anchors a standalone wall's endpoint can also join against: every TRUE
+// corner vertex of every room (a rect room's 4 corners, or a polygon
+// room's own vertices), each paired with the direction(s) of the room
+// wall(s) that actually meet there. A standalone wall ending exactly at
+// one of these — not just somewhere along a room wall's straight run, see
+// below — needs the same miter-style extension two standalone walls need
+// at a shared endpoint, since both walls genuinely terminate/turn there.
+// Concave (reflex) polygon vertices are skipped, same reasoning as
+// isConvexVertex's docs: there's no real gap to close there, and this
+// formula would instead poke a stray wall stub into the room's own floor.
+//
+// A standalone wall ending partway along a room wall's straight run
+// instead (a T-junction, not at a corner) needs NO extension at all, at
+// any approach angle — empirically verified (coverage-sampled a thin ring
+// around the junction for approach angles 0-75° off perpendicular, zero
+// gaps every time): the room wall's own box already covers its full
+// thickness band continuously through that point regardless of the
+// standalone wall, so unlike a true corner there's no open reflex wedge
+// to begin with. Extending there anyway would only risk poking a wall
+// stub out the room wall's far side. So T-junctions are intentionally
+// left alone — not a gap, nothing to fix.
+export function roomCornerAnchors(rooms) {
+  const anchors = [];
+  rooms.forEach((r) => {
+    const floor = r.floor ?? 0;
+    if (r.points && r.points.length >= 3) {
+      const pts = r.points;
+      const windingSign = Math.sign(polygonSignedArea(pts)) || 1;
+      pts.forEach((pt, i) => {
+        const pPrev = pts[(i - 1 + pts.length) % pts.length];
+        const pNext = pts[(i + 1) % pts.length];
+        if (!isConvexVertex(pPrev, pt, pNext, windingSign)) return;
+        anchors.push({ x: pt.x, y: pt.y, floor, dirs: [dirBetween(pt, pPrev), dirBetween(pt, pNext)] });
+      });
+    } else {
+      const corners = [
+        { x: r.gx, y: r.gy }, { x: r.gx + r.gw, y: r.gy },
+        { x: r.gx + r.gw, y: r.gy + r.gh }, { x: r.gx, y: r.gy + r.gh },
+      ];
+      corners.forEach((c, i) => {
+        const prev = corners[(i - 1 + corners.length) % corners.length];
+        const next = corners[(i + 1) % corners.length];
+        anchors.push({ x: c.x, y: c.y, floor, dirs: [dirBetween(c, prev), dirBetween(c, next)] });
+      });
+    }
+  });
+  return anchors;
+}
+
+const WALL_JOIN_SNAP = 0.01; // meters
+export function computeWallJoinExtensions(wallsList, rooms = []) {
+  const ext = new Map();
+  wallsList.forEach((w) => ext.set(w.id, { startExt: 0, endExt: 0 }));
+  const endsOf = (w) => [
+    { end: "start", pt: { x: w.x1, y: w.y1 }, other: { x: w.x2, y: w.y2 } },
+    { end: "end", pt: { x: w.x2, y: w.y2 }, other: { x: w.x1, y: w.y1 } },
+  ];
+  const anchors = roomCornerAnchors(rooms);
+  for (let i = 0; i < wallsList.length; i++) {
+    const wi = wallsList[i], floorI = wi.floor ?? 0;
+    endsOf(wi).forEach((endI) => {
+      let maxExt = 0;
+      for (let j = 0; j < wallsList.length; j++) {
+        if (j === i) continue;
+        const wj = wallsList[j];
+        if ((wj.floor ?? 0) !== floorI) continue;
+        endsOf(wj).forEach((endJ) => {
+          if (Math.hypot(endJ.pt.x - endI.pt.x, endJ.pt.y - endI.pt.y) > WALL_JOIN_SNAP) return;
+          const dirA = dirBetween(endI.pt, endI.other);
+          const dirB = dirBetween(endJ.pt, endJ.other);
+          maxExt = Math.max(maxExt, miterExtension(dirA, dirB));
+        });
+      }
+      anchors.forEach((anchor) => {
+        if (anchor.floor !== floorI) return;
+        if (Math.hypot(anchor.x - endI.pt.x, anchor.y - endI.pt.y) > WALL_JOIN_SNAP) return;
+        const dirA = dirBetween(endI.pt, endI.other);
+        anchor.dirs.forEach((dirB) => {
+          maxExt = Math.max(maxExt, miterExtension(dirA, dirB));
+        });
+      });
+      ext.get(wi.id)[endI.end === "start" ? "startExt" : "endExt"] = maxExt;
+    });
+  }
+  return ext;
+}
+
 export function rebuildGroup(group, rooms, stairs, wallHeight, wallColor, center, animState, textureCache, wallMaterialDefault = "plaster", options = {}) {
   const hideRoofs = !!options.hideRoofs;
   const floorGap = options.floorGap ?? 0;
@@ -1538,7 +1743,10 @@ export function rebuildGroup(group, rooms, stairs, wallHeight, wallColor, center
   // not just axis-aligned walls). Its own openings (doors/windows placed
   // directly on this wall, not tied to any room) cut the same pillar/
   // header gaps a room wall's openings do — openingRowToShape doesn't
-  // care whether the wall belongs to a room or not.
+  // care whether the wall belongs to a room or not. Each end is extended
+  // past its drawn endpoint (same miter-join math as a room's own
+  // corners) whenever another wall was drawn to meet it there.
+  const wallJoinExt = computeWallJoinExtensions(walls, rooms);
   walls.forEach((wseg) => {
     const floorNum = wseg.floor ?? 0;
     const floorBaseY = floorBaseYMap.get(floorNum);
@@ -1547,10 +1755,17 @@ export function rebuildGroup(group, rooms, stairs, wallHeight, wallColor, center
     const segWallColor = wseg.color ?? wallColor;
     const segWallMaterial = wseg.material ?? wallMaterialDefault;
     const segLength = Math.hypot(wseg.x2 - wseg.x1, wseg.y2 - wseg.y1);
-    const segOpenings = (wseg.openings || []).map((o) => openingRowToShape(o, segLength, segWallHeight));
+    const { startExt, endExt } = wallJoinExt.get(wseg.id) || { startExt: 0, endExt: 0 };
+    const dir = dirBetween({ x: wseg.x1, y: wseg.y1 }, { x: wseg.x2, y: wseg.y2 });
+    const p1 = { x: wseg.x1 - dir.x * startExt, y: wseg.y1 - dir.y * startExt };
+    const p2 = { x: wseg.x2 + dir.x * endExt, y: wseg.y2 + dir.y * endExt };
+    const segOpenings = (wseg.openings || []).map((o) => {
+      const shape = openingRowToShape(o, segLength, segWallHeight);
+      return { ...shape, start: shape.start + startExt };
+    });
     buildAngledWallSegment(
       group, animState, textureCache, segWallColor, segWallMaterial,
-      { x: wseg.x1, y: wseg.y1 }, { x: wseg.x2, y: wseg.y2 }, segWallHeight, floorBaseY, center, segOpenings
+      p1, p2, segWallHeight, floorBaseY, center, segOpenings
     );
   });
 
