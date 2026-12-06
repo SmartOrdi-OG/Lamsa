@@ -289,7 +289,11 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
         onResizeRoomInputs={(id, gw, gh) => actions.updateRoom(id, { gw, gh })}
         onDeleteRoom={(id) => { actions.removeRoom(id); setSelectedRoomId(null); }}
         selectedOpening={selectedOpening}
-        onDeleteOpening={(roomId, openingId) => { actions.removeOpening(roomId, openingId); setSelectedOpening(null); }}
+        onDeleteOpening={(sel) => {
+          if (sel.wallId) actions.removeWallOpening(sel.wallId, sel.openingId);
+          else actions.removeOpening(sel.roomId, sel.openingId);
+          setSelectedOpening(null);
+        }}
         floorCount={floorCount}
         activeFloor={activeFloor}
         onSetActiveFloor={setActiveFloor}
@@ -362,6 +366,7 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
             }}
             onMoveWall={(id, x1, y1, x2, y2) => actions.moveWall(id, x1, y1, x2, y2)}
             onSelectWall={setSelectedWallId}
+            onAddWallOpening={actions.addWallOpening}
           />
         </div>
         <div style={{ flex: 1, minHeight: 0 }}>

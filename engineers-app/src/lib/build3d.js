@@ -1535,7 +1535,10 @@ export function rebuildGroup(group, rooms, stairs, wallHeight, wallColor, center
   // Standalone wall segments — not part of any room's own edges, drawn
   // directly from their two endpoints the same way a free-form room's
   // angled edges are (buildAngledWallSegment already handles any angle,
-  // not just axis-aligned walls).
+  // not just axis-aligned walls). Its own openings (doors/windows placed
+  // directly on this wall, not tied to any room) cut the same pillar/
+  // header gaps a room wall's openings do — openingRowToShape doesn't
+  // care whether the wall belongs to a room or not.
   walls.forEach((wseg) => {
     const floorNum = wseg.floor ?? 0;
     const floorBaseY = floorBaseYMap.get(floorNum);
@@ -1543,9 +1546,11 @@ export function rebuildGroup(group, rooms, stairs, wallHeight, wallColor, center
     const segWallHeight = wseg.height ?? wallHeight;
     const segWallColor = wseg.color ?? wallColor;
     const segWallMaterial = wseg.material ?? wallMaterialDefault;
+    const segLength = Math.hypot(wseg.x2 - wseg.x1, wseg.y2 - wseg.y1);
+    const segOpenings = (wseg.openings || []).map((o) => openingRowToShape(o, segLength, segWallHeight));
     buildAngledWallSegment(
       group, animState, textureCache, segWallColor, segWallMaterial,
-      { x: wseg.x1, y: wseg.y1 }, { x: wseg.x2, y: wseg.y2 }, segWallHeight, floorBaseY, center, []
+      { x: wseg.x1, y: wseg.y1 }, { x: wseg.x2, y: wseg.y2 }, segWallHeight, floorBaseY, center, segOpenings
     );
   });
 

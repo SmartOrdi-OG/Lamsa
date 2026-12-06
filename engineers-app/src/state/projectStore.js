@@ -91,11 +91,11 @@ export function createColumn({ floor = 0, x, y }) {
 // A standalone wall segment — not a room's own edge (those are implicit in
 // rooms' gx/gy/gw/gh or points), just a freestanding line a user draws
 // directly: a garden/boundary wall, an interior partition that doesn't
-// close into a full room, an extension of an existing wall, etc. Phase 1
-// scope: no openings of its own yet (doors/windows still attach only to a
-// room's walls) — plain structural geometry only.
+// close into a full room, an extension of an existing wall, etc. Carries
+// its own openings array (mirrors a room's `openings`) — doors/windows on
+// a standalone wall aren't tied to any room.
 export function createWall({ x1, y1, x2, y2, floor = 0, color, material, height }) {
-  return { id: nextId('wall'), floor, x1, y1, x2, y2, color, material, height };
+  return { id: nextId('wall'), floor, x1, y1, x2, y2, color, material, height, openings: [] };
 }
 
 function createOpening(kind, wall, edgeIndex, position) {
@@ -234,6 +234,24 @@ function reducer(state, action) {
     case 'REMOVE_WALL': {
       return { ...state, walls: (state.walls || []).filter((w) => w.id !== action.wallId) };
     }
+    case 'ADD_WALL_OPENING': {
+      return {
+        ...state,
+        walls: (state.walls || []).map((w) =>
+          w.id === action.wallId
+            ? { ...w, openings: [...(w.openings || []), createOpening(action.kind, undefined, undefined, action.position)] }
+            : w
+        )
+      };
+    }
+    case 'REMOVE_WALL_OPENING': {
+      return {
+        ...state,
+        walls: (state.walls || []).map((w) =>
+          w.id === action.wallId ? { ...w, openings: (w.openings || []).filter((o) => o.id !== action.openingId) } : w
+        )
+      };
+    }
     default:
       return state;
   }
@@ -335,6 +353,8 @@ export function useProjectStore(initialProject) {
       addWall: (wall) => trackedDispatch({ type: 'ADD_WALL', wall }),
       moveWall: (wallId, x1, y1, x2, y2) => trackedDispatch({ type: 'MOVE_WALL', wallId, x1, y1, x2, y2 }),
       removeWall: (wallId) => trackedDispatch({ type: 'REMOVE_WALL', wallId }),
+      addWallOpening: (wallId, kind, position) => trackedDispatch({ type: 'ADD_WALL_OPENING', wallId, kind, position }),
+      removeWallOpening: (wallId, openingId) => trackedDispatch({ type: 'REMOVE_WALL_OPENING', wallId, openingId }),
       undo,
       redo
     }),

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   PPM, snap, clientToPlanMeters, hitTestWalls, hitTestOpenings, openingMarkPoints,
-  drawRoomDimensions, drawDoorSwing, pointInPolygon, hitTestStairs, hitTestGridForStair,
-  floorToFloorHeight, stairEffectiveFootprint, drawStairSymbol
+  wallOpeningMarkPoints, drawRoomDimensions, drawDoorSwing, drawWallDoorSwing, pointInPolygon,
+  hitTestStairs, hitTestGridForStair, floorToFloorHeight, stairEffectiveFootprint, drawStairSymbol
 } from '../lib/planGeometry.js';
 import { DOOR_W, WIN_W, WALL_T, stairFootprint, COLUMN_SIZE, foundationFootprint, FOUNDATION_OVERHANG } from '../lib/build3d.js';
 import { getRoomType } from '../lib/roomTypes.js';
@@ -82,7 +82,8 @@ export default function PlanEditor2D({
   onSelectColumn,
   onAddWall,
   onMoveWall,
-  onSelectWall
+  onSelectWall,
+  onAddWallOpening
 }) {
   const canvasRef = useRef(null);
   const dragRef = useRef(null); // { kind: 'new-room'|'move'|'resize'|'move-polygon'|'move-stair'|'new-wall'|'move-wall'|'resize-wall-end', ... }
@@ -281,6 +282,21 @@ export default function PlanEditor2D({
           ctx.fillRect(ex * PPM - 6, ey * PPM - 6, 12, 12);
         });
       }
+
+      (w.openings || []).forEach((o) => {
+        const width = o.kind === 'door' ? DOOR_W : WIN_W;
+        const m = wallOpeningMarkPoints(w, o, width);
+        const isOpeningSelected = selectedOpening && selectedOpening.wallId === w.id && selectedOpening.openingId === o.id;
+        ctx.save();
+        ctx.strokeStyle = isOpeningSelected ? '#c9a96e' : (o.kind === 'door' ? '#8b5e34' : '#3b82f6');
+        ctx.lineWidth = Math.max(3, WALL_T * PPM + 2);
+        ctx.beginPath();
+        ctx.moveTo(m.x1 * PPM, m.y1 * PPM);
+        ctx.lineTo(m.x2 * PPM, m.y2 * PPM);
+        ctx.stroke();
+        ctx.restore();
+        if (o.kind === 'door') drawWallDoorSwing(ctx, w, o, isOpeningSelected ? '#c9a96e' : '#8b5e34');
+      });
     });
 
     const wallDrag = dragRef.current;
@@ -401,8 +417,11 @@ export default function PlanEditor2D({
 
     if (mode === 'door' || mode === 'window') {
       const width = mode === 'door' ? DOOR_W : WIN_W;
-      const hit = hitTestWalls(floorRooms, cx, cy, width, mode);
-      if (hit) onAddOpening(hit.roomId, mode, hit.wall, hit.edgeIndex, hit.position);
+      const hit = hitTestWalls(floorRooms, cx, cy, width, mode, undefined, undefined, floorWalls);
+      if (hit) {
+        if (hit.wallId) onAddWallOpening(hit.wallId, mode, hit.position);
+        else onAddOpening(hit.roomId, mode, hit.wall, hit.edgeIndex, hit.position);
+      }
       return;
     }
 
@@ -418,9 +437,13 @@ export default function PlanEditor2D({
     }
 
     // select mode: openings, then stairs, then columns, then room body/handle.
-    const openingHit = hitTestOpenings(floorRooms, cx, cy);
+    const openingHit = hitTestOpenings(floorRooms, cx, cy, floorWalls);
     if (openingHit) {
-      onSelectOpening({ roomId: openingHit.roomId, openingId: openingHit.id });
+      onSelectOpening(
+        openingHit.wallId
+          ? { wallId: openingHit.wallId, openingId: openingHit.id }
+          : { roomId: openingHit.roomId, openingId: openingHit.id }
+      );
       onSelectStair(null);
       onSelectColumn(null);
       onSelectWall(null);
