@@ -19,6 +19,7 @@
 <script src="js/platform.js"></script>
 <script src="js/capacitor-iap-bridge.js"></script>
 <script src="js/icons.js"></script>
+<script src="js/nearby-stores.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <style>
@@ -326,6 +327,39 @@
     .hero-pair.active .hero-pair-zoom, .hero-pair.active .hero-layer-after, .hero-pair.active .hero-edge { animation: none; }
     .hero-pair.active .hero-layer-after { clip-path: inset(0 0% 0 0); }
   }
+  .nearby-stores { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .nearby-stores-title { font-size: 15px; font-weight: 900; margin-bottom: 4px; }
+  .nearby-stores-sub { font-size: 12px; color: var(--gray); margin-bottom: 14px; }
+  .nearby-stores-list { display: flex; flex-direction: column; gap: 10px; }
+  .nearby-store-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+  }
+  .nearby-store-name { font-size: 13.5px; font-weight: 700; }
+  .nearby-store-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px; border-radius: 8px;
+    background: var(--gold-dim); color: var(--gold); font-size: 12.5px; font-weight: 700;
+    text-decoration: none; white-space: nowrap;
+  }
+  .nearby-store-btn:hover { background: var(--gold-dim); }
+  .shop-suggest { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .shop-suggest-toggle {
+    display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 10px;
+    border: 1px solid var(--border); background: #fff; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  }
+  .shop-suggest-toggle:hover { border-color: var(--gold); }
+  .shop-suggest-body { margin-top: 14px; }
+  .shop-suggest-loading, .shop-suggest-empty { font-size: 12.5px; color: var(--gray); padding: 8px 2px; }
+  .shop-suggest-group-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  .shop-suggest-card {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 10px;
+  }
+  .shop-suggest-card-img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+  .shop-suggest-card-body { flex: 1; min-width: 0; }
+  .shop-suggest-card-name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shop-suggest-card-price { font-size: 11.5px; color: var(--gray); margin-top: 2px; }
+  .shop-suggest-card-btn { flex-shrink: 0; }
 </style>
 </head>
 <body>
@@ -6019,6 +6053,8 @@
         '<div id="d3dPhotoRealSaveWrap" style="flex:1;display:flex;"></div>' +
         '<button type="button" onclick="d3dClosePhotoRealOverlay()" style="flex:1;background:transparent;border:1px solid #dfe2e6;color:#767d86;padding:14px;border-radius:10px;font-size:14px;cursor:pointer;font-family:Tajawal,sans-serif;">' + (isAr ? 'إغلاق' : 'Close') + '</button>' +
       '</div>' +
+      '<div id="shopSuggestContainer"></div>' +
+      '<div id="nearbyStoresContainer"></div>' +
       '</div>';
   }
 
@@ -6076,6 +6112,20 @@
               var saveWrap = document.getElementById('d3dPhotoRealSaveWrap');
               if (saveWrap) saveWrap.appendChild(d3dCreateDownloadBtn(finalImage.url, 'lamsa-3d-photoreal.jpg'));
               d3dRefreshCreditBalance();
+              if (window.NearbyStores) {
+                var nearbyCountryCode = NearbyStores.countryFromLocale(currentLang);
+                NearbyStores.render('nearbyStoresContainer', {
+                  countryCode: nearbyCountryCode,
+                  lang: currentLang
+                });
+                NearbyStores.renderShopSuggestions('shopSuggestContainer', {
+                  imageUrl: finalImage.url,
+                  countryCode: nearbyCountryCode,
+                  lang: currentLang
+                });
+              } else {
+                console.error('[nearby-stores] window.NearbyStores is undefined — js/nearby-stores.js failed to load');
+              }
             });
           });
         })
