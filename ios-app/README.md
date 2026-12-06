@@ -1,5 +1,9 @@
 # Lamsa — iOS app (Capacitor wrapper)
 
+**Status: approved and live on the App Store.** The risks below are kept
+as a record of what had to be resolved before that approval, not as
+open items.
+
 A thin native shell around the live site (`https://lamsa-ai.com` — see
 `capacitor.config.json`'s `server.url`). There's no local web content to
 build or keep in sync: the app always loads the real, current site, so a
@@ -35,30 +39,34 @@ for ordinary site updates.
 5. Start a build. Codemagic runs `npm ci && npx cap sync ios`, builds the
    `.ipa`, signs it, and uploads it — all in the cloud.
 
-## Before you submit for review — known risks to settle first
+## App Store policy risks — resolved before submission
 
-These aren't code bugs; they're Apple App Store policy questions that
-need a decision before (or the app risks rejection after) submission:
+These weren't code bugs; they were Apple App Store policy questions that
+needed a decision before the app could pass review. All resolved — the
+app has since been approved and is live.
 
-1. **Payments — Engineers plan fixed, credit packs still pending.** The
-   Engineers $300/year plan now goes through real Apple In-App Purchase on
-   iOS (via RevenueCat — see `iap-bridge/`, `api/_stripe.js`'s
-   `APPLE_IAP_PLANS`, and the `sync_apple_entitlement` action in
-   `api/me.js`), satisfying guideline 3.1.1 for that plan. The credits
-   packs (weekly/monthly) still link out to Stripe on iOS too — same
-   rejection risk as before for those specifically, until they get the same
-   treatment (tracked as a follow-up; the pattern is now proven end-to-end
-   on the Engineers plan, so it's mostly repetition from here). Web and
-   Android are unaffected either way — both keep using Stripe for
-   everything, gated by `window.isCapacitorApp` being false there.
+1. **Payments — Engineers plan and credit packs both go through real
+   Apple In-App Purchase on iOS.** Every paid plan (Engineers $300/year,
+   and the weekly/monthly credit packs) routes through RevenueCat (see
+   `iap-bridge/`, `api/_stripe.js`'s `APPLE_IAP_PLANS`, and the
+   `sync_apple_entitlement` action in `api/me.js`), satisfying guideline
+   3.1.1 for all of them — no plan links out to an external Stripe
+   Checkout page on iOS anymore. All 5 checkout call sites
+   (`lamsa-bilingual.html`, `rearrange.html`, `inspirations.html`,
+   `design-3d.html`, and the Engineers app's `client.js` +
+   `PhotoRealModal.jsx`) branch on `window.isCapacitorApp` to use
+   `window.LamsaIAP` instead of the Stripe redirect. Web and Android are
+   unaffected either way — both keep using Stripe for everything, gated
+   by `window.isCapacitorApp` being false there.
 
-   **One-time manual setup needed before this actually works** (code alone
-   isn't enough):
-   - App Store Connect → Subscriptions: confirm the Paid Apps Agreement is
-     signed, then create subscription group "Lamsa Engineers" with product
-     `com.lamsaai.app.engineers.annual` ($300/year, 14-day free trial).
+   **One-time manual setup this needed** (code alone wasn't enough):
+   - App Store Connect → Subscriptions: the Paid Apps Agreement signed,
+     subscription group "Lamsa Engineers" with product
+     `com.lamsaai.app.engineers.annual` ($300/year, 14-day free trial),
+     and a second group "Lamsa Credits" with
+     `com.lamsaai.app.credits.weekly` / `com.lamsaai.app.credits.monthly`.
    - A RevenueCat account/project connected to App Store Connect, with an
-     entitlement mapped to that product.
+     entitlement mapped to each of those three products.
    - Three Vercel environment variables: `REVENUECAT_PUBLIC_SDK_KEY`
      (client-safe, served via `/api/me?view=config`),
      `REVENUECAT_SECRET_API_KEY` (server-side REST calls),
