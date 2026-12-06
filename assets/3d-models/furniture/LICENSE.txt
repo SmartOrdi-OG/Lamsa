@@ -242,3 +242,33 @@ this same pack was also checked and found to already have a
 purpose-built, already-textured model for both categories (chair.glb
 + variants; rugRectangle.glb/rugSquare.glb/rugRound.glb) — so none of
 those were added either.
+
+---
+
+Kitchen_Oven_Large / Knife
+Created/distributed by Quaternius (quaternius.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal and commercial projects, no attribution
+required. Same pack/era as the toilet-paper and column FBX above
+(native .blend -> FBX, not OBJ/MTL), converted straight to GLB with
+Blender's own glTF exporter.
+
+kitchenOvenLarge.glb is used for the new "large oven" / "double oven"
+furniture type — a genuinely new size variant alongside the existing
+generic "stove"/"oven" and "electric stove" types, mirroring the
+mini/large/built-in fridge size-variant pattern. knife.glb is used for
+the new "knife block" kitchen countertop decor item, at the same small
+scale as the existing "books" and "toilet paper" decor items.
+
+A larger batch of FBX uploads from this same pack (Kitchen_Sink,
+Kitchen_CabinetSmall, Kitchen_Cabinet1/2, Kitchen_3Drawers,
+Kitchen_2Drawers, Kitchen_Fridge, Kitchen_Oven, Light_Ceiling1/2) was
+checked against the project's existing furniture types and found to
+already have a purpose-built, already-wired model or option for every
+one of those (kitchen sink, corner/drawer/filing cabinets, fridge,
+stove/oven, and the room's Pendant/Flush Mount/Chandelier/Recessed/
+Track/Skylight ceiling-fixture choices) — so none of them were added,
+per "don't duplicate what we already have."
