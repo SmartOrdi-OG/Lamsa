@@ -10,7 +10,7 @@
 // إضافي (زوايا فتح الباب، مضلعات الجدران) بيصير بفراغ DXF المُسطّح مباشرة — نفس المعادلات
 // بالضبط، بس بلا أي حاجة للقلق بخصوص كيف الانعكاس بيأثر على الزوايا حسابياً
 import { DOOR_W, WIN_W, WALL_T, COLUMN_SIZE, roomArea, foundationFootprint, FOUNDATION_OVERHANG } from "./build3d";
-import { openingMarkPoints, roomCentroid, DIM_OFFSET, DIM_EXT, stairEffectiveFootprint, floorToFloorHeight } from "./planGeometry";
+import { openingMarkPoints, wallOpeningMarkPoints, roomCentroid, DIM_OFFSET, DIM_EXT, stairEffectiveFootprint, floorToFloorHeight } from "./planGeometry";
 
 // ISO 13567 (CAD layer organization) / AIA CAD Layer Guidelines-style
 // discipline-element names (e.g. "A-WALL" = Architectural discipline,
@@ -147,6 +147,39 @@ function drawWindowMarkDxf(entities, room, opening, xOffset) {
   dxfLine(entities, "A-GLAZ", flip({ x: m.x1, y: m.y1 }, xOffset), flip({ x: m.x2, y: m.y2 }, xOffset));
 }
 
+// نسخة drawDoorSwingDxf/drawWindowMarkDxf لجدار منفرد (مو ضلع غرفة) — نفس الحسابات بالضبط
+// بس على wallOpeningMarkPoints، وبلا مركز غرفة يحدد اتجاه فتح الباب (الجدار المنفرد ما إله
+// "داخل"، فبيفتح دايماً لنفس الجهة n1 — نفس اصطلاح drawWallDoorSwing بـplanGeometry.js)
+function drawWallDoorSwingDxf(entities, wall, opening, xOffset) {
+  const m = wallOpeningMarkPoints(wall, opening, DOOR_W);
+  const p1 = flip({ x: m.x1, y: m.y1 }, xOffset);
+  const p2 = flip({ x: m.x2, y: m.y2 }, xOffset);
+
+  const dx = p2.x - p1.x, dy = p2.y - p1.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.01) return;
+
+  const n = { x: -dy / len, y: dx / len };
+  const closedAngle = Math.atan2(dy, dx);
+  const openAngle = Math.atan2(n.y, n.x);
+  let diff = openAngle - closedAngle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff <= -Math.PI) diff += Math.PI * 2;
+  const ccw = diff < 0;
+
+  const startAngle = ccw ? openAngle : closedAngle;
+  const endAngle = ccw ? closedAngle : openAngle;
+  dxfArc(entities, "A-DOOR", p1.x, p1.y, len, deg(startAngle), deg(endAngle));
+
+  const leafEnd = { x: p1.x + len * Math.cos(openAngle), y: p1.y + len * Math.sin(openAngle) };
+  dxfLine(entities, "A-DOOR", p1, leafEnd);
+}
+
+function drawWallWindowMarkDxf(entities, wall, opening, xOffset) {
+  const m = wallOpeningMarkPoints(wall, opening, WIN_W);
+  dxfLine(entities, "A-GLAZ", flip({ x: m.x1, y: m.y1 }, xOffset), flip({ x: m.x2, y: m.y2 }, xOffset));
+}
+
 // خطوط قياس بأسلوب CAD حوالين كل ضلع — نفس هندسة drawRoomDimensions (planGeometry.js) بس
 // بالمتر مباشرة (بلا PPM، مو رسم كانفاس)، ثم انعكاس كل نقطة لفراغ DXF
 function drawRoomDimensionsDxf(entities, room, xOffset) {
@@ -277,12 +310,17 @@ function drawTitleBlockDxf(entities, projectName, standard, t) {
 }
 
 // Standalone wall segments (not a room's own edges) — same double-line/
-// thickness representation drawWallEdge already gives a room's wall, just
-// with no openings of its own (phase 1 scope: doors/windows still only
-// attach to a room's walls).
+// thickness representation drawWallEdge already gives a room's wall,
+// pillared around its own openings (doors/windows placed directly on
+// this wall, not tied to any room) the same way.
 function drawWallsDxf(entities, wallsForFloor, xOffset) {
   wallsForFloor.forEach((w) => {
-    drawWallEdge(entities, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, [], xOffset);
+    const opens = (w.openings || []).map((o) => ({ position: o.position, width: o.kind === "door" ? DOOR_W : WIN_W }));
+    drawWallEdge(entities, { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }, opens, xOffset);
+    (w.openings || []).forEach((o) => {
+      if (o.kind === "door") drawWallDoorSwingDxf(entities, w, o, xOffset);
+      else drawWallWindowMarkDxf(entities, w, o, xOffset);
+    });
   });
 }
 
