@@ -216,3 +216,29 @@ bed, bookshelf, a toilet-paper-pile variant) was checked against the
 project's existing furniture types and found to already have a
 purpose-built, already-textured model for every one of those — so none
 of them were added, per "don't duplicate what we already have."
+
+---
+
+Column_Round1 / Column_SquareSmall
+Created/distributed by Quaternius (quaternius.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal and commercial projects, no attribution
+required. Same pack/era as the toilet-paper FBX above (native .blend
+-> FBX, not OBJ/MTL), converted straight to GLB with Blender's own
+glTF exporter.
+
+columnRound.glb / columnSquare.glb are used for the new "round column"
+/ "round pillar" and "square column" / "square pillar" furniture
+types — a genuinely new decorative/architectural furniture category.
+The loader rescales these per-instance to the declared w/d/h, so the
+source files' own height (one of several near-identical height
+variants in the upload batch) doesn't matter.
+
+A larger batch of Chair_1..4 and Carpet_1/2/Round FBX uploads from
+this same pack was also checked and found to already have a
+purpose-built, already-textured model for both categories (chair.glb
++ variants; rugRectangle.glb/rugSquare.glb/rugRound.glb) — so none of
+those were added either.
