@@ -242,7 +242,7 @@ export default function Toolbar({
           <button
             type="button"
             style={{ ...btnStyle(false), ...itemNoShrink }}
-            onClick={() => { if (window.confirm(t('Delete this? This cannot be undone.'))) onDeleteOpening(selectedOpening.roomId, selectedOpening.openingId); }}
+            onClick={() => { if (window.confirm(t('Delete this? This cannot be undone.'))) onDeleteOpening(selectedOpening); }}
           >
             {t('Delete Opening')}
           </button>

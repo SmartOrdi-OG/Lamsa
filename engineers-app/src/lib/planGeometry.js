@@ -130,9 +130,10 @@ export function pointSegDist(px, py, x1, y1, x2, y2) {
  * @param {"door"|"window"} kind
  * @param {Map<string, {start: number, end: number}[]>} [sharedRanges]
  * @param {string} [excludeOpeningId]
- * @returns {({ roomId: string, edgeIndex: number, position: number } | { roomId: string, wall: string, position: number }) | null}
+ * @param {{ id: string, x1: number, y1: number, x2: number, y2: number, openings?: Opening[] }[]} [walls] - جدران منفردة (مو ضلع غرفة)
+ * @returns {({ roomId: string, edgeIndex: number, position: number } | { roomId: string, wall: string, position: number } | { wallId: string, position: number }) | null}
  */
-export function hitTestWalls(rooms, cx, cy, openingWidth, kind, sharedRanges, excludeOpeningId) {
+export function hitTestWalls(rooms, cx, cy, openingWidth, kind, sharedRanges, excludeOpeningId, walls = []) {
   let best = null;
   rooms.forEach((r) => {
     if (r.points) {
@@ -168,11 +169,31 @@ export function hitTestWalls(rooms, cx, cy, openingWidth, kind, sharedRanges, ex
     });
   });
 
+  // جدران منفردة — ما إلها غرفة جارة فعنصر "نافذة بتطل على غرفة تانية" ما إله معنى هون
+  walls.forEach((w) => {
+    const length = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+    const { dist, t } = pointSegDist(cx, cy, w.x1, w.y1, w.x2, w.y2);
+    const rawPosition = t * length;
+    if (!best || dist < best.dist) best = { dist, wallId: w.id, length, rawPosition, isStandaloneWall: true };
+  });
+
   if (!best || best.dist > WALL_SNAP_TOLERANCE) return null;
   if (best.length < openingWidth) return null;
 
   const half = openingWidth / 2;
   const position = clamp(best.rawPosition, half, best.length - half);
+
+  if (best.isStandaloneWall) {
+    const wall = walls.find((w) => w.id === best.wallId);
+    const existing = (wall.openings || []).filter((o) => o.id !== excludeOpeningId);
+    const overlaps = existing.some((o) => {
+      const ow = o.kind === "door" ? DOOR_W : WIN_W;
+      return position - half < o.position + ow / 2 && position + half > o.position - ow / 2;
+    });
+    if (overlaps) return null;
+    return { wallId: best.wallId, position };
+  }
+
   const isEdge = best.wall == null;
 
   const room = rooms.find((r) => r.id === best.roomId);
@@ -190,14 +211,16 @@ export function hitTestWalls(rooms, cx, cy, openingWidth, kind, sharedRanges, ex
     : { roomId: best.roomId, wall: best.wall, position };
 }
 
-// بيلاقي أقرب فتحة (باب/نافذة) موجودة لنقطة نقر معيّنة، لتحديدها (حذف/نقل)
+// بيلاقي أقرب فتحة (باب/نافذة) موجودة لنقطة نقر معيّنة، لتحديدها (حذف/نقل) — بالغرف أو
+// بالجدران المنفردة (walls[])
 /**
  * @param {Room[]} rooms
  * @param {number} cx
  * @param {number} cy
- * @returns {{ dist: number, roomId: string, id: string, wall: string|undefined, edgeIndex: number|undefined, position: number, kind: string } | null}
+ * @param {{ id: string, x1: number, y1: number, x2: number, y2: number, openings?: Opening[] }[]} [walls]
+ * @returns {{ dist: number, roomId?: string, wallId?: string, id: string, wall: string|undefined, edgeIndex: number|undefined, position: number, kind: string } | null}
  */
-export function hitTestOpenings(rooms, cx, cy) {
+export function hitTestOpenings(rooms, cx, cy, walls = []) {
   let best = null;
   rooms.forEach((r) => {
     (r.openings || []).forEach((o) => {
@@ -205,6 +228,14 @@ export function hitTestOpenings(rooms, cx, cy) {
       const m = openingMarkPoints(r, o, width);
       const { dist } = pointSegDist(cx, cy, m.x1, m.y1, m.x2, m.y2);
       if (!best || dist < best.dist) best = { dist, roomId: r.id, id: o.id, wall: o.wall, edgeIndex: o.edge_index, position: o.position, kind: o.kind };
+    });
+  });
+  walls.forEach((w) => {
+    (w.openings || []).forEach((o) => {
+      const width = o.kind === "door" ? DOOR_W : WIN_W;
+      const m = wallOpeningMarkPoints(w, o, width);
+      const { dist } = pointSegDist(cx, cy, m.x1, m.y1, m.x2, m.y2);
+      if (!best || dist < best.dist) best = { dist, wallId: w.id, id: o.id, position: o.position, kind: o.kind };
     });
   });
   if (!best || best.dist > OPENING_HIT_TOLERANCE) return null;
@@ -346,6 +377,64 @@ export function drawDoorSwing(ctx, room, opening, color) {
   const toCenter = { x: c.x - midX, y: c.y - midY };
   const n = (n1.x * toCenter.x + n1.y * toCenter.y) >= 0 ? n1 : n2;
 
+  const closedAngle = Math.atan2(dy, dx);
+  const openAngle = Math.atan2(n.y, n.x);
+  let diff = openAngle - closedAngle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff <= -Math.PI) diff += Math.PI * 2;
+  const ccw = diff < 0;
+
+  const cx = m.x1, cy = m.y1;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.arc(cx * PPM, cy * PPM, DOOR_W * PPM, closedAngle, openAngle, ccw);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(cx * PPM, cy * PPM);
+  ctx.lineTo((cx + DOOR_W * Math.cos(openAngle)) * PPM, (cy + DOOR_W * Math.sin(openAngle)) * PPM);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// نسخة openingMarkPoints لجدار منفرد (walls[], مو ضلع غرفة) — opening.position بالمتر من
+// الطرف الأول (wall.x1/y1)، نفس حساب فرع الضلع الحر أعلاه بالضبط بس بإحداثيات الجدار مباشرة
+// (الجدار المنفرد ما إله points/gx/gy يوصف بيها، بس x1/y1/x2/y2)
+/**
+ * @param {{ x1: number, y1: number, x2: number, y2: number }} wall
+ * @param {Opening} opening
+ * @param {number} width
+ * @returns {{ x1: number, y1: number, x2: number, y2: number }}
+ */
+export function wallOpeningMarkPoints(wall, opening, width) {
+  const half = width / 2;
+  const len = Math.hypot(wall.x2 - wall.x1, wall.y2 - wall.y1) || 1;
+  const t0 = (opening.position - half) / len, t1 = (opening.position + half) / len;
+  return {
+    x1: wall.x1 + (wall.x2 - wall.x1) * t0, y1: wall.y1 + (wall.y2 - wall.y1) * t0,
+    x2: wall.x1 + (wall.x2 - wall.x1) * t1, y2: wall.y1 + (wall.y2 - wall.y1) * t1,
+  };
+}
+
+// نسخة drawDoorSwing لجدار منفرد — ما إله "داخل غرفة" يحدد اتجاه الفتح (الجدار المنفرد
+// مش محيط بغرفة)، فبيفتح دايماً لنفس الجهة (n1) بدل اختيار الجهة الأقرب لمركز غرفة
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ x1: number, y1: number, x2: number, y2: number }} wall
+ * @param {Opening} opening
+ * @param {string} color
+ */
+export function drawWallDoorSwing(ctx, wall, opening, color) {
+  if (opening.kind !== "door") return;
+  const m = wallOpeningMarkPoints(wall, opening, DOOR_W);
+  const dx = m.x2 - m.x1, dy = m.y2 - m.y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.01) return;
+
+  const n = { x: -dy / len, y: dx / len };
   const closedAngle = Math.atan2(dy, dx);
   const openAngle = Math.atan2(n.y, n.x);
   let diff = openAngle - closedAngle;
