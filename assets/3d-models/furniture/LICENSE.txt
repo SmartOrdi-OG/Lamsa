@@ -152,3 +152,42 @@ texture downscale as ArmChair_01 above.
 
 displayShelvesPolyHaven.glb is used for the "display shelves" /
 "wooden shelves" furniture type.
+
+---
+
+wooden_table_02 (1k)
+Created/distributed by Poly Haven (https://polyhaven.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal, educational and commercial projects, no
+attribution required. Same Blender -> GLB conversion and 256x256
+texture downscale as ArmChair_01 above.
+
+woodenTablePolyHaven.glb is used for the "wooden dining table" /
+"wooden table" furniture type (a distinct, more specific entry — the
+plain "table"/"dining table"/"desk" types keep their existing low-poly
+model, which several other furniture types also share).
+
+---
+
+sofa_02 (1k)
+Created/distributed by Poly Haven (https://polyhaven.com)
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Free to use in personal, educational and commercial projects, no
+attribution required. Same Blender -> GLB conversion and 256x256
+texture downscale as ArmChair_01 above.
+
+sofaPolyHaven.glb (a black tufted Chesterfield-style sofa) is used for
+the "chesterfield sofa" / "tufted sofa" / "leather sofa" furniture
+type — added as a distinct style alongside the existing plain
+"sofa"/"couch" type rather than replacing it, since the existing
+loungeSofa.glb model is also shared by "sofa bed" and "loveseat".
+
+A second wooden_display_shelves_01 (1k) upload was also checked against
+this pack and found to be the exact same Poly Haven asset as the one
+already included above — not re-added.
