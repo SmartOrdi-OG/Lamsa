@@ -250,11 +250,11 @@ function addColumn(w, ctx, c, floorBaseY, defaultWallHeight, ownerHistory, place
 
 // A standalone wall segment (not a room's own edge) — same addWallEdge
 // helper every room wall already uses, just called directly on the
-// segment's two endpoints with no openings of its own (phase 1 scope:
-// doors/windows still only attach to a room's walls).
+// segment's two endpoints with its own openings array (doors/windows
+// placed directly on this wall, not tied to any room).
 function addWall(w, ctx, wseg, defaultWallHeight, ownerHistory, placementId, elementIds) {
   const height = wseg.height ?? defaultWallHeight;
-  addWallEdge(w, ctx, { x: wseg.x1, y: wseg.y1 }, { x: wseg.x2, y: wseg.y2 }, [], height, ownerHistory, placementId, elementIds);
+  addWallEdge(w, ctx, { x: wseg.x1, y: wseg.y1 }, { x: wseg.x2, y: wseg.y2 }, wseg.openings || [], height, ownerHistory, placementId, elementIds);
 }
 
 function addGroundFloorFoundation(w, ctx, allRooms, columnsForGroundFloor, ownerHistory, placementId, elementIds) {
