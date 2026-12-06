@@ -1456,15 +1456,68 @@ function roomHasOverlapAbove(room, rooms) {
 // over-extend rather than attempting that geometry, same "better an
 // honest approximation than a gap" tradeoff as the acute-angle case
 // above). An end with no match at all (a wall's free, unconnected end)
-// keeps its flat cap — extension 0, unchanged from before.
+// keeps its flat cap — extension 0, unchanged from before. A standalone
+// wall's endpoint can ALSO land on a room's own corner vertex (not just
+// another standalone wall) — handled the same way, against the anchors
+// roomCornerAnchors below builds from every room's own corners.
+// Anchors a standalone wall's endpoint can also join against: every TRUE
+// corner vertex of every room (a rect room's 4 corners, or a polygon
+// room's own vertices), each paired with the direction(s) of the room
+// wall(s) that actually meet there. A standalone wall ending exactly at
+// one of these — not just somewhere along a room wall's straight run, see
+// below — needs the same miter-style extension two standalone walls need
+// at a shared endpoint, since both walls genuinely terminate/turn there.
+// Concave (reflex) polygon vertices are skipped, same reasoning as
+// isConvexVertex's docs: there's no real gap to close there, and this
+// formula would instead poke a stray wall stub into the room's own floor.
+//
+// A standalone wall ending partway along a room wall's straight run
+// instead (a T-junction, not at a corner) needs NO extension at all, at
+// any approach angle — empirically verified (coverage-sampled a thin ring
+// around the junction for approach angles 0-75° off perpendicular, zero
+// gaps every time): the room wall's own box already covers its full
+// thickness band continuously through that point regardless of the
+// standalone wall, so unlike a true corner there's no open reflex wedge
+// to begin with. Extending there anyway would only risk poking a wall
+// stub out the room wall's far side. So T-junctions are intentionally
+// left alone — not a gap, nothing to fix.
+export function roomCornerAnchors(rooms) {
+  const anchors = [];
+  rooms.forEach((r) => {
+    const floor = r.floor ?? 0;
+    if (r.points && r.points.length >= 3) {
+      const pts = r.points;
+      const windingSign = Math.sign(polygonSignedArea(pts)) || 1;
+      pts.forEach((pt, i) => {
+        const pPrev = pts[(i - 1 + pts.length) % pts.length];
+        const pNext = pts[(i + 1) % pts.length];
+        if (!isConvexVertex(pPrev, pt, pNext, windingSign)) return;
+        anchors.push({ x: pt.x, y: pt.y, floor, dirs: [dirBetween(pt, pPrev), dirBetween(pt, pNext)] });
+      });
+    } else {
+      const corners = [
+        { x: r.gx, y: r.gy }, { x: r.gx + r.gw, y: r.gy },
+        { x: r.gx + r.gw, y: r.gy + r.gh }, { x: r.gx, y: r.gy + r.gh },
+      ];
+      corners.forEach((c, i) => {
+        const prev = corners[(i - 1 + corners.length) % corners.length];
+        const next = corners[(i + 1) % corners.length];
+        anchors.push({ x: c.x, y: c.y, floor, dirs: [dirBetween(c, prev), dirBetween(c, next)] });
+      });
+    }
+  });
+  return anchors;
+}
+
 const WALL_JOIN_SNAP = 0.01; // meters
-export function computeWallJoinExtensions(wallsList) {
+export function computeWallJoinExtensions(wallsList, rooms = []) {
   const ext = new Map();
   wallsList.forEach((w) => ext.set(w.id, { startExt: 0, endExt: 0 }));
   const endsOf = (w) => [
     { end: "start", pt: { x: w.x1, y: w.y1 }, other: { x: w.x2, y: w.y2 } },
     { end: "end", pt: { x: w.x2, y: w.y2 }, other: { x: w.x1, y: w.y1 } },
   ];
+  const anchors = roomCornerAnchors(rooms);
   for (let i = 0; i < wallsList.length; i++) {
     const wi = wallsList[i], floorI = wi.floor ?? 0;
     endsOf(wi).forEach((endI) => {
@@ -1480,6 +1533,14 @@ export function computeWallJoinExtensions(wallsList) {
           maxExt = Math.max(maxExt, miterExtension(dirA, dirB));
         });
       }
+      anchors.forEach((anchor) => {
+        if (anchor.floor !== floorI) return;
+        if (Math.hypot(anchor.x - endI.pt.x, anchor.y - endI.pt.y) > WALL_JOIN_SNAP) return;
+        const dirA = dirBetween(endI.pt, endI.other);
+        anchor.dirs.forEach((dirB) => {
+          maxExt = Math.max(maxExt, miterExtension(dirA, dirB));
+        });
+      });
       ext.get(wi.id)[endI.end === "start" ? "startExt" : "endExt"] = maxExt;
     });
   }
@@ -1685,7 +1746,7 @@ export function rebuildGroup(group, rooms, stairs, wallHeight, wallColor, center
   // care whether the wall belongs to a room or not. Each end is extended
   // past its drawn endpoint (same miter-join math as a room's own
   // corners) whenever another wall was drawn to meet it there.
-  const wallJoinExt = computeWallJoinExtensions(walls);
+  const wallJoinExt = computeWallJoinExtensions(walls, rooms);
   walls.forEach((wseg) => {
     const floorNum = wseg.floor ?? 0;
     const floorBaseY = floorBaseYMap.get(floorNum);
