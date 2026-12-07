@@ -36,6 +36,7 @@ import {
   miterExtension, dirBetween, isConvexVertex, polygonSignedArea, computeWallJoinExtensions,
 } from "./build3d";
 import { floorLabel, floorToFloorHeight, stairEffectiveFootprint } from "./planGeometry";
+import { openingTagMap } from "./scheduleExport";
 
 const IFC_GUID_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$";
 function randomIfcGuid() {
@@ -134,14 +135,16 @@ function rectPoints(p1x, p1y, ux, uy, nx, ny, a, b, half) {
 // slabs above/below each opening + the door/window element itself at its
 // opening (same structure as buildWall in the 3D viewport, just IFC
 // elements instead of THREE.Mesh).
-function addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds) {
+function addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds, tagMap) {
   const dx = p2.x - p1.x, dy = p2.y - p1.y;
   const length = Math.hypot(dx, dy);
   if (length < 0.02) return;
   const ux = dx / length, uy = dy / length, nx = -uy, ny = ux;
   const half = WALL_T / 2;
 
-  const resolved = edgeOpenings.map((o) => openingRowToShape(o, length, wallHeight));
+  // carries each opening's own id through wallSegments' sort/regroup so the
+  // door/window element below can look up its schedule tag (scheduleExport.js)
+  const resolved = edgeOpenings.map((o) => ({ ...openingRowToShape(o, length, wallHeight), id: o.id }));
   const { pillars, openings } = wallSegments(resolved, length);
 
   pillars.forEach(([a, b]) => {
@@ -167,10 +170,11 @@ function addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, pla
     }
     const fixtureSolid = extrudedSolid(w, corners, o.openH, o.sill, ctx.zAxis, ctx.xAxis, ctx.zAxis);
     const fixtureShape = productShape(w, ctx.context, fixtureSolid);
+    const tag = tagMap && tagMap.get(o.id);
     if (o.isDoor) {
-      elementIds.push(addFixtureElement(w, "IFCDOOR", ".DOOR.", ownerHistory, "Door", placementId, fixtureShape, o.openH, o.width));
+      elementIds.push(addFixtureElement(w, "IFCDOOR", ".DOOR.", ownerHistory, tag ? `Door ${tag}` : "Door", placementId, fixtureShape, o.openH, o.width));
     } else {
-      elementIds.push(addFixtureElement(w, "IFCWINDOW", ".WINDOW.", ownerHistory, "Window", placementId, fixtureShape, o.openH, o.width));
+      elementIds.push(addFixtureElement(w, "IFCWINDOW", ".WINDOW.", ownerHistory, tag ? `Window ${tag}` : "Window", placementId, fixtureShape, o.openH, o.width));
     }
   });
 }
@@ -207,7 +211,7 @@ function polygonVertexExtensions(points) {
   });
 }
 
-function addRoomWallsAndSlabs(w, ctx, room, wallHeight, ownerHistory, placementId, elementIds) {
+function addRoomWallsAndSlabs(w, ctx, room, wallHeight, ownerHistory, placementId, elementIds, tagMap) {
   if (room.points && room.points.length >= 3) {
     const n = room.points.length;
     const vertexExt = polygonVertexExtensions(room.points);
@@ -220,7 +224,7 @@ function addRoomWallsAndSlabs(w, ctx, room, wallHeight, ownerHistory, placementI
       const edgeOpenings = (room.openings || [])
         .filter((o) => o.edge_index === i)
         .map((o) => ({ ...o, position: o.position + startExt }));
-      addWallEdge(w, ctx, extP1, extP2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds);
+      addWallEdge(w, ctx, extP1, extP2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds, tagMap);
     }
     const floorSolid = extrudedSolid(w, room.points, 0.06, -0.06, ctx.zAxis, ctx.xAxis, ctx.zAxis);
     elementIds.push(addBuildingElement(w, "IFCSLAB", ".FLOOR.", ownerHistory, "Floor", placementId, productShape(w, ctx.context, floorSolid)));
@@ -235,7 +239,7 @@ function addRoomWallsAndSlabs(w, ctx, room, wallHeight, ownerHistory, placementI
     const edgeOpenings = (room.openings || [])
       .filter((o) => o.wall === wall)
       .map((o) => ({ ...o, position: o.position + WALL_T / 2 }));
-    addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds);
+    addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds, tagMap);
   });
 
   const rect = [
@@ -290,14 +294,14 @@ function addColumn(w, ctx, c, floorBaseY, defaultWallHeight, ownerHistory, place
 // dxfExport.js do, via the caller-supplied extension (computed once per
 // floor from computeWallJoinExtensions against both other standalone
 // walls and room corners).
-function addWall(w, ctx, wseg, defaultWallHeight, ownerHistory, placementId, elementIds, ext) {
+function addWall(w, ctx, wseg, defaultWallHeight, ownerHistory, placementId, elementIds, ext, tagMap) {
   const height = wseg.height ?? defaultWallHeight;
   const { startExt, endExt } = ext || { startExt: 0, endExt: 0 };
   const dir = dirBetween({ x: wseg.x1, y: wseg.y1 }, { x: wseg.x2, y: wseg.y2 });
   const p1 = { x: wseg.x1 - dir.x * startExt, y: wseg.y1 - dir.y * startExt };
   const p2 = { x: wseg.x2 + dir.x * endExt, y: wseg.y2 + dir.y * endExt };
   const openings = (wseg.openings || []).map((o) => ({ ...o, position: o.position + startExt }));
-  addWallEdge(w, ctx, p1, p2, openings, height, ownerHistory, placementId, elementIds);
+  addWallEdge(w, ctx, p1, p2, openings, height, ownerHistory, placementId, elementIds, tagMap);
 }
 
 function addGroundFloorFoundation(w, ctx, allRooms, columnsForGroundFloor, ownerHistory, placementId, elementIds) {
@@ -337,6 +341,10 @@ export function exportProjectToIfc(project, allRooms, stairsList, columnsList, w
   const w = new IfcWriter();
   const wallHeight = project?.wall_height ?? 2.7;
   const projectName = project?.name || "Untitled Project";
+  // Same schedule tags (D1, D2... / W1, W2...) the DXF export marks on its
+  // plan — set here as each IFCDOOR/IFCWINDOW's Name so a BIM tool's own
+  // element schedule shows the same reference as dxfExport.js's plan.
+  const tagMap = openingTagMap(allRooms, wallsList, wallHeight, t);
 
   const origin = point3(w, 0, 0, 0);
   const zAxis = w.add(`IFCDIRECTION((0.,0.,1.))`);
@@ -391,7 +399,7 @@ export function exportProjectToIfc(project, allRooms, stairsList, columnsList, w
     const elementIds = [];
 
     floorRooms.forEach((room) => {
-      addRoomWallsAndSlabs(w, ctx, room, room.wall_height ?? roomWallHeight, ownerHistory, elementPlacement, elementIds);
+      addRoomWallsAndSlabs(w, ctx, room, room.wall_height ?? roomWallHeight, ownerHistory, elementPlacement, elementIds, tagMap);
     });
 
     (stairsList || []).filter((s) => (s.floor ?? 0) === floorNum).forEach((s) => {
@@ -406,7 +414,7 @@ export function exportProjectToIfc(project, allRooms, stairsList, columnsList, w
     const floorWalls = (wallsList || []).filter((wseg) => (wseg.floor ?? 0) === floorNum);
     const wallJoinExt = computeWallJoinExtensions(floorWalls, floorRooms);
     floorWalls.forEach((wseg) => {
-      addWall(w, ctx, wseg, wallHeight, ownerHistory, elementPlacement, elementIds, wallJoinExt.get(wseg.id));
+      addWall(w, ctx, wseg, wallHeight, ownerHistory, elementPlacement, elementIds, wallJoinExt.get(wseg.id), tagMap);
     });
 
     if (floorNum === 0) {

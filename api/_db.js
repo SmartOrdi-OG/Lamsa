@@ -275,10 +275,19 @@ export async function listEngineerProjects(email) {
       const p = projects[i];
       if (!p) return null;
       // p.project is the blob the client saves — itself shaped
-      // { project: {id, name, ...}, rooms, stairs, columns, walls } (see
-      // engineers-app's useProjectStore/createEmptyProject) — so the
-      // actual name is one level deeper, at p.project.project.name.
-      return { id, name: (p.project && p.project.project && p.project.project.name) || 'Untitled', updatedAt: p.updatedAt || null };
+      // { project: {id, name, thumbnail, ...}, rooms, stairs, columns, walls }
+      // (see engineers-app's useProjectStore/createEmptyProject) — so the
+      // actual name/thumbnail are one level deeper, at p.project.project.*.
+      // thumbnail is already a small (~tens of KB) JPEG data URL the
+      // client itself downsized before saving (lib/thumbnail.js), so
+      // including it here is cheap — this whole blob was already fetched
+      // from Redis above just to pull out the name.
+      return {
+        id,
+        name: (p.project && p.project.project && p.project.project.name) || 'Untitled',
+        updatedAt: p.updatedAt || null,
+        thumbnail: (p.project && p.project.project && p.project.project.thumbnail) || null,
+      };
     })
     .filter(Boolean);
 }
