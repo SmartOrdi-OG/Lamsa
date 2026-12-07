@@ -15,9 +15,6 @@
 // columns/foundation entities, which didn't exist in the ported source.
 //
 // **Documented v1 limits** (intentional, not a hidden gap):
-// - Each room's walls are built on their own (same approach as this
-//   app's DXF export) — no shared-wall merge between touching rooms, so
-//   a strict collision checker can flag a small overlap at a shared wall.
 // - A sloped roof is exported as a flat slab at wall-top height (same
 //   footprint as the room) — the actual slope needs a more involved
 //   IfcShapeRepresentation this v1 doesn't build.
@@ -34,6 +31,8 @@
 import {
   WALL_T, ROOF_T, COLUMN_SIZE, FOUNDATION_OVERHANG, FOUNDATION_DEPTH, computeFloorBaseYMap, openingRowToShape, foundationFootprint,
   miterExtension, dirBetween, isConvexVertex, polygonSignedArea, computeWallJoinExtensions,
+  computeSharedBoundaries, computePolygonSharedBoundaries, sharedWallRanges, addPolygonSharedRanges,
+  wallRangeKey, complementRanges, dedupeDoorShapes, ADJ_EPS, DOOR_W, WIN_W,
 } from "./build3d";
 import { floorLabel, floorToFloorHeight, stairEffectiveFootprint } from "./planGeometry";
 import { openingTagMap } from "./scheduleExport";
@@ -180,24 +179,6 @@ function addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, pla
 }
 
 // Same miter-join idea build3d.js's rebuildGroup applies to the 3D
-// viewport's walls (and dxfExport.js's own equivalent), reused here so
-// the corner gap is closed in the exported IFC solids too. See
-// dxfExport.js's extendedRectWallEdges for why a flat WALL_T/2 at both
-// ends of every rect-room edge is correct here specifically: this file
-// never strips a shared-boundary portion between touching rooms either
-// (documented v1 limit above), so every edge always touches both of its
-// own true corners in full.
-function extendedRectRoomEdges(room) {
-  const half = WALL_T / 2;
-  const { gx, gy, gw, gh } = room;
-  return [
-    { wall: "top", p1: { x: gx - half, y: gy }, p2: { x: gx + gw + half, y: gy } },
-    { wall: "bottom", p1: { x: gx - half, y: gy + gh }, p2: { x: gx + gw + half, y: gy + gh } },
-    { wall: "left", p1: { x: gx, y: gy - half }, p2: { x: gx, y: gy + gh + half } },
-    { wall: "right", p1: { x: gx + gw, y: gy - half }, p2: { x: gx + gw, y: gy + gh + half } },
-  ];
-}
-
 // Per-vertex miter extension for a free-form room's own edges — identical
 // math to buildPolygonRoomShell's vertexExt in build3d.js (concave/reflex
 // vertices excluded the same way, see isConvexVertex's docs there).
@@ -211,49 +192,155 @@ function polygonVertexExtensions(points) {
   });
 }
 
-function addRoomWallsAndSlabs(w, ctx, room, wallHeight, ownerHistory, placementId, elementIds, tagMap) {
+// A shared wall between two touching rooms used to get built TWICE (once
+// per room, each independently extruded as its own solid) — overlapping
+// solids at the shared boundary, exactly the "small overlap a strict
+// collision checker can flag" this file's own v1-limits comment used to
+// name. Fixed the same way the 3D viewport's rebuildGroup (and
+// dxfExport.js's own equivalent) already solve it: each room builds only
+// the REMAINDER of its own edge (complementRanges, after subtracting the
+// shared portion), and one merged wall is built once per actual shared
+// boundary, with both rooms' doors kept (deduped) and windows dropped (a
+// window can't be placed on a shared wall in the UI to begin with).
+function rectRoomWallSegments(room, sharedRanges) {
+  const half = WALL_T / 2;
+  const { gx, gy, gw, gh } = room;
+  const sides = [
+    { wall: "top", trueFullLen: gw, p1: { x: gx, y: gy }, p2: { x: gx + gw, y: gy } },
+    { wall: "bottom", trueFullLen: gw, p1: { x: gx, y: gy + gh }, p2: { x: gx + gw, y: gy + gh } },
+    { wall: "left", trueFullLen: gh, p1: { x: gx, y: gy }, p2: { x: gx, y: gy + gh } },
+    { wall: "right", trueFullLen: gh, p1: { x: gx + gw, y: gy }, p2: { x: gx + gw, y: gy + gh } },
+  ];
+  const segments = [];
+  sides.forEach(({ wall, trueFullLen, p1, p2 }) => {
+    const shared = sharedRanges.get(`${room.id}:${wall}`) || [];
+    const remainder = complementRanges(shared, trueFullLen);
+    const dir = dirBetween(p1, p2);
+    remainder.forEach((seg) => {
+      const leftExt = seg.start <= ADJ_EPS ? half : 0;
+      const rightExt = seg.end >= trueFullLen - ADJ_EPS ? half : 0;
+      const at = (d) => ({ x: p1.x + dir.x * d, y: p1.y + dir.y * d });
+      segments.push({ wall, segStart: seg.start, segEnd: seg.end, leftExt, p1: at(seg.start - leftExt), p2: at(seg.end + rightExt) });
+    });
+  });
+  return segments;
+}
+
+function addRoomWalls(w, ctx, room, wallHeight, ownerHistory, placementId, elementIds, tagMap, sharedRanges) {
   if (room.points && room.points.length >= 3) {
     const n = room.points.length;
     const vertexExt = polygonVertexExtensions(room.points);
     for (let i = 0; i < n; i++) {
       const p1 = room.points[i], p2 = room.points[(i + 1) % n];
+      const edgeLength = Math.hypot(p2.x - p1.x, p2.y - p1.y);
       const startExt = vertexExt[i], endExt = vertexExt[(i + 1) % n];
       const dir = dirBetween(p1, p2);
-      const extP1 = { x: p1.x - dir.x * startExt, y: p1.y - dir.y * startExt };
-      const extP2 = { x: p2.x + dir.x * endExt, y: p2.y + dir.y * endExt };
-      const edgeOpenings = (room.openings || [])
-        .filter((o) => o.edge_index === i)
-        .map((o) => ({ ...o, position: o.position + startExt }));
-      addWallEdge(w, ctx, extP1, extP2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds, tagMap);
-    }
-    const floorSolid = extrudedSolid(w, room.points, 0.06, -0.06, ctx.zAxis, ctx.xAxis, ctx.zAxis);
-    elementIds.push(addBuildingElement(w, "IFCSLAB", ".FLOOR.", ownerHistory, "Floor", placementId, productShape(w, ctx.context, floorSolid)));
-    if (room.has_roof) {
-      const roofSolid = extrudedSolid(w, room.points, ROOF_T, wallHeight, ctx.zAxis, ctx.xAxis, ctx.zAxis);
-      elementIds.push(addBuildingElement(w, "IFCSLAB", ".ROOF.", ownerHistory, "Roof", placementId, productShape(w, ctx.context, roofSolid)));
+
+      const shared = sharedRanges.get(wallRangeKey(room.id, null, i)) || [];
+      complementRanges(shared, edgeLength).forEach((seg) => {
+        const leftExt = seg.start <= ADJ_EPS ? startExt : 0;
+        const rightExt = seg.end >= edgeLength - ADJ_EPS ? endExt : 0;
+        const at = (d) => ({ x: p1.x + dir.x * d, y: p1.y + dir.y * d });
+        const edgeOpenings = (room.openings || [])
+          .filter((o) => o.edge_index === i)
+          .filter((o) => o.position - (o.kind === "door" ? DOOR_W : WIN_W) / 2 >= seg.start - 0.02 && o.position + (o.kind === "door" ? DOOR_W : WIN_W) / 2 <= seg.end + 0.02)
+          .map((o) => ({ ...o, position: o.position - seg.start + leftExt }));
+        addWallEdge(w, ctx, at(seg.start - leftExt), at(seg.end + rightExt), edgeOpenings, wallHeight, ownerHistory, placementId, elementIds, tagMap);
+      });
     }
     return;
   }
 
-  extendedRectRoomEdges(room).forEach(({ wall, p1, p2 }) => {
+  rectRoomWallSegments(room, sharedRanges).forEach(({ wall, segStart, segEnd, leftExt, p1, p2 }) => {
     const edgeOpenings = (room.openings || [])
       .filter((o) => o.wall === wall)
-      .map((o) => ({ ...o, position: o.position + WALL_T / 2 }));
+      .filter((o) => o.position - (o.kind === "door" ? DOOR_W : WIN_W) / 2 >= segStart - 0.02 && o.position + (o.kind === "door" ? DOOR_W : WIN_W) / 2 <= segEnd + 0.02)
+      .map((o) => ({ ...o, position: o.position - segStart + leftExt }));
     addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds, tagMap);
   });
+}
 
-  const rect = [
-    { x: room.gx, y: room.gy },
-    { x: room.gx + room.gw, y: room.gy },
-    { x: room.gx + room.gw, y: room.gy + room.gh },
-    { x: room.gx, y: room.gy + room.gh },
-  ];
-  const floorSolid = extrudedSolid(w, rect, 0.06, -0.06, ctx.zAxis, ctx.xAxis, ctx.zAxis);
+function addRoomSlabs(w, ctx, room, wallHeight, ownerHistory, placementId, elementIds) {
+  const footprint = room.points && room.points.length >= 3
+    ? room.points
+    : [
+        { x: room.gx, y: room.gy },
+        { x: room.gx + room.gw, y: room.gy },
+        { x: room.gx + room.gw, y: room.gy + room.gh },
+        { x: room.gx, y: room.gy + room.gh },
+      ];
+  const floorSolid = extrudedSolid(w, footprint, 0.06, -0.06, ctx.zAxis, ctx.xAxis, ctx.zAxis);
   elementIds.push(addBuildingElement(w, "IFCSLAB", ".FLOOR.", ownerHistory, "Floor", placementId, productShape(w, ctx.context, floorSolid)));
   if (room.has_roof) {
-    const roofSolid = extrudedSolid(w, rect, ROOF_T, wallHeight, ctx.zAxis, ctx.xAxis, ctx.zAxis);
+    const roofSolid = extrudedSolid(w, footprint, ROOF_T, wallHeight, ctx.zAxis, ctx.xAxis, ctx.zAxis);
     elementIds.push(addBuildingElement(w, "IFCSLAB", ".ROOF.", ownerHistory, "Roof", placementId, productShape(w, ctx.context, roofSolid)));
   }
+}
+
+// One merged wall per shared boundary between two rect rooms, and one per
+// boundary involving a free-form room — same two loops as dxfExport.js's
+// equivalent, built as an IFC solid here instead of a DXF polyline.
+function addMergedBoundaryWalls(w, ctx, boundaries, polyBoundaries, defaultWallHeight, ownerHistory, placementId, elementIds, tagMap) {
+  boundaries.forEach((bnd) => {
+    const { room: ra, wall: wallA } = bnd.a;
+    const { room: rb, wall: wallB } = bnd.b;
+    // Same convention as rebuildGroup/dxfExport.js: a merged boundary uses
+    // room A's own wall height (an arbitrary but consistent pick when the
+    // two rooms happen to disagree), falling back to the project default.
+    const wallHeight = ra.wall_height ?? defaultWallHeight;
+    const half = WALL_T / 2;
+    const vertical = wallA === "left" || wallA === "right";
+    const trueFullLenA = vertical ? ra.gh : ra.gw;
+    const trueFullLenB = vertical ? rb.gh : rb.gw;
+    const baseA = vertical ? ra.gy : ra.gx;
+    const baseB = vertical ? rb.gy : rb.gx;
+    const fixed = vertical ? (wallA === "right" ? ra.gx + ra.gw : ra.gx) : (wallA === "bottom" ? ra.gy + ra.gh : ra.gy);
+
+    const ovStartLocal = bnd.start - baseA;
+    const ovEndLocal = bnd.end - baseA;
+    const leftExt = ovStartLocal <= ADJ_EPS ? half : 0;
+    const rightExt = ovEndLocal >= trueFullLenA - ADJ_EPS ? half : 0;
+    const p1 = vertical ? { x: fixed, y: bnd.start - leftExt } : { x: bnd.start - leftExt, y: fixed };
+    const p2 = vertical ? { x: fixed, y: bnd.end + rightExt } : { x: bnd.end + rightExt, y: fixed };
+
+    const doorsIn = (room, wall, base, trueFullLen) =>
+      (room.openings || [])
+        .filter((o) => o.wall === wall && o.kind === "door")
+        .filter((o) => {
+          const absCenter = base + Number(o.position);
+          return absCenter - DOOR_W / 2 >= bnd.start - 0.02 && absCenter + DOOR_W / 2 <= bnd.end + 0.02;
+        })
+        .map((o) => {
+          const shape = openingRowToShape(o, trueFullLen, wallHeight);
+          return { ...o, start: base + shape.start - bnd.start + leftExt, width: shape.width };
+        });
+
+    const merged = dedupeDoorShapes([
+      ...doorsIn(ra, wallA, baseA, trueFullLenA),
+      ...doorsIn(rb, wallB, baseB, trueFullLenB),
+    ]).map((s) => ({ ...s, position: s.start + s.width / 2 }));
+
+    addWallEdge(w, ctx, p1, p2, merged, wallHeight, ownerHistory, placementId, elementIds, tagMap);
+  });
+
+  polyBoundaries.forEach((bnd) => {
+    const wallHeight = bnd.a.room.wall_height ?? defaultWallHeight;
+    const doorsOn = (side, isB) =>
+      (side.room.openings || [])
+        .filter((o) => (side.edgeIndex != null ? o.edge_index === side.edgeIndex : o.wall === side.wall) && o.kind === "door")
+        .map((o) => ({ ...o, shape: openingRowToShape(o, side.edgeLength, wallHeight) }))
+        .filter(({ shape }) => shape.start >= side.start - 0.02 && shape.start + shape.width <= side.end + 0.02)
+        .map(({ shape, ...o }) => ({
+          ...o,
+          start: isB && bnd.flipped ? side.end - (shape.start + shape.width) : shape.start - side.start,
+          width: shape.width,
+        }));
+
+    const merged = dedupeDoorShapes([...doorsOn(bnd.a, false), ...doorsOn(bnd.b, true)])
+      .map((s) => ({ ...s, position: s.start + s.width / 2 }));
+
+    addWallEdge(w, ctx, bnd.p1, bnd.p2, merged, wallHeight, ownerHistory, placementId, elementIds, tagMap);
+  });
 }
 
 function addStair(w, ctx, s, allRooms, projectWallHeight, ownerHistory, placementId, elementIds) {
@@ -398,9 +485,17 @@ export function exportProjectToIfc(project, allRooms, stairsList, columnsList, w
     const elementPlacement = w.add(`IFCLOCALPLACEMENT(#${storeyPlacement},#${worldAxis})`);
     const elementIds = [];
 
+    const rectRoomsOnFloor = floorRooms.filter((r) => !r.points);
+    const boundaries = computeSharedBoundaries(rectRoomsOnFloor);
+    const polyBoundaries = computePolygonSharedBoundaries(floorRooms);
+    const sharedRanges = addPolygonSharedRanges(sharedWallRanges(boundaries), polyBoundaries);
+
     floorRooms.forEach((room) => {
-      addRoomWallsAndSlabs(w, ctx, room, room.wall_height ?? roomWallHeight, ownerHistory, elementPlacement, elementIds, tagMap);
+      const roomHeight = room.wall_height ?? roomWallHeight;
+      addRoomWalls(w, ctx, room, roomHeight, ownerHistory, elementPlacement, elementIds, tagMap, sharedRanges);
+      addRoomSlabs(w, ctx, room, roomHeight, ownerHistory, elementPlacement, elementIds);
     });
+    addMergedBoundaryWalls(w, ctx, boundaries, polyBoundaries, roomWallHeight, ownerHistory, elementPlacement, elementIds, tagMap);
 
     (stairsList || []).filter((s) => (s.floor ?? 0) === floorNum).forEach((s) => {
       addStair(w, ctx, s, allRooms, wallHeight, ownerHistory, elementPlacement, elementIds);
