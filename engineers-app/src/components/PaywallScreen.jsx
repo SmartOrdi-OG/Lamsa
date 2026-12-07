@@ -60,8 +60,10 @@ export default function PaywallScreen({ status, t }) {
           : t('Design complete floor plans, preview them in 3D, and export real architectural deliverables.')}
       </p>
       <ul style={{ textAlign: 'start', listStyle: 'none', padding: 0, marginBottom: 28, color: '#374151', fontSize: 14 }}>
-        <li>— {t('Rectangular rooms, doors & windows, single-floor plans')}</li>
-        <li>— {t('Live 3D preview of your design')}</li>
+        <li>— {t('Rectangular, free-form & circular rooms')}</li>
+        <li>— {t('Multi-floor designs with stairs, doors & windows')}</li>
+        <li>— {t('Live 3D preview with professional wall joints')}</li>
+        <li>— {t('Export real DXF (AutoCAD) & IFC (BIM) files')}</li>
         <li>— {t('Printable floor plan export')}</li>
         <li>— {t("Use Lamsa's existing furniture-styling tools per room")}</li>
       </ul>
