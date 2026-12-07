@@ -361,7 +361,7 @@ function computeWallOpenings(wallLength, wallHeight, isDoorWall) {
   return openings;
 }
 
-const ADJ_EPS = 1e-6;
+export const ADJ_EPS = 1e-6;
 const near = (a, b) => Math.abs(a - b) < ADJ_EPS;
 const OVERLAP_EPS = 0.01; // بالمتر — حد أدنى لطول تراكب يستاهل جدار مشترك (يستبعد التلامس بزاوية بس)
 
@@ -431,7 +431,7 @@ function mergeLocalRanges(ranges) {
 
 // الأجزاء المتبقية من [0, fullLen] بعد طرح الفترات المشتركة (المدموجة مسبقاً) — نفس نمط
 // تتبع cursor المستخدم بالأسفل جوا buildWall لبناء الأعمدة حوالين فتحات الأبواب/النوافذ
-function complementRanges(mergedRanges, fullLen, minSeg = 0.02) {
+export function complementRanges(mergedRanges, fullLen, minSeg = 0.02) {
   const out = [];
   let cursor = 0;
   mergedRanges.forEach((r) => {
@@ -636,7 +636,7 @@ export function addPolygonSharedRanges(map, boundaries) {
   return map;
 }
 
-function dedupeDoorShapes(shapes) {
+export function dedupeDoorShapes(shapes) {
   const out = [];
   shapes.forEach((s) => {
     if (!out.some((o) => Math.abs(o.start - s.start) < 0.05)) out.push(s);
