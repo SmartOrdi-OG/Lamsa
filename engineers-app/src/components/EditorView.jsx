@@ -10,6 +10,10 @@ import { exportPlanImage } from '../lib/exportPlan.js';
 import { exportFloorsToDxf } from '../lib/dxfExport.js';
 import { exportProjectToIfc } from '../lib/ifcExport.js';
 import { floorLabel } from '../lib/planGeometry.js';
+import { resizeDataUrl } from '../lib/thumbnail.js';
+
+const THUMBNAIL_W = 320;
+const THUMBNAIL_H = 200;
 
 export default function EditorView({ initialProject, projectId, onBack, onSave, t }) {
   const { project, rooms, stairs, columns, walls, canUndo, canRedo, actions } = useProjectStore(initialProject);
@@ -87,7 +91,22 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
   async function handleSave() {
     setSaving(true);
     setSaveMsg('');
-    const result = await onSave(projectId, { project, rooms, stairs, columns, walls });
+    // Re-captures a fresh thumbnail on every save (not just once) so the
+    // project list always shows the latest state of the design, not a
+    // stale first-save snapshot. Falls back to whatever thumbnail the
+    // project already had if the viewport isn't ready to capture (e.g.
+    // a save triggered before the 3D canvas has rendered a frame yet) —
+    // never blocks the save itself on this.
+    let thumbnail = project.thumbnail;
+    const captured = viewportRef.current && viewportRef.current.captureImage();
+    if (captured) {
+      try {
+        thumbnail = await resizeDataUrl(captured, THUMBNAIL_W, THUMBNAIL_H);
+      } catch (e) {
+        // keep the previous thumbnail (if any) rather than fail the save
+      }
+    }
+    const result = await onSave(projectId, { project: { ...project, thumbnail }, rooms, stairs, columns, walls });
     setSaving(false);
     setSaveMsg(result.ok ? t('Saved') : (result.error || t('Save failed')));
     setTimeout(() => setSaveMsg(''), 2500);
