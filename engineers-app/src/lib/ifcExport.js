@@ -32,7 +32,7 @@ import {
   WALL_T, ROOF_T, COLUMN_SIZE, FOUNDATION_OVERHANG, FOUNDATION_DEPTH, computeFloorBaseYMap, openingRowToShape, foundationFootprint,
   miterExtension, dirBetween, isConvexVertex, polygonSignedArea, computeWallJoinExtensions,
   computeSharedBoundaries, computePolygonSharedBoundaries, sharedWallRanges, addPolygonSharedRanges,
-  wallRangeKey, complementRanges, dedupeDoorShapes, ADJ_EPS, DOOR_W, WIN_W,
+  wallRangeKey, complementRanges, dedupeDoorShapes, ADJ_EPS, resolveOpeningWidth,
 } from "./build3d";
 import { floorLabel, floorToFloorHeight, stairEffectiveFootprint } from "./planGeometry";
 import { openingTagMap } from "./scheduleExport";
@@ -243,7 +243,7 @@ function addRoomWalls(w, ctx, room, wallHeight, ownerHistory, placementId, eleme
         const at = (d) => ({ x: p1.x + dir.x * d, y: p1.y + dir.y * d });
         const edgeOpenings = (room.openings || [])
           .filter((o) => o.edge_index === i)
-          .filter((o) => o.position - (o.kind === "door" ? DOOR_W : WIN_W) / 2 >= seg.start - 0.02 && o.position + (o.kind === "door" ? DOOR_W : WIN_W) / 2 <= seg.end + 0.02)
+          .filter((o) => o.position - resolveOpeningWidth(o) / 2 >= seg.start - 0.02 && o.position + resolveOpeningWidth(o) / 2 <= seg.end + 0.02)
           .map((o) => ({ ...o, position: o.position - seg.start + leftExt }));
         addWallEdge(w, ctx, at(seg.start - leftExt), at(seg.end + rightExt), edgeOpenings, wallHeight, ownerHistory, placementId, elementIds, tagMap);
       });
@@ -254,7 +254,7 @@ function addRoomWalls(w, ctx, room, wallHeight, ownerHistory, placementId, eleme
   rectRoomWallSegments(room, sharedRanges).forEach(({ wall, segStart, segEnd, leftExt, p1, p2 }) => {
     const edgeOpenings = (room.openings || [])
       .filter((o) => o.wall === wall)
-      .filter((o) => o.position - (o.kind === "door" ? DOOR_W : WIN_W) / 2 >= segStart - 0.02 && o.position + (o.kind === "door" ? DOOR_W : WIN_W) / 2 <= segEnd + 0.02)
+      .filter((o) => o.position - resolveOpeningWidth(o) / 2 >= segStart - 0.02 && o.position + resolveOpeningWidth(o) / 2 <= segEnd + 0.02)
       .map((o) => ({ ...o, position: o.position - segStart + leftExt }));
     addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, placementId, elementIds, tagMap);
   });
@@ -308,7 +308,8 @@ function addMergedBoundaryWalls(w, ctx, boundaries, polyBoundaries, defaultWallH
         .filter((o) => o.wall === wall && o.kind === "door")
         .filter((o) => {
           const absCenter = base + Number(o.position);
-          return absCenter - DOOR_W / 2 >= bnd.start - 0.02 && absCenter + DOOR_W / 2 <= bnd.end + 0.02;
+          const w = resolveOpeningWidth(o);
+          return absCenter - w / 2 >= bnd.start - 0.02 && absCenter + w / 2 <= bnd.end + 0.02;
         })
         .map((o) => {
           const shape = openingRowToShape(o, trueFullLen, wallHeight);

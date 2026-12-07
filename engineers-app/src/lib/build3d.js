@@ -126,6 +126,16 @@ export const DOOR_W = 0.9;     // standard interior door: typically 0.8-0.9 m
 export const DOOR_H = 2.05;    // standard interior door: typically 2.0-2.1 m
 export const WIN_W = 0.9;      // standard window width: commonly ~0.9 m
 export const WIN_SILL = 0.9;   // standard window sill height off the floor
+// Resolves an actual opening instance's real width — its own o.width when set
+// (picked from openingTypes.js's size-presets catalog, or typed freely), else
+// the DOOR_W/WIN_W default above for an opening predating that catalog. Every
+// place that needs a SPECIFIC opening's width (as opposed to a placement
+// candidate's default width, before any opening object exists yet) goes
+// through this one function, so a resized door/window renders, exports, and
+// hit-tests consistently everywhere.
+export function resolveOpeningWidth(o) {
+  return o.width ?? (o.kind === "door" ? DOOR_W : WIN_W);
+}
 // Structural columns: no single standard size exists (it's the structural
 // engineer's own calculation based on load/span), so this is just a
 // reasonable residential default in the common 0.2-0.4 m range — always
@@ -653,7 +663,7 @@ export function dedupeDoorShapes(shapes) {
  */
 export function openingRowToShape(o, wallLength, wallHeight) {
   const isDoor = o.kind === "door";
-  const width = isDoor ? DOOR_W : WIN_W;
+  const width = resolveOpeningWidth(o);
   const sill = isDoor ? 0 : WIN_SILL;
   const openH = isDoor ? DOOR_H : clamp(1.3, 0.3, wallHeight - WIN_SILL - 0.25);
   const start = clamp(Number(o.position) - width / 2, 0, Math.max(0, wallLength - width));
@@ -1663,7 +1673,8 @@ export function rebuildGroup(group, rooms, stairs, wallHeight, wallColor, center
         .filter((o) => o.wall === wall && o.kind === "door")
         .filter((o) => {
           const absCenter = base + Number(o.position);
-          return absCenter - DOOR_W / 2 >= bnd.start - 0.02 && absCenter + DOOR_W / 2 <= bnd.end + 0.02;
+          const w = resolveOpeningWidth(o);
+          return absCenter - w / 2 >= bnd.start - 0.02 && absCenter + w / 2 <= bnd.end + 0.02;
         })
         .map((o) => {
           const shape = openingRowToShape(o, trueFullLen, roomWallHeight);

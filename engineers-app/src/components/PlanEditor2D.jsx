@@ -4,7 +4,7 @@ import {
   wallOpeningMarkPoints, drawRoomDimensions, drawDoorSwing, drawWallDoorSwing, pointInPolygon,
   hitTestStairs, hitTestGridForStair, floorToFloorHeight, stairEffectiveFootprint, drawStairSymbol
 } from '../lib/planGeometry.js';
-import { DOOR_W, WIN_W, WALL_T, stairFootprint, COLUMN_SIZE, foundationFootprint, FOUNDATION_OVERHANG } from '../lib/build3d.js';
+import { DOOR_W, WIN_W, WALL_T, stairFootprint, COLUMN_SIZE, foundationFootprint, FOUNDATION_OVERHANG, resolveOpeningWidth } from '../lib/build3d.js';
 import { getRoomType } from '../lib/roomTypes.js';
 
 // A fixed meters-based hit tolerance shrinks to almost nothing in actual
@@ -206,7 +206,7 @@ export default function PlanEditor2D({
       drawRoomDimensions(ctx, room, { line: '#9ca3af', text: '#6b7280' });
 
       (room.openings || []).forEach((o) => {
-        const width = o.kind === 'door' ? DOOR_W : WIN_W;
+        const width = resolveOpeningWidth(o);
         const m = openingMarkPoints(room, o, width);
         const isOpeningSelected = selectedOpening && selectedOpening.roomId === room.id && selectedOpening.openingId === o.id;
         ctx.save();
@@ -284,7 +284,7 @@ export default function PlanEditor2D({
       }
 
       (w.openings || []).forEach((o) => {
-        const width = o.kind === 'door' ? DOOR_W : WIN_W;
+        const width = resolveOpeningWidth(o);
         const m = wallOpeningMarkPoints(w, o, width);
         const isOpeningSelected = selectedOpening && selectedOpening.wallId === w.id && selectedOpening.openingId === o.id;
         ctx.save();

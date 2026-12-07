@@ -12,6 +12,7 @@ import { exportFloorsToDxf } from '../lib/dxfExport.js';
 import { exportProjectToIfc } from '../lib/ifcExport.js';
 import { floorLabel } from '../lib/planGeometry.js';
 import { resizeDataUrl } from '../lib/thumbnail.js';
+import { MATERIALS } from '../lib/materials.js';
 
 const THUMBNAIL_W = 320;
 const THUMBNAIL_H = 200;
@@ -75,6 +76,23 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
   const selectedStair = stairs.find((s) => s.id === selectedStairId) || null;
   const selectedColumn = columns.find((c) => c.id === selectedColumnId) || null;
   const selectedWall = walls.find((w) => w.id === selectedWallId) || null;
+  // Toolbar needs the full opening (kind, width, position) to show its
+  // size-preset/width picker, not just the lightweight {roomId|wallId,
+  // openingId} selection PlanEditor2D uses for highlighting — resolved here
+  // each render from current rooms/walls rather than stored in selection
+  // state, so it never goes stale after an edit.
+  const selectedOpeningFull = selectedOpening
+    ? (() => {
+        if (selectedOpening.wallId) {
+          const wall = walls.find((w) => w.id === selectedOpening.wallId);
+          const o = (wall?.openings || []).find((op) => op.id === selectedOpening.openingId);
+          return o ? { ...o, wallId: selectedOpening.wallId } : null;
+        }
+        const room = rooms.find((r) => r.id === selectedOpening.roomId);
+        const o = (room?.openings || []).find((op) => op.id === selectedOpening.openingId);
+        return o ? { ...o, roomId: selectedOpening.roomId } : null;
+      })()
+    : null;
 
   // The floor switcher always shows at least one floor, plus whatever a room
   // or stair already references (covers a project saved before this feature
@@ -239,6 +257,25 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
               <option value="uae">{t('UAE (DBC)')}</option>
             </select>
           </label>
+          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
+            {t('Wall Material')}
+            <select
+              value={project.wall_material}
+              onChange={(e) => actions.setMeta({ wall_material: e.target.value })}
+              style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }}
+            >
+              {Object.entries(MATERIALS).map(([key, m]) => (
+                <option key={key} value={key}>{t(m.label)}</option>
+              ))}
+            </select>
+            <input
+              type="color"
+              value={project.wall_color}
+              onChange={(e) => actions.setMeta({ wall_color: e.target.value })}
+              title={t('Wall color')}
+              style={{ width: 28, height: 24, padding: 0, border: '1px solid #d1d5db', borderRadius: 4, cursor: 'pointer' }}
+            />
+          </label>
           <button type="button" onClick={handleExportPdf} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             {t('Export plan')}
           </button>
@@ -316,8 +353,13 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
           actions.updateRoom(id, patch);
         }}
         onResizeRoomInputs={(id, gw, gh) => actions.updateRoom(id, { gw, gh })}
+        onChangeRoomMaterial={(id, field, value) => actions.updateRoom(id, { [field]: value })}
         onDeleteRoom={(id) => { actions.removeRoom(id); setSelectedRoomId(null); }}
-        selectedOpening={selectedOpening}
+        selectedOpening={selectedOpeningFull}
+        onChangeOpeningWidth={(sel, width) => {
+          if (sel.wallId) actions.updateWallOpening(sel.wallId, sel.openingId, { width });
+          else actions.updateOpening(sel.roomId, sel.openingId, { width });
+        }}
         onDeleteOpening={(sel) => {
           if (sel.wallId) actions.removeWallOpening(sel.wallId, sel.openingId);
           else actions.removeOpening(sel.roomId, sel.openingId);

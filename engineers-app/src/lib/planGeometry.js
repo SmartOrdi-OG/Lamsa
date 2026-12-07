@@ -1,6 +1,6 @@
 // دوال هندسية/رسم/التقاط خاصة بالمخطط 2D — بلا React، بمدخلات/مخرجات صريحة بالكامل (بلا حالة
 // مشتركة)، تُستخدم من المكوّن الرئيسي (رسم المخطط الحي والتفاعل) ومن رسم نسخة الطباعة/PDF.
-import { DOOR_W, WIN_W, FURNITURE_KINDS, computeFloorBaseYMap, stairFootprint, roomArea, wallRangeKey } from "./build3d";
+import { FURNITURE_KINDS, computeFloorBaseYMap, stairFootprint, roomArea, wallRangeKey, resolveOpeningWidth } from "./build3d";
 
 /** @typedef {import("./types").Room} Room */
 /** @typedef {import("./types").Point} Point */
@@ -187,7 +187,7 @@ export function hitTestWalls(rooms, cx, cy, openingWidth, kind, sharedRanges, ex
     const wall = walls.find((w) => w.id === best.wallId);
     const existing = (wall.openings || []).filter((o) => o.id !== excludeOpeningId);
     const overlaps = existing.some((o) => {
-      const ow = o.kind === "door" ? DOOR_W : WIN_W;
+      const ow = resolveOpeningWidth(o);
       return position - half < o.position + ow / 2 && position + half > o.position - ow / 2;
     });
     if (overlaps) return null;
@@ -201,7 +201,7 @@ export function hitTestWalls(rooms, cx, cy, openingWidth, kind, sharedRanges, ex
     (isEdge ? o.edge_index === best.edgeIndex : o.wall === best.wall) && o.id !== excludeOpeningId
   );
   const overlaps = existing.some((o) => {
-    const ow = o.kind === "door" ? DOOR_W : WIN_W;
+    const ow = resolveOpeningWidth(o);
     return position - half < o.position + ow / 2 && position + half > o.position - ow / 2;
   });
   if (overlaps) return null;
@@ -224,7 +224,7 @@ export function hitTestOpenings(rooms, cx, cy, walls = []) {
   let best = null;
   rooms.forEach((r) => {
     (r.openings || []).forEach((o) => {
-      const width = o.kind === "door" ? DOOR_W : WIN_W;
+      const width = resolveOpeningWidth(o);
       const m = openingMarkPoints(r, o, width);
       const { dist } = pointSegDist(cx, cy, m.x1, m.y1, m.x2, m.y2);
       if (!best || dist < best.dist) best = { dist, roomId: r.id, id: o.id, wall: o.wall, edgeIndex: o.edge_index, position: o.position, kind: o.kind };
@@ -232,7 +232,7 @@ export function hitTestOpenings(rooms, cx, cy, walls = []) {
   });
   walls.forEach((w) => {
     (w.openings || []).forEach((o) => {
-      const width = o.kind === "door" ? DOOR_W : WIN_W;
+      const width = resolveOpeningWidth(o);
       const m = wallOpeningMarkPoints(w, o, width);
       const { dist } = pointSegDist(cx, cy, m.x1, m.y1, m.x2, m.y2);
       if (!best || dist < best.dist) best = { dist, wallId: w.id, id: o.id, position: o.position, kind: o.kind };
@@ -366,7 +366,8 @@ export function roomCentroid(room) {
  */
 export function drawDoorSwing(ctx, room, opening, color) {
   if (opening.kind !== "door") return;
-  const m = openingMarkPoints(room, opening, DOOR_W);
+  const w = resolveOpeningWidth(opening);
+  const m = openingMarkPoints(room, opening, w);
   const dx = m.x2 - m.x1, dy = m.y2 - m.y1;
   const len = Math.hypot(dx, dy);
   if (len < 0.01) return;
@@ -390,12 +391,12 @@ export function drawDoorSwing(ctx, room, opening, color) {
   ctx.lineWidth = 1;
   ctx.setLineDash([3, 3]);
   ctx.beginPath();
-  ctx.arc(cx * PPM, cy * PPM, DOOR_W * PPM, closedAngle, openAngle, ccw);
+  ctx.arc(cx * PPM, cy * PPM, w * PPM, closedAngle, openAngle, ccw);
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.beginPath();
   ctx.moveTo(cx * PPM, cy * PPM);
-  ctx.lineTo((cx + DOOR_W * Math.cos(openAngle)) * PPM, (cy + DOOR_W * Math.sin(openAngle)) * PPM);
+  ctx.lineTo((cx + w * Math.cos(openAngle)) * PPM, (cy + w * Math.sin(openAngle)) * PPM);
   ctx.stroke();
   ctx.restore();
 }
@@ -429,7 +430,8 @@ export function wallOpeningMarkPoints(wall, opening, width) {
  */
 export function drawWallDoorSwing(ctx, wall, opening, color) {
   if (opening.kind !== "door") return;
-  const m = wallOpeningMarkPoints(wall, opening, DOOR_W);
+  const w = resolveOpeningWidth(opening);
+  const m = wallOpeningMarkPoints(wall, opening, w);
   const dx = m.x2 - m.x1, dy = m.y2 - m.y1;
   const len = Math.hypot(dx, dy);
   if (len < 0.01) return;
@@ -448,12 +450,12 @@ export function drawWallDoorSwing(ctx, wall, opening, color) {
   ctx.lineWidth = 1;
   ctx.setLineDash([3, 3]);
   ctx.beginPath();
-  ctx.arc(cx * PPM, cy * PPM, DOOR_W * PPM, closedAngle, openAngle, ccw);
+  ctx.arc(cx * PPM, cy * PPM, w * PPM, closedAngle, openAngle, ccw);
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.beginPath();
   ctx.moveTo(cx * PPM, cy * PPM);
-  ctx.lineTo((cx + DOOR_W * Math.cos(openAngle)) * PPM, (cy + DOOR_W * Math.sin(openAngle)) * PPM);
+  ctx.lineTo((cx + w * Math.cos(openAngle)) * PPM, (cy + w * Math.sin(openAngle)) * PPM);
   ctx.stroke();
   ctx.restore();
 }
@@ -797,7 +799,7 @@ export function drawFloorPlanImage(floorRoomsList, gridW, gridH, meta = {}) {
     }
 
     (r.openings || []).forEach((o) => {
-      const width = o.kind === "door" ? DOOR_W : WIN_W;
+      const width = resolveOpeningWidth(o);
       const m = openingMarkPoints(r, o, width);
       ctx.strokeStyle = o.kind === "door" ? "#8B5A2B" : "#0EA5E9";
       ctx.lineWidth = 5;
