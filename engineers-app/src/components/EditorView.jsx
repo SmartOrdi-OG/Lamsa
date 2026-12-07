@@ -3,6 +3,7 @@ import Viewport3D from './Viewport3D.jsx';
 import PlanEditor2D from './PlanEditor2D.jsx';
 import Toolbar from './Toolbar.jsx';
 import PhotoRealModal from './PhotoRealModal.jsx';
+import OpeningsScheduleModal from './OpeningsScheduleModal.jsx';
 import { useProjectStore, createStair, createColumn, createWall } from '../state/projectStore.js';
 import { getRoomType, BALCONY_WALL_HEIGHT } from '../lib/roomTypes.js';
 import { exportPlanImage } from '../lib/exportPlan.js';
@@ -30,6 +31,7 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
   const [renderView, setRenderView] = useState(false);
   const [showFoundation, setShowFoundation] = useState(true);
   const [showPhotoReal, setShowPhotoReal] = useState(false);
+  const [showSchedule, setShowSchedule] = useState(false);
   const viewportRef = useRef(null);
   // Side-by-side 2D/3D only works once there's room for both — below that,
   // stack them instead so neither gets squeezed into an unusable sliver
@@ -225,6 +227,9 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
           <button type="button" onClick={handleExportIfc} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             {t('Export IFC')}
           </button>
+          <button type="button" onClick={() => setShowSchedule(true)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
+            {t('Door & Window Schedule')}
+          </button>
           <button
             type="button"
             onClick={handleOpenPhotoReal}
@@ -392,6 +397,16 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
         <PhotoRealModal
           captureImage={() => viewportRef.current && viewportRef.current.captureImage()}
           onClose={() => setShowPhotoReal(false)}
+          t={t}
+        />
+      )}
+
+      {showSchedule && (
+        <OpeningsScheduleModal
+          rooms={rooms}
+          walls={walls}
+          wallHeight={project.wall_height}
+          onClose={() => setShowSchedule(false)}
           t={t}
         />
       )}

@@ -13,7 +13,8 @@ import {
   DOOR_W, WIN_W, WALL_T, COLUMN_SIZE, roomArea, foundationFootprint, FOUNDATION_OVERHANG,
   miterExtension, dirBetween, isConvexVertex, polygonSignedArea, computeWallJoinExtensions,
 } from "./build3d";
-import { openingMarkPoints, wallOpeningMarkPoints, roomCentroid, DIM_OFFSET, DIM_EXT, stairEffectiveFootprint, floorToFloorHeight } from "./planGeometry";
+import { openingMarkPoints, wallOpeningMarkPoints, roomCentroid, DIM_OFFSET, DIM_EXT, stairEffectiveFootprint, floorToFloorHeight, floorLabel } from "./planGeometry";
+import { computeOpeningsSchedule, openingTagMap } from "./scheduleExport";
 
 // ISO 13567 (CAD layer organization) / AIA CAD Layer Guidelines-style
 // discipline-element names (e.g. "A-WALL" = Architectural discipline,
@@ -137,7 +138,22 @@ function polygonVertexExtensions(points) {
 // قوس اتجاه فتح الباب — نفس معادلات drawDoorSwing (planGeometry.js) بالضبط، بس على نقاط
 // مُسطّحة أصلاً لفراغ DXF (Y للأعلى) بدل نقاط الكانفاس (Y للأسفل)؛ نتيجة إعادة تطبيق نفس
 // الخوارزمية على فراغ مختلف — أضمن رياضياً من محاولة "تحويل" زاوية محسوبة بفراغ تاني
-function drawDoorSwingDxf(entities, room, opening, xOffset) {
+// Small reference tag (D1, D2... / W1, W2...) next to an opening's mark —
+// the same tag scheduleExport.js's computeOpeningsSchedule assigns that
+// opening in the Door & Window Schedule table, so the two cross-reference
+// each other the way a professional drawing set's schedule always does.
+// Offset slightly off the opening's own line (perpendicular to it) so the
+// label doesn't sit on top of the door arc / window line it's labeling.
+function drawOpeningTagDxf(entities, p1, p2, tag) {
+  if (!tag) return;
+  const dx = p2.x - p1.x, dy = p2.y - p1.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;
+  const midX = (p1.x + p2.x) / 2, midY = (p1.y + p2.y) / 2;
+  dxfText(entities, "A-ANNO-TEXT", { x: midX + nx * 0.18, y: midY + ny * 0.18 }, 0.12, tag);
+}
+
+function drawDoorSwingDxf(entities, room, opening, xOffset, tag) {
   const m = openingMarkPoints(room, opening, DOOR_W);
   const centroid = roomCentroid(room);
   const p1 = flip({ x: m.x1, y: m.y1 }, xOffset);
@@ -168,17 +184,21 @@ function drawDoorSwingDxf(entities, room, opening, xOffset) {
 
   const leafEnd = { x: p1.x + len * Math.cos(openAngle), y: p1.y + len * Math.sin(openAngle) };
   dxfLine(entities, "A-DOOR", p1, leafEnd);
+  drawOpeningTagDxf(entities, p1, p2, tag);
 }
 
-function drawWindowMarkDxf(entities, room, opening, xOffset) {
+function drawWindowMarkDxf(entities, room, opening, xOffset, tag) {
   const m = openingMarkPoints(room, opening, WIN_W);
-  dxfLine(entities, "A-GLAZ", flip({ x: m.x1, y: m.y1 }, xOffset), flip({ x: m.x2, y: m.y2 }, xOffset));
+  const p1 = flip({ x: m.x1, y: m.y1 }, xOffset);
+  const p2 = flip({ x: m.x2, y: m.y2 }, xOffset);
+  dxfLine(entities, "A-GLAZ", p1, p2);
+  drawOpeningTagDxf(entities, p1, p2, tag);
 }
 
 // نسخة drawDoorSwingDxf/drawWindowMarkDxf لجدار منفرد (مو ضلع غرفة) — نفس الحسابات بالضبط
 // بس على wallOpeningMarkPoints، وبلا مركز غرفة يحدد اتجاه فتح الباب (الجدار المنفرد ما إله
 // "داخل"، فبيفتح دايماً لنفس الجهة n1 — نفس اصطلاح drawWallDoorSwing بـplanGeometry.js)
-function drawWallDoorSwingDxf(entities, wall, opening, xOffset) {
+function drawWallDoorSwingDxf(entities, wall, opening, xOffset, tag) {
   const m = wallOpeningMarkPoints(wall, opening, DOOR_W);
   const p1 = flip({ x: m.x1, y: m.y1 }, xOffset);
   const p2 = flip({ x: m.x2, y: m.y2 }, xOffset);
@@ -201,11 +221,15 @@ function drawWallDoorSwingDxf(entities, wall, opening, xOffset) {
 
   const leafEnd = { x: p1.x + len * Math.cos(openAngle), y: p1.y + len * Math.sin(openAngle) };
   dxfLine(entities, "A-DOOR", p1, leafEnd);
+  drawOpeningTagDxf(entities, p1, p2, tag);
 }
 
-function drawWallWindowMarkDxf(entities, wall, opening, xOffset) {
+function drawWallWindowMarkDxf(entities, wall, opening, xOffset, tag) {
   const m = wallOpeningMarkPoints(wall, opening, WIN_W);
-  dxfLine(entities, "A-GLAZ", flip({ x: m.x1, y: m.y1 }, xOffset), flip({ x: m.x2, y: m.y2 }, xOffset));
+  const p1 = flip({ x: m.x1, y: m.y1 }, xOffset);
+  const p2 = flip({ x: m.x2, y: m.y2 }, xOffset);
+  dxfLine(entities, "A-GLAZ", p1, p2);
+  drawOpeningTagDxf(entities, p1, p2, tag);
 }
 
 // خطوط قياس بأسلوب CAD حوالين كل ضلع — نفس هندسة drawRoomDimensions (planGeometry.js) بس
@@ -345,7 +369,7 @@ function drawTitleBlockDxf(entities, projectName, standard, t) {
 // another standalone wall sharing an endpoint, or against a room's own
 // corner — whenever one was drawn to meet it there; an unconnected end
 // keeps its flat cap.
-function drawWallsDxf(entities, wallsForFloor, floorRooms, xOffset) {
+function drawWallsDxf(entities, wallsForFloor, floorRooms, xOffset, tagMap) {
   const wallJoinExt = computeWallJoinExtensions(wallsForFloor, floorRooms);
   wallsForFloor.forEach((w) => {
     const { startExt, endExt } = wallJoinExt.get(w.id) || { startExt: 0, endExt: 0 };
@@ -355,13 +379,13 @@ function drawWallsDxf(entities, wallsForFloor, floorRooms, xOffset) {
     const opens = (w.openings || []).map((o) => ({ position: o.position + startExt, width: o.kind === "door" ? DOOR_W : WIN_W }));
     drawWallEdge(entities, p1, p2, opens, xOffset);
     (w.openings || []).forEach((o) => {
-      if (o.kind === "door") drawWallDoorSwingDxf(entities, w, o, xOffset);
-      else drawWallWindowMarkDxf(entities, w, o, xOffset);
+      if (o.kind === "door") drawWallDoorSwingDxf(entities, w, o, xOffset, tagMap.get(o.id));
+      else drawWallWindowMarkDxf(entities, w, o, xOffset, tagMap.get(o.id));
     });
   });
 }
 
-function buildFloorEntities(allRooms, floorRoomsList, stairsForFloor, columnsForFloor, wallsForFloor, wallHeight, xOffset, label, showDimensions, isGroundFloor) {
+function buildFloorEntities(allRooms, floorRoomsList, stairsForFloor, columnsForFloor, wallsForFloor, wallHeight, xOffset, label, showDimensions, isGroundFloor, tagMap) {
   const entities = [];
   dxfText(entities, "A-ANNO-TEXT", flip({ x: 0, y: -0.7 }, xOffset), 0.35, label);
 
@@ -391,8 +415,8 @@ function buildFloorEntities(allRooms, floorRoomsList, stairsForFloor, columnsFor
     }
 
     (room.openings || []).forEach((o) => {
-      if (o.kind === "door") drawDoorSwingDxf(entities, room, o, xOffset);
-      else drawWindowMarkDxf(entities, room, o, xOffset);
+      if (o.kind === "door") drawDoorSwingDxf(entities, room, o, xOffset, tagMap.get(o.id));
+      else drawWindowMarkDxf(entities, room, o, xOffset, tagMap.get(o.id));
     });
 
     drawRoomLabelDxf(entities, room, xOffset);
@@ -400,9 +424,48 @@ function buildFloorEntities(allRooms, floorRoomsList, stairsForFloor, columnsFor
 
   drawStairsDxf(entities, allRooms, stairsForFloor, wallHeight, xOffset);
   drawColumnsDxf(entities, columnsForFloor, xOffset);
-  drawWallsDxf(entities, wallsForFloor, floorRoomsList, xOffset);
+  drawWallsDxf(entities, wallsForFloor, floorRoomsList, xOffset, tagMap);
   if (isGroundFloor) drawFoundationDxf(entities, allRooms, columnsForFloor, xOffset);
   return entities;
+}
+
+// The Door & Window Schedule table itself, drawn once below every floor's
+// plan — same tags drawOpeningTagDxf marked next to each opening above,
+// so the plan and the table cross-reference each other the way a real
+// drawing set's schedule sheet always does. startY is a plan-space Y
+// already clear of every floor's own content (computed by the caller),
+// so this never overlaps a room/wall/dimension line regardless of how
+// many floors or how tall any of them are.
+function drawScheduleTableDxf(entities, rows, startY, t) {
+  if (!rows.length) return;
+  const cols = [
+    { x: 0, w: 1.0, key: "tag", label: t("Tag") },
+    { x: 1.0, w: 1.6, key: "type", label: t("Type") },
+    { x: 2.6, w: 3.0, key: "location", label: t("Location") },
+    { x: 5.6, w: 1.4, key: "floor", label: t("Floor") },
+    { x: 7.0, w: 1.4, key: "width", label: t("Width") },
+    { x: 8.4, w: 1.4, key: "height", label: t("Height") },
+  ];
+  const rowH = 0.32;
+  const P = (x, y) => flip({ x, y }, 0);
+
+  dxfText(entities, "A-ANNO-TEXT", P(0, startY - 0.1), 0.3, t("Door & Window Schedule"));
+  const headerY = startY + 0.5;
+  cols.forEach((c) => dxfText(entities, "A-ANNO-TEXT", P(c.x, headerY), 0.16, c.label));
+  dxfLine(entities, "A-ANNO-TEXT", P(0, headerY + 0.08), P(cols[cols.length - 1].x + cols[cols.length - 1].w, headerY + 0.08));
+
+  rows.forEach((r, i) => {
+    const y = headerY + rowH * (i + 1);
+    const values = {
+      tag: r.tag,
+      type: r.kind === "door" ? t("Door") : t("Window"),
+      location: r.location,
+      floor: floorLabel(r.floor, t),
+      width: `${r.width.toFixed(2)} m`,
+      height: `${r.height.toFixed(2)} m`,
+    };
+    cols.forEach((c) => dxfText(entities, "A-ANNO-TEXT", P(c.x, y), 0.14, values[c.key]));
+  });
 }
 
 // floorsMeta: [{floorNum, label, rooms}] — نفس شكل مصفوفة floors بدالة handlePrint بالضبط
@@ -413,18 +476,31 @@ export function exportFloorsToDxf(project, allRooms, floorsMeta, stairsList, col
 
   const allEntities = [];
   drawTitleBlockDxf(allEntities, project?.name, standard, t);
+  const tagMap = openingTagMap(allRooms, wallsList, wallHeight, t);
   let xOffset = 0;
+  let maxYSeen = 0;
   const GUTTER = 3;
   floorsMeta.forEach((f) => {
     const stairsForFloor = stairsList.filter((s) => (s.floor ?? 0) === f.floorNum);
     const columnsForFloor = (columnsList || []).filter((c) => (c.floor ?? 0) === f.floorNum);
     const wallsForFloor = (wallsList || []).filter((w) => (w.floor ?? 0) === f.floorNum);
-    allEntities.push(...buildFloorEntities(allRooms, f.rooms, stairsForFloor, columnsForFloor, wallsForFloor, wallHeight, xOffset, f.label, showDimensions, f.floorNum === 0));
+    allEntities.push(...buildFloorEntities(allRooms, f.rooms, stairsForFloor, columnsForFloor, wallsForFloor, wallHeight, xOffset, f.label, showDimensions, f.floorNum === 0, tagMap));
     const roomMaxX = f.rooms.map((r) => (r.points ? Math.max(...r.points.map((p) => p.x)) : r.gx + r.gw));
     const wallMaxX = wallsForFloor.map((w) => Math.max(w.x1, w.x2));
     const maxX = roomMaxX.length || wallMaxX.length ? Math.max(...roomMaxX, ...wallMaxX) : 10;
     xOffset += maxX + GUTTER;
+
+    const roomMaxY = f.rooms.map((r) => (r.points ? Math.max(...r.points.map((p) => p.y)) : r.gy + r.gh));
+    const wallMaxY = wallsForFloor.map((w) => Math.max(w.y1, w.y2));
+    if (roomMaxY.length || wallMaxY.length) maxYSeen = Math.max(maxYSeen, ...roomMaxY, ...wallMaxY);
   });
+
+  // The schedule table sits once, below every floor's plan (plan-space Y
+  // grows downward, same convention drawRoomDimensionsDxf and the title
+  // block already use), clear of the tallest floor's own content plus a
+  // generous margin for its dimension lines/room labels.
+  const scheduleRows = computeOpeningsSchedule(allRooms, wallsList, wallHeight, t);
+  drawScheduleTableDxf(allEntities, scheduleRows, maxYSeen + 2, t);
 
   const header = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1021", "9", "$INSUNITS", "70", "6", "0", "ENDSEC"].join("\n");
   const tables = ["0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", String(Object.keys(LAYERS).length), layerDefs, "0", "ENDTAB", "0", "ENDSEC"].join("\n");

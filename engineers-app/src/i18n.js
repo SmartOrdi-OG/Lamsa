@@ -108,6 +108,16 @@ export const AR = {
   'Min': 'الحد الأدنى',
   'too small for this room type': 'أصغر من اللازم لهذا النوع من الغرف',
   'Width': 'العرض',
+  'Height': 'الارتفاع',
+  'Door & Window Schedule': 'جدول الأبواب والنوافذ',
+  'No doors or windows in this project yet.': 'لا يوجد أبواب أو نوافذ بهذا المشروع بعد.',
+  'Tag': 'الرمز',
+  'Type': 'النوع',
+  'Location': 'الموقع',
+  'Wall': 'جدار',
+  'Room': 'غرفة',
+  'Door': 'باب',
+  'Window': 'نافذة',
   'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
     'اضغط لوضع كل زاوية، ثم اضغط مرتين (أو اضغط على أول زاوية مجدداً) للإنهاء'
 };
@@ -209,6 +219,16 @@ export const T = {
     'Min': 'Min.',
     'too small for this room type': 'zu klein für diesen Raumtyp',
     'Width': 'Breite',
+    'Height': 'Höhe',
+    'Door & Window Schedule': 'Tür- und Fensterliste',
+    'No doors or windows in this project yet.': 'Noch keine Türen oder Fenster in diesem Projekt.',
+    'Tag': 'Kennung',
+    'Type': 'Typ',
+    'Location': 'Standort',
+    'Wall': 'Wand',
+    'Room': 'Raum',
+    'Door': 'Tür',
+    'Window': 'Fenster',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Tippen, um jede Ecke zu setzen, dann doppelt tippen (oder erneut auf die erste Ecke tippen), um abzuschließen'
   },
@@ -308,6 +328,16 @@ export const T = {
     'Min': 'Mín.',
     'too small for this room type': 'demasiado pequeño para este tipo de habitación',
     'Width': 'Ancho',
+    'Height': 'Altura',
+    'Door & Window Schedule': 'Listado de puertas y ventanas',
+    'No doors or windows in this project yet.': 'Aún no hay puertas ni ventanas en este proyecto.',
+    'Tag': 'Etiqueta',
+    'Type': 'Tipo',
+    'Location': 'Ubicación',
+    'Wall': 'Pared',
+    'Room': 'Habitación',
+    'Door': 'Puerta',
+    'Window': 'Ventana',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Toca para colocar cada esquina, luego toca dos veces (o toca de nuevo la primera esquina) para terminar'
   },
@@ -407,6 +437,16 @@ export const T = {
     'Min': 'Min.',
     'too small for this room type': 'bu oda turu icin cok kucuk',
     'Width': 'Genislik',
+    'Height': 'Yukseklik',
+    'Door & Window Schedule': 'Kapi ve Pencere Listesi',
+    'No doors or windows in this project yet.': 'Bu projede henuz kapi veya pencere yok.',
+    'Tag': 'Etiket',
+    'Type': 'Tur',
+    'Location': 'Konum',
+    'Wall': 'Duvar',
+    'Room': 'Oda',
+    'Door': 'Kapi',
+    'Window': 'Pencere',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Her koseyi yerlestirmek icin dokun, bitirmek icin cift dokun (veya ilk koseye tekrar dokun)'
   },
@@ -506,6 +546,16 @@ export const T = {
     'Min': 'Min.',
     'too small for this room type': 'trop petit pour ce type de pièce',
     'Width': 'Largeur',
+    'Height': 'Hauteur',
+    'Door & Window Schedule': 'Nomenclature des portes et fenêtres',
+    "No doors or windows in this project yet.": "Aucune porte ni fenêtre dans ce projet pour l'instant.",
+    'Tag': 'Repère',
+    'Type': 'Type',
+    'Location': 'Emplacement',
+    'Wall': 'Mur',
+    'Room': 'Pièce',
+    'Door': 'Porte',
+    'Window': 'Fenêtre',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Appuyez pour placer chaque coin, puis appuyez deux fois (ou appuyez à nouveau sur le premier coin) pour terminer'
   },
@@ -605,6 +655,16 @@ export const T = {
     'Min': 'Min.',
     'too small for this room type': 'troppo piccolo per questo tipo di stanza',
     'Width': 'Larghezza',
+    'Height': 'Altezza',
+    'Door & Window Schedule': 'Elenco porte e finestre',
+    'No doors or windows in this project yet.': 'Nessuna porta o finestra in questo progetto per ora.',
+    'Tag': 'Sigla',
+    'Type': 'Tipo',
+    'Location': 'Posizione',
+    'Wall': 'Parete',
+    'Room': 'Stanza',
+    'Door': 'Porta',
+    'Window': 'Finestra',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Tocca per posizionare ogni angolo, poi tocca due volte (o tocca di nuovo il primo angolo) per terminare'
   },
@@ -704,6 +764,16 @@ export const T = {
     'Min': 'Min.',
     'too small for this room type': 'slishkom malenkaya dlya etogo tipa komnaty',
     'Width': 'Shirina',
+    'Height': 'Vysota',
+    'Door & Window Schedule': 'Spetsifikatsiya dverey i okon',
+    'No doors or windows in this project yet.': 'V etom proekte poka net dverey ili okon.',
+    'Tag': 'Metka',
+    'Type': 'Tip',
+    'Location': 'Mestopolozhenie',
+    'Wall': 'Stena',
+    'Room': 'Komnata',
+    'Door': 'Dver',
+    'Window': 'Okno',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Nazhimayte, chtoby postavit kazhdyy ugol, zatem nazhmite dvazhdy (ili snova nazhmite na pervyy ugol), chtoby zavershit'
   }
