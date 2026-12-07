@@ -119,6 +119,14 @@ export const AR = {
   'Room': 'غرفة',
   'Door': 'باب',
   'Window': 'نافذة',
+  'Design Check': 'فحص التصميم',
+  'No issues found — your design looks clean.': 'لم يتم العثور على مشاكل — تصميمك يبدو نظيفاً.',
+  'For review — not necessarily mistakes (e.g. an embedded column is often intentional).':
+    'للمراجعة فقط — مش بالضرورة أخطاء (مثلاً عمود مدمج بجدار غالباً مقصود).',
+  '{a} and {b} overlap': '{a} و{b} متداخلتان',
+  'Column {n} overlaps {wall}': 'العمود {n} يتداخل مع {wall}',
+  'Two columns overlap': 'عمودان متداخلان',
+  'A stair overlaps {wall}': 'سلّم يتداخل مع {wall}',
   'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
     'اضغط لوضع كل زاوية، ثم اضغط مرتين (أو اضغط على أول زاوية مجدداً) للإنهاء'
 };
@@ -231,6 +239,14 @@ export const T = {
     'Room': 'Raum',
     'Door': 'Tür',
     'Window': 'Fenster',
+    'Design Check': 'Entwurfsprüfung',
+    'No issues found — your design looks clean.': 'Keine Probleme gefunden — dein Entwurf sieht sauber aus.',
+    'For review — not necessarily mistakes (e.g. an embedded column is often intentional).':
+      'Zur Überprüfung — nicht zwingend Fehler (z. B. ist eine eingebettete Säule oft beabsichtigt).',
+    '{a} and {b} overlap': '{a} und {b} überlappen sich',
+    'Column {n} overlaps {wall}': 'Säule {n} überlappt {wall}',
+    'Two columns overlap': 'Zwei Säulen überlappen sich',
+    'A stair overlaps {wall}': 'Eine Treppe überlappt {wall}',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Tippen, um jede Ecke zu setzen, dann doppelt tippen (oder erneut auf die erste Ecke tippen), um abzuschließen'
   },
@@ -341,6 +357,14 @@ export const T = {
     'Room': 'Habitación',
     'Door': 'Puerta',
     'Window': 'Ventana',
+    'Design Check': 'Revisión del diseño',
+    'No issues found — your design looks clean.': 'No se encontraron problemas — tu diseño se ve limpio.',
+    'For review — not necessarily mistakes (e.g. an embedded column is often intentional).':
+      'Para revisión — no necesariamente errores (p. ej. una columna empotrada suele ser intencional).',
+    '{a} and {b} overlap': '{a} y {b} se superponen',
+    'Column {n} overlaps {wall}': 'La columna {n} se superpone con {wall}',
+    'Two columns overlap': 'Dos columnas se superponen',
+    'A stair overlaps {wall}': 'Una escalera se superpone con {wall}',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Toca para colocar cada esquina, luego toca dos veces (o toca de nuevo la primera esquina) para terminar'
   },
@@ -451,6 +475,14 @@ export const T = {
     'Room': 'Oda',
     'Door': 'Kapi',
     'Window': 'Pencere',
+    'Design Check': 'Tasarim Kontrolu',
+    'No issues found — your design looks clean.': 'Sorun bulunamadi — tasariminiz temiz gorunuyor.',
+    'For review — not necessarily mistakes (e.g. an embedded column is often intentional).':
+      'Inceleme icin — mutlaka hata degil (orn. gomulu bir kolon genellikle kasitlidir).',
+    '{a} and {b} overlap': '{a} ve {b} cakisiyor',
+    'Column {n} overlaps {wall}': '{n} numarali kolon {wall} ile cakisiyor',
+    'Two columns overlap': 'Iki kolon cakisiyor',
+    'A stair overlaps {wall}': 'Bir merdiven {wall} ile cakisiyor',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Her koseyi yerlestirmek icin dokun, bitirmek icin cift dokun (veya ilk koseye tekrar dokun)'
   },
@@ -561,6 +593,14 @@ export const T = {
     'Room': 'Pièce',
     'Door': 'Porte',
     'Window': 'Fenêtre',
+    'Design Check': 'Vérification de la conception',
+    'No issues found — your design looks clean.': 'Aucun problème détecté — votre conception semble correcte.',
+    'For review — not necessarily mistakes (e.g. an embedded column is often intentional).':
+      'À vérifier — pas nécessairement des erreurs (par ex. un poteau intégré est souvent intentionnel).',
+    '{a} and {b} overlap': '{a} et {b} se chevauchent',
+    'Column {n} overlaps {wall}': 'Le poteau {n} chevauche {wall}',
+    'Two columns overlap': 'Deux poteaux se chevauchent',
+    'A stair overlaps {wall}': 'Un escalier chevauche {wall}',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Appuyez pour placer chaque coin, puis appuyez deux fois (ou appuyez à nouveau sur le premier coin) pour terminer'
   },
@@ -671,6 +711,14 @@ export const T = {
     'Room': 'Stanza',
     'Door': 'Porta',
     'Window': 'Finestra',
+    'Design Check': 'Controllo del progetto',
+    'No issues found — your design looks clean.': 'Nessun problema trovato — il tuo progetto sembra pulito.',
+    'For review — not necessarily mistakes (e.g. an embedded column is often intentional).':
+      'Da verificare — non necessariamente errori (es. una colonna incorporata è spesso intenzionale).',
+    '{a} and {b} overlap': '{a} e {b} si sovrappongono',
+    'Column {n} overlaps {wall}': 'La colonna {n} si sovrappone a {wall}',
+    'Two columns overlap': 'Due colonne si sovrappongono',
+    'A stair overlaps {wall}': 'Una scala si sovrappone a {wall}',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Tocca per posizionare ogni angolo, poi tocca due volte (o tocca di nuovo il primo angolo) per terminare'
   },
@@ -781,6 +829,14 @@ export const T = {
     'Room': 'Komnata',
     'Door': 'Dver',
     'Window': 'Okno',
+    'Design Check': 'Proverka proekta',
+    'No issues found — your design looks clean.': 'Problem ne naydeno — vash proekt vyglyadit chisto.',
+    'For review — not necessarily mistakes (e.g. an embedded column is often intentional).':
+      'Dlya proverki — ne obyazatelno oshibki (naprimer, vstroennaya kolonna chasto sdelana namerenno).',
+    '{a} and {b} overlap': '{a} i {b} peresekayutsya',
+    'Column {n} overlaps {wall}': 'Kolonna {n} peresekaetsya s {wall}',
+    'Two columns overlap': 'Dve kolonny peresekayutsya',
+    'A stair overlaps {wall}': 'Lestnitsa peresekaetsya s {wall}',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
       'Nazhimayte, chtoby postavit kazhdyy ugol, zatem nazhmite dvazhdy (ili snova nazhmite na pervyy ugol), chtoby zavershit'
   }
