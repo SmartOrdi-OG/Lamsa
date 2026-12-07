@@ -3,13 +3,16 @@
 // البرنامج ثلاثية الأبعاد (بلا أصول جاهزة). دوال صرفة بلا أي اعتماد على Three.js أو React —
 // build3d.js بيلف الناتج بـ THREE.CanvasTexture لحاله (نفس مبدأ فصل planGeometry.js عن React)
 
+// label هون سلسلة إنجليزية عادية (مفتاح ترجمة) — نفس اصطلاح ROOM_TYPES بـroomTypes.js:
+// تُلف بـt() وقت العرض بدل ما تكون نص عربي مكتوب هون مباشرة، عشان تنعرض صح بكل اللغات
+// الثمانية لما ينضاف أول واجهة فعلية تستخدم هاد الكتالوج (اختيار مادة الجدار/الأرضية).
 export const MATERIALS = {
-  plaster: { label: "طلاء ناعم" },
-  brick: { label: "طوب" },
-  tile: { label: "بلاط" },
-  wood: { label: "خشب" },
-  marble: { label: "رخام" },
-  concrete: { label: "خرسانة مكشوفة" },
+  plaster: { label: "Plaster" },
+  brick: { label: "Brick" },
+  tile: { label: "Tile" },
+  wood: { label: "Wood" },
+  marble: { label: "Marble" },
+  concrete: { label: "Exposed concrete" },
 };
 
 function clamp(v, a, b) {

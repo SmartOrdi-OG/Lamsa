@@ -10,10 +10,10 @@
 // إضافي (زوايا فتح الباب، مضلعات الجدران) بيصير بفراغ DXF المُسطّح مباشرة — نفس المعادلات
 // بالضبط، بس بلا أي حاجة للقلق بخصوص كيف الانعكاس بيأثر على الزوايا حسابياً
 import {
-  DOOR_W, WIN_W, WALL_T, COLUMN_SIZE, roomArea, foundationFootprint, FOUNDATION_OVERHANG,
+  WALL_T, COLUMN_SIZE, roomArea, foundationFootprint, FOUNDATION_OVERHANG,
   miterExtension, dirBetween, isConvexVertex, polygonSignedArea, computeWallJoinExtensions,
   computeSharedBoundaries, computePolygonSharedBoundaries, sharedWallRanges, addPolygonSharedRanges,
-  wallRangeKey, complementRanges, dedupeDoorShapes, openingRowToShape, ADJ_EPS,
+  wallRangeKey, complementRanges, dedupeDoorShapes, openingRowToShape, ADJ_EPS, resolveOpeningWidth,
 } from "./build3d";
 import { openingMarkPoints, wallOpeningMarkPoints, roomCentroid, DIM_OFFSET, DIM_EXT, stairEffectiveFootprint, floorToFloorHeight, floorLabel } from "./planGeometry";
 import { computeOpeningsSchedule, openingTagMap } from "./scheduleExport";
@@ -134,7 +134,7 @@ function drawOpeningTagDxf(entities, p1, p2, tag) {
 }
 
 function drawDoorSwingDxf(entities, room, opening, xOffset, tag) {
-  const m = openingMarkPoints(room, opening, DOOR_W);
+  const m = openingMarkPoints(room, opening, resolveOpeningWidth(opening));
   const centroid = roomCentroid(room);
   const p1 = flip({ x: m.x1, y: m.y1 }, xOffset);
   const p2 = flip({ x: m.x2, y: m.y2 }, xOffset);
@@ -168,7 +168,7 @@ function drawDoorSwingDxf(entities, room, opening, xOffset, tag) {
 }
 
 function drawWindowMarkDxf(entities, room, opening, xOffset, tag) {
-  const m = openingMarkPoints(room, opening, WIN_W);
+  const m = openingMarkPoints(room, opening, resolveOpeningWidth(opening));
   const p1 = flip({ x: m.x1, y: m.y1 }, xOffset);
   const p2 = flip({ x: m.x2, y: m.y2 }, xOffset);
   dxfLine(entities, "A-GLAZ", p1, p2);
@@ -179,7 +179,7 @@ function drawWindowMarkDxf(entities, room, opening, xOffset, tag) {
 // بس على wallOpeningMarkPoints، وبلا مركز غرفة يحدد اتجاه فتح الباب (الجدار المنفرد ما إله
 // "داخل"، فبيفتح دايماً لنفس الجهة n1 — نفس اصطلاح drawWallDoorSwing بـplanGeometry.js)
 function drawWallDoorSwingDxf(entities, wall, opening, xOffset, tag) {
-  const m = wallOpeningMarkPoints(wall, opening, DOOR_W);
+  const m = wallOpeningMarkPoints(wall, opening, resolveOpeningWidth(opening));
   const p1 = flip({ x: m.x1, y: m.y1 }, xOffset);
   const p2 = flip({ x: m.x2, y: m.y2 }, xOffset);
 
@@ -205,7 +205,7 @@ function drawWallDoorSwingDxf(entities, wall, opening, xOffset, tag) {
 }
 
 function drawWallWindowMarkDxf(entities, wall, opening, xOffset, tag) {
-  const m = wallOpeningMarkPoints(wall, opening, WIN_W);
+  const m = wallOpeningMarkPoints(wall, opening, resolveOpeningWidth(opening));
   const p1 = flip({ x: m.x1, y: m.y1 }, xOffset);
   const p2 = flip({ x: m.x2, y: m.y2 }, xOffset);
   dxfLine(entities, "A-GLAZ", p1, p2);
@@ -356,7 +356,7 @@ function drawWallsDxf(entities, wallsForFloor, floorRooms, xOffset, tagMap) {
     const dir = dirBetween({ x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 });
     const p1 = { x: w.x1 - dir.x * startExt, y: w.y1 - dir.y * startExt };
     const p2 = { x: w.x2 + dir.x * endExt, y: w.y2 + dir.y * endExt };
-    const opens = (w.openings || []).map((o) => ({ position: o.position + startExt, width: o.kind === "door" ? DOOR_W : WIN_W }));
+    const opens = (w.openings || []).map((o) => ({ position: o.position + startExt, width: resolveOpeningWidth(o) }));
     drawWallEdge(entities, p1, p2, opens, xOffset);
     (w.openings || []).forEach((o) => {
       if (o.kind === "door") drawWallDoorSwingDxf(entities, w, o, xOffset, tagMap.get(o.id));
@@ -427,8 +427,8 @@ function buildFloorEntities(allRooms, floorRoomsList, stairsForFloor, columnsFor
           const at = (d) => ({ x: p1.x + dir.x * d, y: p1.y + dir.y * d });
           const opens = (room.openings || [])
             .filter((o) => o.edge_index === i)
-            .filter((o) => o.position - (o.kind === "door" ? DOOR_W : WIN_W) / 2 >= seg.start - 0.02 && o.position + (o.kind === "door" ? DOOR_W : WIN_W) / 2 <= seg.end + 0.02)
-            .map((o) => ({ position: o.position - seg.start + leftExt, width: o.kind === "door" ? DOOR_W : WIN_W }));
+            .filter((o) => o.position - resolveOpeningWidth(o) / 2 >= seg.start - 0.02 && o.position + resolveOpeningWidth(o) / 2 <= seg.end + 0.02)
+            .map((o) => ({ position: o.position - seg.start + leftExt, width: resolveOpeningWidth(o) }));
           drawWallEdge(entities, at(seg.start - leftExt), at(seg.end + rightExt), opens, xOffset);
         });
       }
@@ -436,8 +436,8 @@ function buildFloorEntities(allRooms, floorRoomsList, stairsForFloor, columnsFor
       rectRoomWallSegments(room, sharedRanges).forEach(({ wall, segStart, segEnd, leftExt, p1, p2 }) => {
         const opens = (room.openings || [])
           .filter((o) => o.wall === wall)
-          .filter((o) => o.position - (o.kind === "door" ? DOOR_W : WIN_W) / 2 >= segStart - 0.02 && o.position + (o.kind === "door" ? DOOR_W : WIN_W) / 2 <= segEnd + 0.02)
-          .map((o) => ({ position: o.position - segStart + leftExt, width: o.kind === "door" ? DOOR_W : WIN_W }));
+          .filter((o) => o.position - resolveOpeningWidth(o) / 2 >= segStart - 0.02 && o.position + resolveOpeningWidth(o) / 2 <= segEnd + 0.02)
+          .map((o) => ({ position: o.position - segStart + leftExt, width: resolveOpeningWidth(o) }));
         drawWallEdge(entities, p1, p2, opens, xOffset);
       });
       if (showDimensions) drawRoomDimensionsDxf(entities, room, xOffset);
@@ -477,7 +477,8 @@ function buildFloorEntities(allRooms, floorRoomsList, stairsForFloor, columnsFor
         .filter((o) => o.wall === wall && o.kind === "door")
         .filter((o) => {
           const absCenter = base + Number(o.position);
-          return absCenter - DOOR_W / 2 >= bnd.start - 0.02 && absCenter + DOOR_W / 2 <= bnd.end + 0.02;
+          const w = resolveOpeningWidth(o);
+          return absCenter - w / 2 >= bnd.start - 0.02 && absCenter + w / 2 <= bnd.end + 0.02;
         })
         .map((o) => {
           const shape = openingRowToShape(o, trueFullLen, wallHeight);

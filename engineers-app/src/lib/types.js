@@ -18,6 +18,8 @@
  * @property {number} position - المسافة بالمتر من أول طرف الجدار/الضلع
  * @property {("top"|"bottom"|"left"|"right")=} wall - للغرف المستطيلة بس
  * @property {number=} edge_index - للغرف الحرة (points) بس — فهرس الضلع بمصفوفة points
+ * @property {number=} width - عرض مخصص بالمتر (من كتالوج openingTypes.js أو مكتوب حر) —
+ *   غير موجودة = العرض الافتراضي (DOOR_W/WIN_W بـbuild3d.js)، حسب resolveOpeningWidth
  */
 
 /**

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { FLOOR_CAP, floorLabel } from '../lib/planGeometry.js';
 import { ROOM_TYPES, getRoomType } from '../lib/roomTypes.js';
-import { STAIR_WIDTH, stairMinWidth, stairMinWidthCodeRef } from '../lib/build3d.js';
+import { STAIR_WIDTH, stairMinWidth, stairMinWidthCodeRef, resolveOpeningWidth } from '../lib/build3d.js';
+import { MATERIALS } from '../lib/materials.js';
+import { presetsForKind, presetIdForWidth } from '../lib/openingTypes.js';
 
 // A plain `value={someNumber}` controlled input fights the user the
 // moment they clear it to type a new number: an empty field parses to
@@ -96,8 +98,10 @@ export default function Toolbar({
   onRenameRoom,
   onChangeRoomType,
   onResizeRoomInputs,
+  onChangeRoomMaterial,
   onDeleteRoom,
   selectedOpening,
+  onChangeOpeningWidth,
   onDeleteOpening,
   floorCount = 1,
   activeFloor = 0,
@@ -199,6 +203,32 @@ export default function Toolbar({
                 onChange={(e) => onRenameRoom(selectedRoom.id, e.target.value)}
                 style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, width: 140, ...itemNoShrink }}
               />
+              <label style={{ fontSize: 11, color: '#6b7280', ...itemNoShrink }}>
+                {t('Wall')}
+                <select
+                  value={selectedRoom.wall_material || ''}
+                  onChange={(e) => onChangeRoomMaterial(selectedRoom.id, 'wall_material', e.target.value || undefined)}
+                  style={{ marginInlineStart: 4, padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13 }}
+                >
+                  <option value="">{t('(default)')}</option>
+                  {Object.entries(MATERIALS).map(([key, m]) => (
+                    <option key={key} value={key}>{t(m.label)}</option>
+                  ))}
+                </select>
+              </label>
+              <label style={{ fontSize: 11, color: '#6b7280', ...itemNoShrink }}>
+                {t('Floor finish')}
+                <select
+                  value={selectedRoom.floor_material || ''}
+                  onChange={(e) => onChangeRoomMaterial(selectedRoom.id, 'floor_material', e.target.value || undefined)}
+                  style={{ marginInlineStart: 4, padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13 }}
+                >
+                  <option value="">{t('(default)')}</option>
+                  {Object.entries(MATERIALS).map(([key, m]) => (
+                    <option key={key} value={key}>{t(m.label)}</option>
+                  ))}
+                </select>
+              </label>
               {!selectedRoom.points && (
                 <>
                   <label style={{ fontSize: 12, color: '#6b7280', ...itemNoShrink }}>
@@ -238,15 +268,44 @@ export default function Toolbar({
           );
         })()}
 
-        {selectedOpening && (
-          <button
-            type="button"
-            style={{ ...btnStyle(false), ...itemNoShrink }}
-            onClick={() => { if (window.confirm(t('Delete this? This cannot be undone.'))) onDeleteOpening(selectedOpening); }}
-          >
-            {t('Delete Opening')}
-          </button>
-        )}
+        {selectedOpening && (() => {
+          const presets = presetsForKind(selectedOpening.kind);
+          const currentWidth = resolveOpeningWidth(selectedOpening);
+          return (
+            <>
+              <select
+                value={presetIdForWidth(selectedOpening.kind, currentWidth)}
+                onChange={(e) => {
+                  const preset = presets.find((p) => p.id === e.target.value);
+                  if (preset) onChangeOpeningWidth(selectedOpening, preset.width);
+                }}
+                style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, ...itemNoShrink }}
+              >
+                {presets.map((p) => (
+                  <option key={p.id} value={p.id}>{t(p.label)} ({p.width} m)</option>
+                ))}
+                <option value="custom">{t('Custom width')}</option>
+              </select>
+              <label style={{ fontSize: 12, color: '#6b7280', ...itemNoShrink }}>
+                {t('Width')}
+                <DimensionField
+                  entityId={selectedOpening.openingId}
+                  value={currentWidth}
+                  min={0.3}
+                  onCommit={(width) => onChangeOpeningWidth(selectedOpening, width)}
+                  style={{ width: 60, marginInlineStart: 4, padding: '4px 6px', borderRadius: 6, border: '1px solid #d1d5db' }}
+                />
+              </label>
+              <button
+                type="button"
+                style={{ ...btnStyle(false), ...itemNoShrink }}
+                onClick={() => { if (window.confirm(t('Delete this? This cannot be undone.'))) onDeleteOpening(selectedOpening); }}
+              >
+                {t('Delete Opening')}
+              </button>
+            </>
+          );
+        })()}
 
         {selectedStair && (() => {
           const minWidth = stairMinWidth(standard);

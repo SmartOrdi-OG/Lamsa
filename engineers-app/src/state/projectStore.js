@@ -158,6 +158,16 @@ function reducer(state, action) {
         )
       };
     }
+    case 'UPDATE_OPENING': {
+      return {
+        ...state,
+        rooms: state.rooms.map((r) =>
+          r.id === action.roomId
+            ? { ...r, openings: r.openings.map((o) => (o.id === action.openingId ? { ...o, ...action.patch } : o)) }
+            : r
+        )
+      };
+    }
     case 'ADD_FURNITURE': {
       const item = { id: nextId('furn'), kind: action.kind, x: action.x, y: action.y, rotation: 0 };
       return {
@@ -252,6 +262,16 @@ function reducer(state, action) {
         )
       };
     }
+    case 'UPDATE_WALL_OPENING': {
+      return {
+        ...state,
+        walls: (state.walls || []).map((w) =>
+          w.id === action.wallId
+            ? { ...w, openings: (w.openings || []).map((o) => (o.id === action.openingId ? { ...o, ...action.patch } : o)) }
+            : w
+        )
+      };
+    }
     default:
       return state;
   }
@@ -339,6 +359,7 @@ export function useProjectStore(initialProject) {
       moveOpening: (roomId, openingId, wall, position) =>
         trackedDispatch({ type: 'MOVE_OPENING', roomId, openingId, wall, position }),
       removeOpening: (roomId, openingId) => trackedDispatch({ type: 'REMOVE_OPENING', roomId, openingId }),
+      updateOpening: (roomId, openingId, patch) => trackedDispatch({ type: 'UPDATE_OPENING', roomId, openingId, patch }),
       addFurniture: (roomId, kind, x, y) => trackedDispatch({ type: 'ADD_FURNITURE', roomId, kind, x, y }),
       moveFurniture: (roomId, furnitureId, x, y, rotation) =>
         trackedDispatch({ type: 'MOVE_FURNITURE', roomId, furnitureId, x, y, rotation }),
@@ -355,6 +376,7 @@ export function useProjectStore(initialProject) {
       removeWall: (wallId) => trackedDispatch({ type: 'REMOVE_WALL', wallId }),
       addWallOpening: (wallId, kind, position) => trackedDispatch({ type: 'ADD_WALL_OPENING', wallId, kind, position }),
       removeWallOpening: (wallId, openingId) => trackedDispatch({ type: 'REMOVE_WALL_OPENING', wallId, openingId }),
+      updateWallOpening: (wallId, openingId, patch) => trackedDispatch({ type: 'UPDATE_WALL_OPENING', wallId, openingId, patch }),
       undo,
       redo
     }),
