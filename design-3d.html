@@ -5322,6 +5322,41 @@
   // instead of the floor — generalizes what used to be the 'switch'-only
   // path so Wall Clock/AC Unit/Water Heater reuse the exact same
   // placement, rotation, and thumbnail logic.
+  // Furniture keys flat/sturdy enough at the top to hold a small decor
+  // piece — matches the exact display `key` strings in D3D_CATEGORIES
+  // above. An explicit allowlist (rather than "any item under some height")
+  // avoids odd placements like a lamp resting on a bed or sofa cushion.
+  var D3D_SURFACE_ITEM_KEYS = [
+    'TV Unit', 'Side Table', 'Coffee Table', 'Round Coffee Table', 'Console Table',
+    'Dining Table', 'Round Dining Table', 'Oval Table', 'Nightstand', 'Dresser',
+    'Dressing Table', 'Desk', 'L-Shaped Desk', 'Study Desk', 'Sideboard',
+    'Cabinet', 'Drawer Cabinet', 'Corner Cabinet', 'Display Cabinet',
+    'Vanity', 'Double Vanity', 'Bookshelf', 'Shelf', 'Pantry Cabinet',
+    'Medicine Cabinet', 'Kitchen Island'
+  ];
+  // Small decor pieces that can rest on top of a D3D_SURFACE_ITEM_KEYS piece
+  // instead of always sitting on the floor — a TV on its TV unit, a plant or
+  // lamp on a table, exactly what was asked for.
+  var D3D_STACKABLE_ITEM_KEYS = ['TV', 'Table Lamp', 'Indoor Plant'];
+
+  // Finds the tallest surface (by top height) among already-placed
+  // D3D_SURFACE_ITEM_KEYS items whose floor footprint contains (x, z) — the
+  // height a stackable item placed/dragged to that spot should rest at, or
+  // null if it's not over any surface (so it falls back to the floor).
+  // Rotation isn't factored into the footprint check — same w/d-only
+  // simplification fp3dClampToRoomShape already uses elsewhere in this file.
+  function d3dSurfaceHeightAt(x, z, excludeIndex) {
+    var best = null;
+    d3dPlacedItems.forEach(function(it, i) {
+      if (i === excludeIndex || it.isWall) return;
+      if (D3D_SURFACE_ITEM_KEYS.indexOf(it.key) === -1) return;
+      var def = fp3dClassify(it.key.toLowerCase());
+      if (Math.abs(x - it.x) > def.w / 2 || Math.abs(z - it.z) > def.d / 2) return;
+      if (best === null || def.h > best) best = def.h;
+    });
+    return best;
+  }
+
   var D3D_WALL_ITEM_KEYS = ['switch', 'Wall Clock', 'AC Unit', 'Water Heater', 'Wall Light', 'Wall Art', 'Night Light', 'Wall Cabinet', 'Range Hood'];
   var D3D_WALL_ITEM_DIMS = {
     switch: { w: 0.3, d: 0.2, h: 0.4 },
@@ -5366,7 +5401,7 @@
         fp3dApplyShapeVariant(mesh, def.w, def.d, def.h, d3dFurnShapeText, d3dFurnColor);
         fp3dPolish(mesh, undefined, undefined, fp3dIsFabricItem(item.key.toLowerCase()));
         mesh.add(fp3dBuildContactShadow(def.w, def.d));
-        mesh.position.set(item.x, 0, item.z);
+        mesh.position.set(item.x, item.y || 0, item.z);
         mesh.rotation.y = item.rotY || 0;
       }
       mesh.userData.placedIndex = i;
@@ -5574,7 +5609,12 @@
     var def = fp3dClassify(d3dTool.toLowerCase());
     var clamped = fp3dClampToRoomShape(p.x, p.z, def.w / 2, def.d / 2);
     var x = clamped.x, z = clamped.z;
-    d3dPlacedItems.push({ key: d3dTool, isWall: false, x: x, z: z, rotY: 0 });
+    var newFloorItem = { key: d3dTool, isWall: false, x: x, z: z, rotY: 0 };
+    if (D3D_STACKABLE_ITEM_KEYS.indexOf(d3dTool) !== -1) {
+      var surfaceY = d3dSurfaceHeightAt(x, z);
+      if (surfaceY !== null) newFloorItem.y = surfaceY;
+    }
+    d3dPlacedItems.push(newFloorItem);
     d3dSelectedIndex = d3dPlacedItems.length - 1;
     d3dRebuildPlacedGroup();
     d3dSetTool('select'); // one tap places it, already selected — ready to move/rotate, not stamp another
@@ -5729,6 +5769,10 @@
       var dragClamped = fp3dClampToRoomShape(p.x, p.z, def.w / 2, def.d / 2);
       item.x = dragClamped.x;
       item.z = dragClamped.z;
+      if (D3D_STACKABLE_ITEM_KEYS.indexOf(item.key) !== -1) {
+        var dragSurfaceY = d3dSurfaceHeightAt(item.x, item.z, d3dDragIndex);
+        item.y = dragSurfaceY !== null ? dragSurfaceY : 0;
+      }
       d3dRebuildPlacedGroup();
       event.preventDefault();
       return;
