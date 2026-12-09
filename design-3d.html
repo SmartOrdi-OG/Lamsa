@@ -4758,6 +4758,25 @@
     scene.add(sStub);
     scene.add(eStub);
 
+    // Full-height S/E walls, same geometry as the N/W ones above but built
+    // hidden — the open-corner dollhouse look in the normal view still
+    // reads fine from the short stubs alone. Shown only in Walk Mode (see
+    // d3dEnterWalkMode/d3dExitWalkMode below), where the camera is actually
+    // inside the room and an open corner would look out into nothing — and
+    // lets wall items (Wall Art, Wall Clock, etc.) be placed on all four
+    // walls while walking instead of just N/W (see d3dPerformClickAction's
+    // wallObjs, gated the same way to d3dWalkModeActive).
+    var sWall = new THREE.Mesh(new THREE.BoxGeometry(roomLen, wallH, wallT), wallMat);
+    sWall.position.set(roomLen / 2, wallH / 2, roomWid - wallT / 2);
+    sWall.visible = false;
+    var eWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, eWallLen), wallMat);
+    eWall.position.set(roomLen - wallT / 2, wallH / 2, eWallOffset + eWallLen / 2);
+    eWall.visible = false;
+    fp3dPolish(sWall, 0.88, 0, false, true);
+    fp3dPolish(eWall, 0.88, 0, false, true);
+    scene.add(sWall);
+    scene.add(eWall);
+
     // Extra walls beyond the main N/W pair, needed by every non-rectangle
     // shape to close off whatever it cuts away or adds — none of these
     // are reachable by door/window placement or the Switch tool, same as
@@ -4914,6 +4933,8 @@
     d3dFloorMesh = floor;
     d3dNWallMesh = nWall;
     d3dWWallMesh = wWall;
+    d3dSWallMesh = sWall;
+    d3dEWallMesh = eWall;
     d3dNWallOffset = nWallOffset;
     d3dNWallLen = nWallLen;
     d3dWWallOffset = wWallOffset;
@@ -5102,7 +5123,7 @@
   // so every clamp/placement check below can stay written in terms of
   // them without an extra "which shape is this" branch at each call site.
   var d3dRoomShape = 'rect', d3dCutW = 0, d3dCutD = 0, d3dStemW = 0, d3dGapW = 0;
-  var d3dFloorMesh = null, d3dNWallMesh = null, d3dWWallMesh = null;
+  var d3dFloorMesh = null, d3dNWallMesh = null, d3dWWallMesh = null, d3dSWallMesh = null, d3dEWallMesh = null;
   // The N/W walls' own offset+length along their axis (differ from the
   // room's overall roomLen/roomWid on non-rect shapes — see the isT/isL/
   // isDiag/isU formulas where these are first computed) — kept here so
@@ -5357,6 +5378,16 @@
     return best;
   }
 
+  // Which wall a raycast hit belongs to — used both to tag a newly placed
+  // wall item and (in d3dRebuildPlacedGroup) to orient its mesh to face
+  // into the room from whichever of the four walls it's on.
+  function d3dWallSideFromMesh(mesh) {
+    if (mesh === d3dWWallMesh) return 'W';
+    if (mesh === d3dSWallMesh) return 'S';
+    if (mesh === d3dEWallMesh) return 'E';
+    return 'N';
+  }
+
   var D3D_WALL_ITEM_KEYS = ['switch', 'Wall Clock', 'AC Unit', 'Water Heater', 'Wall Light', 'Wall Art', 'Night Light', 'Wall Cabinet', 'Range Hood'];
   var D3D_WALL_ITEM_DIMS = {
     switch: { w: 0.3, d: 0.2, h: 0.4 },
@@ -5394,7 +5425,11 @@
       if (item.isWall) {
         mesh = d3dBuildWallItemMesh(item.key);
         mesh.position.set(item.x, item.y, item.z);
+        // Each wall faces a different way into the room — rotate the
+        // (default N-facing, +Z) mesh to match whichever wall it's on.
         if (item.wallSide === 'W') mesh.rotation.y = Math.PI / 2;
+        else if (item.wallSide === 'E') mesh.rotation.y = -Math.PI / 2;
+        else if (item.wallSide === 'S') mesh.rotation.y = Math.PI;
       } else {
         var def = fp3dClassify(item.key.toLowerCase());
         mesh = def.model ? fp3dBuildFromModel(def.model, def.w, def.d, def.h, d3dFurnColor) : def.build(def.w, def.d, def.h, d3dFurnColor);
@@ -5567,13 +5602,14 @@
     }
 
     if (D3D_WALL_ITEM_KEYS.indexOf(d3dTool) !== -1) {
-      var wallObjs = [d3dNWallMesh, d3dWWallMesh].filter(Boolean);
+      // All four walls only in Walk Mode (see d3dEnterWalkMode) — in the
+      // normal view S/E stay the open corner, same as before.
+      var wallObjs = (d3dWalkModeActive ? [d3dNWallMesh, d3dWWallMesh, d3dSWallMesh, d3dEWallMesh] : [d3dNWallMesh, d3dWWallMesh]).filter(Boolean);
       var wallHits = d3dGetIntersects(event, wallObjs);
       if (!wallHits.length) return;
       var hit = wallHits[0];
-      var isNWall = hit.object === d3dNWallMesh;
       d3dPlacedItems.push({
-        key: d3dTool, isWall: true, wallSide: isNWall ? 'N' : 'W',
+        key: d3dTool, isWall: true, wallSide: d3dWallSideFromMesh(hit.object),
         x: hit.point.x, y: fp3dClamp(hit.point.y, 0.3, d3dWallH - 0.3), z: hit.point.z, rotY: 0
       });
       d3dSelectedIndex = d3dPlacedItems.length - 1;
@@ -5587,13 +5623,12 @@
     // through to the normal floor placement below, which puts the TV on
     // its own stand. That's the common case (TV on a TV unit/table).
     if (d3dTool === 'TV') {
-      var tvWallObjs = [d3dNWallMesh, d3dWWallMesh].filter(Boolean);
+      var tvWallObjs = (d3dWalkModeActive ? [d3dNWallMesh, d3dWWallMesh, d3dSWallMesh, d3dEWallMesh] : [d3dNWallMesh, d3dWWallMesh]).filter(Boolean);
       var tvWallHits = d3dGetIntersects(event, tvWallObjs);
       if (tvWallHits.length) {
         var tvHit = tvWallHits[0];
-        var tvIsNWall = tvHit.object === d3dNWallMesh;
         d3dPlacedItems.push({
-          key: 'TV', isWall: true, wallSide: tvIsNWall ? 'N' : 'W',
+          key: 'TV', isWall: true, wallSide: d3dWallSideFromMesh(tvHit.object),
           x: tvHit.point.x, y: fp3dClamp(tvHit.point.y, 0.3, d3dWallH - 0.3), z: tvHit.point.z, rotY: 0
         });
         d3dSelectedIndex = d3dPlacedItems.length - 1;
@@ -5720,6 +5755,11 @@
     d3dWalkPitch = 0;
     d3dWalkApplyCamera();
     d3dSetTool(null);
+    // Show the full S/E walls (hidden in the normal open-corner view) so
+    // the room reads as fully enclosed from inside, and so Wall Art/Wall
+    // Clock/etc. can be placed on them too (see d3dPerformClickAction).
+    if (d3dSWallMesh) d3dSWallMesh.visible = true;
+    if (d3dEWallMesh) d3dEWallMesh.visible = true;
     var overlay = document.getElementById('d3dWalkOverlay');
     if (overlay) overlay.style.display = 'block';
     var toggleBtn = document.getElementById('d3dWalkToggleBtn');
@@ -5737,6 +5777,9 @@
     d3dWalkLooking = false;
     if (d3dWalkSavedCamera) d3dCamera = d3dWalkSavedCamera;
     d3dWalkSavedCamera = null;
+    // Back to the normal open-corner dollhouse look.
+    if (d3dSWallMesh) d3dSWallMesh.visible = false;
+    if (d3dEWallMesh) d3dEWallMesh.visible = false;
     if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
     var overlay = document.getElementById('d3dWalkOverlay');
     if (overlay) overlay.style.display = 'none';
