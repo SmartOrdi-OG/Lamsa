@@ -117,14 +117,42 @@ const FurnitureDetection = z.object({ items: z.array(FurnitureItem).max(8) });
 
 const anthropic = process.env.ANTHROPIC_API_KEY ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }) : null;
 
+// Every image_url this feature ever receives is a just-generated design,
+// hosted on fal.ai's own CDN (see d3dPollForResult/d3dRefineWithNano etc. in
+// each caller page) — same host allowlist as api/download-image.js.
+const SHOP_SUGGEST_IMAGE_HOST_SUFFIXES = ['.fal.media', '.fal.run', 'fal.media', 'fal.run'];
+
+// Downloads the image ourselves and hands Claude the bytes directly
+// (source: 'base64') instead of a source: 'url' for Claude's own servers to
+// fetch. Handing Claude a raw fal.ai URL intermittently failed in production
+// with "400 Unable to download the file" (confirmed via the admin error
+// log) — fal.ai's CDN is reachable fine server-to-server (api/download-image.js
+// already proves this), so the likely cause is fal.ai treating Anthropic's
+// fetcher differently (rate limits, bot/CORS-style filtering) than our own
+// server. Downloading here removes that whole dependency.
+async function fetchImageAsBase64(imageUrl) {
+  const parsed = new URL(imageUrl);
+  const hostOk = SHOP_SUGGEST_IMAGE_HOST_SUFFIXES.some((suffix) =>
+    parsed.hostname === suffix.replace(/^\./, '') || parsed.hostname.endsWith(suffix)
+  );
+  if (!hostOk) throw new Error('Image host not allowed');
+
+  const resp = await fetch(parsed.toString());
+  if (!resp.ok) throw new Error(`Failed to download image (${resp.status})`);
+  const mediaType = resp.headers.get('content-type') || 'image/jpeg';
+  const data = Buffer.from(await resp.arrayBuffer()).toString('base64');
+  return { mediaType, data };
+}
+
 async function detectFurnitureItems(imageUrl) {
+  const { mediaType, data } = await fetchImageAsBase64(imageUrl);
   const response = await anthropic.messages.parse({
     model: 'claude-opus-5-5',
     max_tokens: 2048,
     messages: [{
       role: 'user',
       content: [
-        { type: 'image', source: { type: 'url', url: imageUrl } },
+        { type: 'image', source: { type: 'base64', media_type: mediaType, data } },
         {
           type: 'text',
           text: 'Identify the distinct furniture and decor pieces visible in this room photo (sofas, chairs, tables, beds, storage, lighting, rugs, mirrors, etc). Do not include walls, floors, windows, doors, or anything you are not confident is actually visible. For each piece give only its category, dominant color, and style — nothing else.'
