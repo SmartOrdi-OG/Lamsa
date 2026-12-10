@@ -2596,6 +2596,36 @@
   // notch here (same corner, just clipped further by the actual diagonal
   // wall) — a little stricter than the true diagonal footprint, but simple
   // and never lets anything clip through a wall.
+  // A piece rotated to an arbitrary angle (the Rotate buttons move it 15°
+  // at a tap — rotation is free, not locked to 90° steps) has a wider/
+  // taller axis-aligned footprint than its own unrotated w/d, in exactly
+  // the way a tilted rectangle's bounding box is bigger than the
+  // rectangle itself. Every call that clamps/snaps a piece against the
+  // walls needs these real half-extents, not the raw catalog w/2, d/2 —
+  // otherwise a rotated piece either stops short of the wall (a gap that
+  // looks like a bug, and was: dragging never let you press it flush) or
+  // overlaps into it, depending on whether w or d happens to be larger.
+  function fp3dRotatedHalfExtents(halfW, halfD, rotY) {
+    var c = Math.abs(Math.cos(rotY || 0)), s = Math.abs(Math.sin(rotY || 0));
+    return { hx: halfW * c + halfD * s, hz: halfW * s + halfD * c };
+  }
+
+  // How close (meters) a piece's edge needs to get to one of the four
+  // outer walls while being placed/dragged before it snaps flush against
+  // it (gap closed to exactly zero) — makes "push it against the wall to
+  // use the space" a reliable one-drag action instead of needing pixel-
+  // perfect precision to close the last centimeter by hand. Only the
+  // four straight outer walls; the notch/stem/gap edges of an L/T/U/
+  // diagonal room are left to fp3dClampToRoomShape alone, same as before.
+  var D3D_WALL_SNAP_DIST = 0.15;
+  function fp3dSnapToWalls(x, z, hx, hz) {
+    if (x - hx <= D3D_WALL_SNAP_DIST) x = hx;
+    else if (d3dRoomLen - (x + hx) <= D3D_WALL_SNAP_DIST) x = d3dRoomLen - hx;
+    if (z - hz <= D3D_WALL_SNAP_DIST) z = hz;
+    else if (d3dRoomWid - (z + hz) <= D3D_WALL_SNAP_DIST) z = d3dRoomWid - hz;
+    return { x: x, z: z };
+  }
+
   function fp3dClampToRoomShape(x, z, marginX, marginZ) {
     x = fp3dClamp(x, marginX, Math.max(marginX, d3dRoomLen - marginX));
     z = fp3dClamp(z, marginZ, Math.max(marginZ, d3dRoomWid - marginZ));
@@ -5643,7 +5673,8 @@
     var p = floorHits[0].point;
     var def = fp3dClassify(d3dTool.toLowerCase());
     var clamped = fp3dClampToRoomShape(p.x, p.z, def.w / 2, def.d / 2);
-    var x = clamped.x, z = clamped.z;
+    var snapped = fp3dSnapToWalls(clamped.x, clamped.z, def.w / 2, def.d / 2);
+    var x = snapped.x, z = snapped.z;
     var newFloorItem = { key: d3dTool, isWall: false, x: x, z: z, rotY: 0 };
     if (D3D_STACKABLE_ITEM_KEYS.indexOf(d3dTool) !== -1) {
       var surfaceY = d3dSurfaceHeightAt(x, z);
@@ -5809,9 +5840,16 @@
       var item = d3dPlacedItems[d3dDragIndex];
       var def = fp3dClassify(item.key.toLowerCase());
       var p = floorHits[0].point;
-      var dragClamped = fp3dClampToRoomShape(p.x, p.z, def.w / 2, def.d / 2);
-      item.x = dragClamped.x;
-      item.z = dragClamped.z;
+      // Rotation-aware half-extents, not raw def.w/2, def.d/2 — a piece
+      // rotated away from its default orientation has a different
+      // footprint along each world axis, and without this it could never
+      // actually be dragged flush against a wall (or could overlap it),
+      // depending on which of w/d ended up facing that wall.
+      var dragExt = fp3dRotatedHalfExtents(def.w / 2, def.d / 2, item.rotY || 0);
+      var dragClamped = fp3dClampToRoomShape(p.x, p.z, dragExt.hx, dragExt.hz);
+      var dragSnapped = fp3dSnapToWalls(dragClamped.x, dragClamped.z, dragExt.hx, dragExt.hz);
+      item.x = dragSnapped.x;
+      item.z = dragSnapped.z;
       if (D3D_STACKABLE_ITEM_KEYS.indexOf(item.key) !== -1) {
         var dragSurfaceY = d3dSurfaceHeightAt(item.x, item.z, d3dDragIndex);
         item.y = dragSurfaceY !== null ? dragSurfaceY : 0;
