@@ -5,6 +5,7 @@ import Toolbar from './Toolbar.jsx';
 import PhotoRealModal from './PhotoRealModal.jsx';
 import OpeningsScheduleModal from './OpeningsScheduleModal.jsx';
 import ClashReportModal from './ClashReportModal.jsx';
+import ShareModal from './ShareModal.jsx';
 import { useProjectStore, createStair, createColumn, createWall } from '../state/projectStore.js';
 import { getRoomType, BALCONY_WALL_HEIGHT } from '../lib/roomTypes.js';
 import { exportPlanImage } from '../lib/exportPlan.js';
@@ -17,7 +18,10 @@ import { MATERIALS } from '../lib/materials.js';
 const THUMBNAIL_W = 320;
 const THUMBNAIL_H = 200;
 
-export default function EditorView({ initialProject, projectId, onBack, onSave, t }) {
+export default function EditorView({
+  initialProject, projectId, isOwner = true, ownerEmail, collaborators = [], lastEditedBy,
+  onInvite, onRemoveCollaborator, onBack, onSave, t
+}) {
   const { project, rooms, stairs, columns, walls, canUndo, canRedo, actions } = useProjectStore(initialProject);
   const standard = project.code_standard || 'irc';
   const [mode, setMode] = useState('select');
@@ -39,6 +43,7 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
   const [showPhotoReal, setShowPhotoReal] = useState(false);
   const [showSchedule, setShowSchedule] = useState(false);
   const [showClashReport, setShowClashReport] = useState(false);
+  const [showShare, setShowShare] = useState(false);
   const viewportRef = useRef(null);
   // Side-by-side 2D/3D only works once there's room for both — below that,
   // stack them instead so neither gets squeezed into an unusable sliver
@@ -232,6 +237,12 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
               : { display: 'flex', flexWrap: 'wrap', rowGap: 8, gap: 8, alignItems: 'center', justifyContent: 'flex-end', flexBasis: '100%', minWidth: 0 }
           }
         >
+          {!isOwner && (
+            <span style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap' }}>
+              {t('Shared by {email}').replace('{email}', ownerEmail || '')}
+              {lastEditedBy ? ` · ${t('Last edited by {email}').replace('{email}', lastEditedBy)}` : ''}
+            </span>
+          )}
           <span style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap' }}>{saveMsg}</span>
           <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} />
@@ -299,6 +310,15 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
           >
             {t('Generate realistic image')}
           </button>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setShowShare(true)}
+              style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}
+            >
+              {t('Share')}{collaborators.length > 0 ? ` (${collaborators.length})` : ''}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleSave}
@@ -485,6 +505,17 @@ export default function EditorView({ initialProject, projectId, onBack, onSave, 
           stairs={stairs}
           wallHeight={project.wall_height}
           onClose={() => setShowClashReport(false)}
+          t={t}
+        />
+      )}
+
+      {showShare && (
+        <ShareModal
+          projectId={projectId}
+          collaborators={collaborators}
+          onInvite={onInvite}
+          onRemove={onRemoveCollaborator}
+          onClose={() => setShowShare(false)}
           t={t}
         />
       )}

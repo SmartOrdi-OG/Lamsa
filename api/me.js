@@ -1,7 +1,8 @@
 import crypto from 'crypto';
 import {
   redis, addRating, getGenerationCount, getUserSubscription, getDesignHistory, clearDesignHistory, logError,
-  getEngineerEntitlement, setEngineerEntitlement, listEngineerProjects, getEngineerProject, saveEngineerProject, deleteEngineerProject
+  getEngineerEntitlement, setEngineerEntitlement, listEngineerProjects, getEngineerProject, saveEngineerProject, deleteEngineerProject,
+  addEngineerCollaborator, removeEngineerCollaborator, listSharedEngineerProjects
 } from './_db.js';
 import { requireSessionEmail, getUser, deleteUser, getSessionTokenFromRequest, destroySession, clearSessionCookie } from './_auth.js';
 import { APPLE_IAP_PLANS, grantAppleCreditsIfNewPeriod } from './_stripe.js';
@@ -92,7 +93,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      const { action, rating, comment, projectId, project } = req.body || {};
+      const { action, rating, comment, projectId, project, ownerEmail: rawOwnerEmail, collaboratorEmail } = req.body || {};
 
       if (action === 'rate') {
         const ratingNum = parseInt(rating, 10);
@@ -145,27 +146,92 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, entitlement: granted });
       }
 
-      // Engineers section project save/delete — gated server-side on the
-      // entitlement regardless of what the client-side UI already hid,
-      // since that's cosmetic only.
-      if (action === 'engineer_save' || action === 'engineer_delete') {
-        const entitlement = await getEngineerEntitlement(email);
-        if (!hasEngineerAccess(entitlement)) return res.status(403).json({ error: 'Engineers access required' });
+      // Engineers section project save/delete/sharing — gated server-side
+      // regardless of what the client-side UI already hid, since that's
+      // cosmetic only.
+      //
+      // A shared project is still addressed by its OWNER's email + a
+      // projectId (see engineerProjectKey in _db.js) — a collaborator
+      // passes ownerEmail so the server knows which project this is;
+      // omitted, it defaults to the requester's own email (today's exact
+      // behavior for a project you own yourself). The owner's own
+      // entitlement gates the whole project — a collaborator rides on it
+      // rather than needing an Engineers subscription of their own (the
+      // chosen scope: "just a regular Lamsa account").
+      if (
+        action === 'engineer_save' || action === 'engineer_delete' ||
+        action === 'engineer_invite' || action === 'engineer_remove_collaborator' || action === 'engineer_leave_shared'
+      ) {
+        const ownerEmail = (rawOwnerEmail || email).trim().toLowerCase();
+        const isOwner = ownerEmail === email;
 
-        if (action === 'engineer_delete') {
+        const ownerEntitlement = await getEngineerEntitlement(ownerEmail);
+        if (!hasEngineerAccess(ownerEntitlement)) return res.status(403).json({ error: 'Engineers access required' });
+
+        // Fetched once up front (not just for the access check below) so
+        // engineer_save can also carry the project's existing
+        // `collaborators` list forward — otherwise a plain re-save would
+        // silently wipe out everyone who'd been invited.
+        const existing = projectId ? await getEngineerProject(ownerEmail, projectId) : null;
+
+        // Any non-owner action needs an existing project to check against —
+        // a collaborator can never be creating a brand new one.
+        if (!isOwner) {
           if (!projectId) return res.status(400).json({ error: 'projectId is required' });
-          await deleteEngineerProject(email, projectId);
+          const collaborators = (existing && existing.collaborators) || [];
+          if (!collaborators.includes(email)) return res.status(403).json({ error: 'You do not have access to this project' });
+        }
+
+        if (action === 'engineer_invite') {
+          if (!isOwner) return res.status(403).json({ error: 'Only the project owner can invite collaborators' });
+          if (!projectId) return res.status(400).json({ error: 'projectId is required' });
+          if (!collaboratorEmail || typeof collaboratorEmail !== 'string') return res.status(400).json({ error: 'collaboratorEmail is required' });
+          const normalized = collaboratorEmail.trim().toLowerCase();
+          if (normalized === email) return res.status(400).json({ error: "You can't invite yourself" });
+          const updated = await addEngineerCollaborator(ownerEmail, projectId, normalized);
+          if (!updated) return res.status(404).json({ error: 'Project not found' });
+          return res.status(200).json({ ok: true, collaborators: updated.collaborators });
+        }
+
+        if (action === 'engineer_remove_collaborator') {
+          if (!projectId) return res.status(400).json({ error: 'projectId is required' });
+          if (!collaboratorEmail || typeof collaboratorEmail !== 'string') return res.status(400).json({ error: 'collaboratorEmail is required' });
+          // Either the owner removes someone, or a collaborator removes themself.
+          if (!isOwner && collaboratorEmail.trim().toLowerCase() !== email) {
+            return res.status(403).json({ error: 'Only the project owner can remove other collaborators' });
+          }
+          const updated = await removeEngineerCollaborator(ownerEmail, projectId, collaboratorEmail);
+          if (!updated) return res.status(404).json({ error: 'Project not found' });
+          return res.status(200).json({ ok: true, collaborators: updated.collaborators });
+        }
+
+        if (action === 'engineer_leave_shared') {
+          if (isOwner) return res.status(400).json({ error: 'You own this project — delete it instead of leaving it' });
+          await removeEngineerCollaborator(ownerEmail, projectId, email);
           return res.status(200).json({ ok: true });
         }
 
+        if (action === 'engineer_delete') {
+          if (!isOwner) return res.status(403).json({ error: 'Only the project owner can delete this project' });
+          if (!projectId) return res.status(400).json({ error: 'projectId is required' });
+          await deleteEngineerProject(ownerEmail, projectId);
+          return res.status(200).json({ ok: true });
+        }
+
+        // engineer_save
         if (!project || typeof project !== 'object') return res.status(400).json({ error: 'project is required' });
         const serialized = JSON.stringify(project);
         if (serialized.length > MAX_ENGINEER_PROJECT_BYTES) {
           return res.status(413).json({ error: 'Project is too large to save' });
         }
         const id = projectId || crypto.randomUUID();
-        const blob = { project, updatedAt: new Date().toISOString() };
-        await saveEngineerProject(email, id, blob);
+        const blob = {
+          project,
+          updatedAt: new Date().toISOString(),
+          collaborators: (existing && existing.collaborators) || [],
+          lastEditedBy: email,
+        };
+        await saveEngineerProject(ownerEmail, id, blob);
         return res.status(200).json({ ok: true, projectId: id });
       }
 
@@ -182,16 +248,34 @@ export default async function handler(req, res) {
 
     // Engineers section's project list/load — same reasoning as `view=history`.
     if (req.query.view === 'engineer') {
-      const entitlement = await getEngineerEntitlement(email);
-      if (!hasEngineerAccess(entitlement)) return res.status(403).json({ error: 'Engineers access required' });
-
       if (req.query.projectId) {
-        const blob = await getEngineerProject(email, req.query.projectId);
+        // Same ownerEmail convention as the POST actions above — omitted,
+        // this is a project the requester owns themselves.
+        const ownerEmail = (req.query.ownerEmail || email).trim().toLowerCase();
+        const isOwner = ownerEmail === email;
+        const ownerEntitlement = await getEngineerEntitlement(ownerEmail);
+        if (!hasEngineerAccess(ownerEntitlement)) return res.status(403).json({ error: 'Engineers access required' });
+
+        const blob = await getEngineerProject(ownerEmail, req.query.projectId);
         if (!blob) return res.status(404).json({ error: 'Project not found' });
-        return res.status(200).json({ project: blob.project, updatedAt: blob.updatedAt });
+        const collaborators = blob.collaborators || [];
+        if (!isOwner && !collaborators.includes(email)) return res.status(403).json({ error: 'You do not have access to this project' });
+        return res.status(200).json({
+          project: blob.project, updatedAt: blob.updatedAt,
+          isOwner, ownerEmail, collaborators, lastEditedBy: blob.lastEditedBy || null,
+        });
       }
-      const projects = await listEngineerProjects(email);
-      return res.status(200).json({ projects });
+
+      // Listing combines projects the requester owns (their own
+      // entitlement gates these, exactly as before) with projects shared
+      // WITH them as a collaborator (gated on each project's own owner's
+      // entitlement instead — a collaborator needs no Engineers
+      // subscription of their own, by design).
+      const entitlement = await getEngineerEntitlement(email);
+      const owned = hasEngineerAccess(entitlement) ? await listEngineerProjects(email) : [];
+      const shared = await listSharedEngineerProjects(email);
+      const projects = owned.map((p) => ({ ...p, isOwner: true })).concat(shared.map((p) => ({ ...p, isOwner: false })));
+      return res.status(200).json({ projects, hasOwnEngineerAccess: hasEngineerAccess(entitlement) });
     }
 
     const user = await getUser(email);
