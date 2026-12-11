@@ -1,12 +1,21 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import Viewport3D from './Viewport3D.jsx';
 import PlanEditor2D from './PlanEditor2D.jsx';
 import Toolbar from './Toolbar.jsx';
-import PhotoRealModal from './PhotoRealModal.jsx';
-import OpeningsScheduleModal from './OpeningsScheduleModal.jsx';
-import ClashReportModal from './ClashReportModal.jsx';
-import StructuralReportModal from './StructuralReportModal.jsx';
-import ShareModal from './ShareModal.jsx';
+// Lazy-loaded: each of these only mounts after a user opens it (every
+// one below is behind a `{showX && <Modal/>}` conditional, never
+// rendered on initial load), and each pulls in its own report/estimate
+// lib module (structuralEstimate.js, lintelEstimate.js,
+// clashDetection.js, scheduleExport.js) that would otherwise sit unused
+// in the initial bundle a phone has to download and parse just to open
+// the editor at all. fallback={null} on each Suspense boundary below
+// — these are small chunks, so a visible loading state would be more
+// distracting than the brief gap it covers.
+const PhotoRealModal = lazy(() => import('./PhotoRealModal.jsx'));
+const OpeningsScheduleModal = lazy(() => import('./OpeningsScheduleModal.jsx'));
+const ClashReportModal = lazy(() => import('./ClashReportModal.jsx'));
+const StructuralReportModal = lazy(() => import('./StructuralReportModal.jsx'));
+const ShareModal = lazy(() => import('./ShareModal.jsx'));
 import { useProjectStore, createStair, createColumn, createWall } from '../state/projectStore.js';
 import { getRoomType, BALCONY_WALL_HEIGHT } from '../lib/roomTypes.js';
 import { exportPlanImage } from '../lib/exportPlan.js';
@@ -484,57 +493,59 @@ export default function EditorView({
         </div>
       </div>
 
-      {showPhotoReal && (
-        <PhotoRealModal
-          captureImage={() => viewportRef.current && viewportRef.current.captureImage()}
-          onClose={() => setShowPhotoReal(false)}
-          t={t}
-        />
-      )}
+      <Suspense fallback={null}>
+        {showPhotoReal && (
+          <PhotoRealModal
+            captureImage={() => viewportRef.current && viewportRef.current.captureImage()}
+            onClose={() => setShowPhotoReal(false)}
+            t={t}
+          />
+        )}
 
-      {showSchedule && (
-        <OpeningsScheduleModal
-          rooms={rooms}
-          walls={walls}
-          wallHeight={project.wall_height}
-          onClose={() => setShowSchedule(false)}
-          t={t}
-        />
-      )}
+        {showSchedule && (
+          <OpeningsScheduleModal
+            rooms={rooms}
+            walls={walls}
+            wallHeight={project.wall_height}
+            onClose={() => setShowSchedule(false)}
+            t={t}
+          />
+        )}
 
-      {showClashReport && (
-        <ClashReportModal
-          rooms={rooms}
-          walls={walls}
-          columns={columns}
-          stairs={stairs}
-          wallHeight={project.wall_height}
-          standard={standard}
-          onClose={() => setShowClashReport(false)}
-          t={t}
-        />
-      )}
+        {showClashReport && (
+          <ClashReportModal
+            rooms={rooms}
+            walls={walls}
+            columns={columns}
+            stairs={stairs}
+            wallHeight={project.wall_height}
+            standard={standard}
+            onClose={() => setShowClashReport(false)}
+            t={t}
+          />
+        )}
 
-      {showStructural && (
-        <StructuralReportModal
-          rooms={rooms}
-          walls={walls}
-          wallHeight={project.wall_height}
-          onClose={() => setShowStructural(false)}
-          t={t}
-        />
-      )}
+        {showStructural && (
+          <StructuralReportModal
+            rooms={rooms}
+            walls={walls}
+            wallHeight={project.wall_height}
+            onClose={() => setShowStructural(false)}
+            t={t}
+          />
+        )}
 
-      {showShare && (
-        <ShareModal
-          projectId={projectId}
-          collaborators={collaborators}
-          onInvite={onInvite}
-          onRemove={onRemoveCollaborator}
-          onClose={() => setShowShare(false)}
-          t={t}
-        />
-      )}
+        {showShare && (
+          <ShareModal
+            projectId={projectId}
+            collaborators={collaborators}
+            onInvite={onInvite}
+            onRemove={onRemoveCollaborator}
+            onClose={() => setShowShare(false)}
+            t={t}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

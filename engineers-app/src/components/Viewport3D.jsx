@@ -260,36 +260,62 @@ const Viewport3D = forwardRef(function Viewport3D(
   useEffect(() => {
     const s = stateRef.current;
     if (!s.group) return;
-    const effectiveWallMaterial = renderView ? 'brick' : wallMaterial;
-    rebuildGroup(s.group, rooms, stairs, wallHeight, wallColor, s.center, s.animState, textureCacheRef.current, effectiveWallMaterial, { hideRoofs: dollhouse, floorGap, columns, walls, showFoundation });
 
-    if (renderView) {
-      const floorBaseYMap = computeFloorBaseYMap(rooms, wallHeight, Math.max(0, ...(stairs || []).map((st) => (st.floor ?? 0) + 1)), floorGap);
-      rooms.forEach((r) => {
-        if (!r.name) return;
-        const roomWallHeight = r.wall_height ?? wallHeight;
-        const floorBaseY = floorBaseYMap.get(r.floor ?? 0) ?? 0;
-        const cx = r.gx + r.gw / 2 - s.center.x;
-        const cz = r.gy + r.gh / 2 - s.center.z;
-        const sprite = makeRoomLabelSprite(r.name);
-        sprite.position.set(cx, floorBaseY + roomWallHeight * 0.55, cz);
-        s.group.add(sprite);
-      });
-    }
+    // The 2D plan editor (PlanEditor2D) is mounted side-by-side with this
+    // viewport and dispatches a project-state update on every single
+    // pointermove while dragging a room/wall/stair/column — not just on
+    // drag-end — so this effect can re-run dozens of times a second
+    // during one drag. rebuildGroup tears down and rebuilds the ENTIRE
+    // scene (every wall, room, opening, stair, column, piece of
+    // furniture), real CPU work that's cheap once per interaction but
+    // adds up fast at that frequency, especially on a phone. Coalescing
+    // to at most one rebuild per animation frame — cancelling any rebuild
+    // still pending from an even newer prop change, same as this
+    // component's other rAF-driven loops — keeps the "live 3D preview
+    // while editing" feature (this is advertised, not incidental) smooth
+    // instead of janky, without skipping or delaying what the user
+    // actually sees beyond a single frame.
+    if (s.rebuildRaf) cancelAnimationFrame(s.rebuildRaf);
+    s.rebuildRaf = requestAnimationFrame(() => {
+      s.rebuildRaf = null;
+      const effectiveWallMaterial = renderView ? 'brick' : wallMaterial;
+      rebuildGroup(s.group, rooms, stairs, wallHeight, wallColor, s.center, s.animState, textureCacheRef.current, effectiveWallMaterial, { hideRoofs: dollhouse, floorGap, columns, walls, showFoundation });
 
-    if (s.dirLight) {
-      const radius = s.defaultRadius;
-      s.dirLight.position.set(radius * 0.6, Math.max(14, radius * 0.9), radius * 0.45);
-      const cam = s.dirLight.shadow.camera;
-      cam.left = -radius;
-      cam.right = radius;
-      cam.top = radius;
-      cam.bottom = -radius;
-      cam.near = 1;
-      const maxWallHeight = Math.max(wallHeight, ...rooms.map((r) => r.wall_height ?? wallHeight));
-      cam.far = radius * 3 + maxWallHeight * 2;
-      cam.updateProjectionMatrix();
-    }
+      if (renderView) {
+        const floorBaseYMap = computeFloorBaseYMap(rooms, wallHeight, Math.max(0, ...(stairs || []).map((st) => (st.floor ?? 0) + 1)), floorGap);
+        rooms.forEach((r) => {
+          if (!r.name) return;
+          const roomWallHeight = r.wall_height ?? wallHeight;
+          const floorBaseY = floorBaseYMap.get(r.floor ?? 0) ?? 0;
+          const cx = r.gx + r.gw / 2 - s.center.x;
+          const cz = r.gy + r.gh / 2 - s.center.z;
+          const sprite = makeRoomLabelSprite(r.name);
+          sprite.position.set(cx, floorBaseY + roomWallHeight * 0.55, cz);
+          s.group.add(sprite);
+        });
+      }
+
+      if (s.dirLight) {
+        const radius = s.defaultRadius;
+        s.dirLight.position.set(radius * 0.6, Math.max(14, radius * 0.9), radius * 0.45);
+        const cam = s.dirLight.shadow.camera;
+        cam.left = -radius;
+        cam.right = radius;
+        cam.top = radius;
+        cam.bottom = -radius;
+        cam.near = 1;
+        const maxWallHeight = Math.max(wallHeight, ...rooms.map((r) => r.wall_height ?? wallHeight));
+        cam.far = radius * 3 + maxWallHeight * 2;
+        cam.updateProjectionMatrix();
+      }
+    });
+
+    return () => {
+      if (s.rebuildRaf) {
+        cancelAnimationFrame(s.rebuildRaf);
+        s.rebuildRaf = null;
+      }
+    };
   }, [rooms, stairs, columns, walls, wallHeight, wallColor, wallMaterial, dollhouse, floorGap, renderView, showFoundation]);
 
   useEffect(() => {
