@@ -1516,7 +1516,7 @@ function disposeDeep(obj) {
 // هل في غرفة فعلياً بالطابق يلي فوق بتتراكب مع مربط إحاطة هاد الغرفة (bounding box)؟ —
 // فحص دقيق لكل غرفة لحالها، بدل فحص "في طابق أعلى بالمشروع" العام يلي كان بيغلط لو كانت
 // الغرفة الحالية مش واقعة تحت أي غرفة فعلياً (بلكونة جانبية بمبنى متعدد الطوابق مثلاً)
-function roomHasOverlapAbove(room, rooms) {
+export function roomHasOverlapAbove(room, rooms) {
   const floorAbove = (room.floor ?? 0) + 1;
   const x0 = room.gx, x1 = room.gx + room.gw, y0 = room.gy, y1 = room.gy + room.gh;
   return rooms.some((other) => {
