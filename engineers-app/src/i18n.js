@@ -212,7 +212,8 @@ export const AR = {
   'Save video': 'حفظ الفيديو',
   'Recording failed': 'فشل التسجيل',
   'This browser cannot record video': 'هذا المتصفح ما بيقدر يسجّل فيديو',
-  'A recording is already in progress': 'في تسجيل شغّال حالياً'
+  'A recording is already in progress': 'في تسجيل شغّال حالياً',
+  'Recording produced an empty video': 'التسجيل طلع فاضي — جرّب مرة تانية'
 };
 
 export const T = {
@@ -416,7 +417,8 @@ export const T = {
     'Save video': 'Video speichern',
     'Recording failed': 'Aufnahme fehlgeschlagen',
     'This browser cannot record video': 'Dieser Browser kann kein Video aufnehmen',
-    'A recording is already in progress': 'Es läuft bereits eine Aufnahme'
+    'A recording is already in progress': 'Es läuft bereits eine Aufnahme',
+    'Recording produced an empty video': 'Die Aufnahme ist leer — bitte erneut versuchen'
   },
   es: {
     'Lamsa Engineers': 'Lamsa Ingenieros',
@@ -618,7 +620,8 @@ export const T = {
     'Save video': 'Guardar video',
     'Recording failed': 'Error al grabar',
     'This browser cannot record video': 'Este navegador no puede grabar video',
-    'A recording is already in progress': 'Ya hay una grabación en curso'
+    'A recording is already in progress': 'Ya hay una grabación en curso',
+    'Recording produced an empty video': 'La grabación salió vacía — inténtalo de nuevo'
   },
   tr: {
     'Lamsa Engineers': 'Lamsa Muhendisler',
@@ -820,7 +823,8 @@ export const T = {
     'Save video': 'Videoyu kaydet',
     'Recording failed': 'Kayit basarisiz oldu',
     'This browser cannot record video': 'Bu tarayici video kaydedemiyor',
-    'A recording is already in progress': 'Zaten devam eden bir kayit var'
+    'A recording is already in progress': 'Zaten devam eden bir kayit var',
+    'Recording produced an empty video': 'Kayit bos cikti — tekrar deneyin'
   },
   fr: {
     'Lamsa Engineers': 'Lamsa Ingénieurs',
@@ -1022,7 +1026,8 @@ export const T = {
     'Save video': 'Enregistrer la vidéo',
     'Recording failed': "Échec de l'enregistrement",
     'This browser cannot record video': 'Ce navigateur ne peut pas enregistrer de vidéo',
-    'A recording is already in progress': 'Un enregistrement est déjà en cours'
+    'A recording is already in progress': 'Un enregistrement est déjà en cours',
+    'Recording produced an empty video': "L'enregistrement est vide — veuillez réessayer"
   },
   it: {
     'Lamsa Engineers': 'Lamsa Ingegneri',
@@ -1224,7 +1229,8 @@ export const T = {
     'Save video': 'Salva video',
     'Recording failed': 'Registrazione non riuscita',
     'This browser cannot record video': 'Questo browser non può registrare video',
-    'A recording is already in progress': "C'è già una registrazione in corso"
+    'A recording is already in progress': "C'è già una registrazione in corso",
+    'Recording produced an empty video': 'La registrazione è vuota — riprova'
   },
   ru: {
     'Lamsa Engineers': 'Lamsa Inzhenery',
@@ -1426,7 +1432,8 @@ export const T = {
     'Save video': 'Sokhranit video',
     'Recording failed': 'Zapis ne udalas',
     'This browser cannot record video': 'Etot brauzer ne mozhet zapisyvat video',
-    'A recording is already in progress': 'Zapis uzhe idet'
+    'A recording is already in progress': 'Zapis uzhe idet',
+    'Recording produced an empty video': 'Zapis poluchilas pustoy — poprobuyte snova'
   }
 };
 
