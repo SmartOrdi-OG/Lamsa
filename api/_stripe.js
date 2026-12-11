@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { getUserSubscription, setUserSubscription, addCredits } from './_db.js';
+import { setUserSubscription, addCredits, markEventProcessed } from './_db.js';
 
 const STRIPE_SECRET_KEY = (process.env.STRIPE_SECRET_KEY || '').trim();
 
@@ -37,20 +37,23 @@ export const APPLE_IAP_PLANS = {
 // the subscription record — shared by api/me.js's sync_apple_entitlement
 // (called right after a client-side purchase) and
 // api/stripe-webhook.js's RevenueCat branch (renewals/cancellations), which
-// can both observe the same period. Comparing against the stored
-// currentPeriodEnd is what keeps that from double-granting: once credited,
-// the record's currentPeriodEnd matches the new one and the second caller
-// just re-writes the (unchanged) record without crediting again.
+// can both observe the same period, often within milliseconds of each
+// other. An earlier version of this guard read the stored subscription
+// record and compared currentPeriodEnd before deciding whether to credit —
+// but that read-then-write isn't atomic, so when both callers raced each
+// other, both could read "not yet credited" before either had written,
+// and both granted credits (observed in production: one Apple purchase
+// granting double the plan's credits). Claiming the period via an atomic
+// SETNX (markEventProcessed, keyed per email+product+period) closes that
+// race: only the first caller to claim a given period ever credits it.
 export async function grantAppleCreditsIfNewPeriod(email, record) {
-  const existing = await getUserSubscription(email);
-  const alreadyCredited = existing &&
-    existing.platform === 'apple' &&
-    existing.appleProductId === record.appleProductId &&
-    existing.currentPeriodEnd === record.currentPeriodEnd;
-
-  if (!alreadyCredited && (record.status === 'active' || record.status === 'trialing')) {
+  if (record.status === 'active' || record.status === 'trialing') {
     const planInfo = SUBSCRIPTION_PLANS[record.plan];
-    if (planInfo && planInfo.credits) await addCredits(email, planInfo.credits);
+    if (planInfo && planInfo.credits) {
+      const claimKey = 'apple-credit:' + email.trim().toLowerCase() + ':' + record.appleProductId + ':' + record.currentPeriodEnd;
+      const claimed = await markEventProcessed(claimKey);
+      if (claimed) await addCredits(email, planInfo.credits);
+    }
   }
   await setUserSubscription(email, record);
 }
