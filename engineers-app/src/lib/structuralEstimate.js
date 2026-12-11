@@ -37,7 +37,7 @@ export const DEFAULT_SOIL_BEARING_KPA = 100;
 // change the drawing itself.
 export const DRAWN_FOOTING_WIDTH_M = WALL_T + 2 * FOUNDATION_OVERHANG;
 
-function roomPerimeter(room) {
+export function roomPerimeter(room) {
   if (room.points && room.points.length >= 3) {
     const pts = room.points;
     let sum = 0;
@@ -50,15 +50,19 @@ function roomPerimeter(room) {
   return 2 * (room.gw + room.gh);
 }
 
-// One room's approximate contribution to its own surrounding walls.
-// Deliberately simplified: the room's own slab load is spread EVENLY
-// across its whole perimeter (not a one-way/two-way span analysis, which
-// would need the exact wall graph including shared/merged walls between
-// rooms) — an honest coarse approximation appropriate for a preliminary
-// estimate, not a substitute for a real one-way/two-way load-path
-// analysis. Does not accumulate load from floors above/below — each
-// room's walls carry only that room's own slab + their own self-weight.
-export function computeRoomLoad(room, wallHeight, soilBearingKpa) {
+// One room's approximate per-linear-meter wall load (slab reaction +
+// wall self-weight) — the shared core of the footing estimate below AND
+// of lintelEstimate.js's beam/lintel sizing over that room's own
+// openings, so both use the exact same number rather than two subtly
+// different formulas. Deliberately simplified: the room's own slab load
+// is spread EVENLY across its whole perimeter (not a one-way/two-way
+// span analysis, which would need the exact wall graph including
+// shared/merged walls between rooms) — an honest coarse approximation
+// appropriate for a preliminary estimate, not a substitute for a real
+// one-way/two-way load-path analysis. Does not accumulate load from
+// floors above/below — each room's walls carry only that room's own
+// slab + their own self-weight.
+export function computeWallLoadKnPerM(room, wallHeight) {
   const areaM2 = roomArea(room);
   const perimeterM = roomPerimeter(room);
   const isRoof = room.has_roof !== false;
@@ -67,12 +71,16 @@ export function computeRoomLoad(room, wallHeight, soilBearingKpa) {
   const slabLoadKn = areaM2 * (deadKpa + liveKpa);
   const wallSelfWeightKnPerM = (wallHeight || 2.7) * WALL_T * WALL_UNIT_WEIGHT_KN_M3;
   const wallLoadKnPerM = perimeterM > 0 ? slabLoadKn / perimeterM + wallSelfWeightKnPerM : wallSelfWeightKnPerM;
+  return { areaM2, perimeterM, isRoof, slabLoadKn, wallSelfWeightKnPerM, wallLoadKnPerM };
+}
+
+export function computeRoomLoad(room, wallHeight, soilBearingKpa) {
+  const { areaM2, isRoof, slabLoadKn, wallLoadKnPerM } = computeWallLoadKnPerM(room, wallHeight);
   const requiredFootingWidthM = wallLoadKnPerM / soilBearingKpa;
   return {
     roomId: room.id,
     name: room.name,
     areaM2,
-    perimeterM,
     isRoof,
     slabLoadKn,
     wallLoadKnPerM,

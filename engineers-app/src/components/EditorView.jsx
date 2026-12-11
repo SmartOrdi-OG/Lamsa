@@ -517,6 +517,7 @@ export default function EditorView({
       {showStructural && (
         <StructuralReportModal
           rooms={rooms}
+          walls={walls}
           wallHeight={project.wall_height}
           onClose={() => setShowStructural(false)}
           t={t}

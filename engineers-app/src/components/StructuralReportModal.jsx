@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { computeStructuralEstimate, DEFAULT_SOIL_BEARING_KPA, DRAWN_FOOTING_WIDTH_M } from '../lib/structuralEstimate.js';
+import { computeLintelSchedule } from '../lib/lintelEstimate.js';
 import { floorLabel } from '../lib/planGeometry.js';
 
 const overlayStyle = {
@@ -16,10 +17,11 @@ function fmt(n, d = 1) {
   return Number.isFinite(n) ? n.toFixed(d) : '—';
 }
 
-export default function StructuralReportModal({ rooms, wallHeight, t, onClose }) {
+export default function StructuralReportModal({ rooms, walls, wallHeight, t, onClose }) {
   const [soilBearing, setSoilBearing] = useState(DEFAULT_SOIL_BEARING_KPA);
   const soilBearingKpa = Number(soilBearing) > 0 ? Number(soilBearing) : DEFAULT_SOIL_BEARING_KPA;
   const floors = computeStructuralEstimate(rooms, wallHeight, soilBearingKpa);
+  const lintels = computeLintelSchedule(rooms, walls, wallHeight, t);
 
   return (
     <div style={overlayStyle} onClick={onClose}>
@@ -82,6 +84,41 @@ export default function StructuralReportModal({ rooms, wallHeight, t, onClose })
           <p style={{ fontSize: 12, color: '#b45309', marginBottom: 16 }}>
             {t('⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.').replace('{width}', fmt(DRAWN_FOOTING_WIDTH_M, 2))}
           </p>
+        )}
+
+        {lintels.length > 0 && (
+          <div style={{ marginBottom: 16 }}>
+            <h3 style={{ fontSize: 14, fontWeight: 800, color: '#1b1e22', marginBottom: 4 }}>{t('Lintels / Beams over Openings')}</h3>
+            <p style={{ fontSize: 12, color: '#9ca3af', marginTop: 0, marginBottom: 8 }}>
+              {t('Conservative: assumes the full wall/slab load bears directly on the lintel, with no relieving arch — errs toward a larger lintel, not a smaller one. Suggested depth is a common rule of thumb (span/{ratio}), not a material-specific design.').replace('{ratio}', '10')}
+            </p>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <thead>
+                <tr style={{ textAlign: 'start', color: '#6b7280', borderBottom: '1px solid #e5e7eb' }}>
+                  <th style={{ padding: '6px 8px' }}>{t('Tag')}</th>
+                  <th style={{ padding: '6px 8px' }}>{t('Floor')}</th>
+                  <th style={{ padding: '6px 8px' }}>{t('Location')}</th>
+                  <th style={{ padding: '6px 8px' }}>{t('Span (m)')}</th>
+                  <th style={{ padding: '6px 8px' }}>{t('Moment (kN·m)')}</th>
+                  <th style={{ padding: '6px 8px' }}>{t('Shear (kN)')}</th>
+                  <th style={{ padding: '6px 8px' }}>{t('Suggested depth (m)')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lintels.map((l) => (
+                  <tr key={l.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                    <td style={{ padding: '6px 8px', fontWeight: 800 }}>{l.tag}</td>
+                    <td style={{ padding: '6px 8px' }}>{floorLabel(l.floor, t)}</td>
+                    <td style={{ padding: '6px 8px' }}>{l.location}</td>
+                    <td style={{ padding: '6px 8px' }}>{fmt(l.span, 2)}</td>
+                    <td style={{ padding: '6px 8px' }}>{fmt(l.momentKnm, 2)}</td>
+                    <td style={{ padding: '6px 8px' }}>{fmt(l.shearKn, 2)}</td>
+                    <td style={{ padding: '6px 8px' }}>{fmt(l.suggestedDepthM, 2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
         <button
