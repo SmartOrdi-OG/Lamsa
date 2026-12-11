@@ -177,7 +177,14 @@ export const AR = {
   'Required footing width (m)': 'عرض القاعدة المطلوب (م)',
   'Total load: {load} kN over {area} m² footprint': 'الحمل الإجمالي: {load} kN على مساحة بصمة {area} م²',
   '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
-    '⚠ تشير إلى غرفة يتجاوز عرض القاعدة المطلوب لها {width} م — عرض القاعدة الذي يرسمه البرنامج حالياً.'
+    '⚠ تشير إلى غرفة يتجاوز عرض القاعدة المطلوب لها {width} م — عرض القاعدة الذي يرسمه البرنامج حالياً.',
+  'Lintels / Beams over Openings': 'الأسكفات/الجسور فوق الفتحات',
+  'Conservative: assumes the full wall/slab load bears directly on the lintel, with no relieving arch — errs toward a larger lintel, not a smaller one. Suggested depth is a common rule of thumb (span/{ratio}), not a material-specific design.':
+    'تحفّظ: نفترض إن كامل حمل الجدار/الأرضية يتحمله الإسكفة مباشرة، بدون أي قوس تفريغ — هاد بيبالغ بالحمل لصالح الأمان (إسكفة أكبر، مش أصغر). العمق المقترح قاعدة تقريبية شائعة (الامتداد/{ratio})، مش تصميم مرتبط بمادة معينة.',
+  'Span (m)': 'الامتداد (م)',
+  'Moment (kN·m)': 'العزم (kN·m)',
+  'Shear (kN)': 'القص (kN)',
+  'Suggested depth (m)': 'العمق المقترح (م)'
 };
 
 export const T = {
@@ -346,7 +353,14 @@ export const T = {
     'Required footing width (m)': 'Erforderliche Fundamentbreite (m)',
     'Total load: {load} kN over {area} m² footprint': 'Gesamtlast: {load} kN auf {area} m² Grundfläche',
     '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
-      '⚠ markiert einen Raum, dessen geschätzte erforderliche Fundamentbreite die derzeit gezeichnete Breite von {width} m überschreitet.'
+      '⚠ markiert einen Raum, dessen geschätzte erforderliche Fundamentbreite die derzeit gezeichnete Breite von {width} m überschreitet.',
+    'Lintels / Beams over Openings': 'Sturzbalken über Öffnungen',
+    'Conservative: assumes the full wall/slab load bears directly on the lintel, with no relieving arch — errs toward a larger lintel, not a smaller one. Suggested depth is a common rule of thumb (span/{ratio}), not a material-specific design.':
+      'Konservativ: Es wird angenommen, dass die gesamte Wand-/Deckenlast direkt auf dem Sturz lastet, ohne Entlastungsbogen — das überschätzt die Last zugunsten der Sicherheit (größerer, nicht kleinerer Sturz). Die vorgeschlagene Höhe ist eine gängige Faustregel (Spannweite/{ratio}), keine materialspezifische Bemessung.',
+    'Span (m)': 'Spannweite (m)',
+    'Moment (kN·m)': 'Moment (kN·m)',
+    'Shear (kN)': 'Querkraft (kN)',
+    'Suggested depth (m)': 'Vorgeschlagene Höhe (m)'
   },
   es: {
     'Lamsa Engineers': 'Lamsa Ingenieros',
@@ -513,7 +527,14 @@ export const T = {
     'Required footing width (m)': 'Ancho de zapata requerido (m)',
     'Total load: {load} kN over {area} m² footprint': 'Carga total: {load} kN sobre {area} m² de huella',
     '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
-      '⚠ marca una habitación cuyo ancho de zapata requerido estimado supera los {width} m que esta app dibuja actualmente.'
+      '⚠ marca una habitación cuyo ancho de zapata requerido estimado supera los {width} m que esta app dibuja actualmente.',
+    'Lintels / Beams over Openings': 'Dinteles / Vigas sobre aberturas',
+    'Conservative: assumes the full wall/slab load bears directly on the lintel, with no relieving arch — errs toward a larger lintel, not a smaller one. Suggested depth is a common rule of thumb (span/{ratio}), not a material-specific design.':
+      'Conservador: se asume que toda la carga del muro/losa recae directamente sobre el dintel, sin arco de descarga — esto sobreestima la carga a favor de la seguridad (dintel más grande, no más pequeño). La profundidad sugerida es una regla práctica común (luz/{ratio}), no un diseño específico de material.',
+    'Span (m)': 'Luz (m)',
+    'Moment (kN·m)': 'Momento (kN·m)',
+    'Shear (kN)': 'Cortante (kN)',
+    'Suggested depth (m)': 'Profundidad sugerida (m)'
   },
   tr: {
     'Lamsa Engineers': 'Lamsa Muhendisler',
@@ -680,7 +701,14 @@ export const T = {
     'Required footing width (m)': 'Gerekli temel genisligi (m)',
     'Total load: {load} kN over {area} m² footprint': 'Toplam yuk: {load} kN, {area} m² taban alani uzerinde',
     '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
-      '⚠ tahmini gerekli temel genisligi, bu uygulamanin su anda cizdigi {width} m temeli asan bir odayi isaret eder.'
+      '⚠ tahmini gerekli temel genisligi, bu uygulamanin su anda cizdigi {width} m temeli asan bir odayi isaret eder.',
+    'Lintels / Beams over Openings': 'Acikliklar Uzerindeki Lento/Kirisler',
+    'Conservative: assumes the full wall/slab load bears directly on the lintel, with no relieving arch — errs toward a larger lintel, not a smaller one. Suggested depth is a common rule of thumb (span/{ratio}), not a material-specific design.':
+      'Muhafazakar: tum duvar/dosme yukunun tahliye kemeri olmadan dogrudan lento uzerinde oldugu varsayilir — bu, guvenlik tarafina yuku fazla tahmin eder (daha kucuk degil, daha buyuk lento). Onerilen derinlik yaygin bir pratik kural (aciklik/{ratio}), malzemeye ozel bir tasarim degildir.',
+    'Span (m)': 'Aciklik (m)',
+    'Moment (kN·m)': 'Moment (kN·m)',
+    'Shear (kN)': 'Kesme kuvveti (kN)',
+    'Suggested depth (m)': 'Onerilen derinlik (m)'
   },
   fr: {
     'Lamsa Engineers': 'Lamsa Ingénieurs',
@@ -847,7 +875,14 @@ export const T = {
     'Required footing width (m)': 'Largeur de semelle requise (m)',
     'Total load: {load} kN over {area} m² footprint': 'Charge totale : {load} kN sur une emprise de {area} m²',
     '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
-      "⚠ signale une pièce dont la largeur de semelle requise estimée dépasse les {width} m dessinés actuellement par l'application."
+      "⚠ signale une pièce dont la largeur de semelle requise estimée dépasse les {width} m dessinés actuellement par l'application.",
+    'Lintels / Beams over Openings': 'Linteaux / Poutres au-dessus des ouvertures',
+    'Conservative: assumes the full wall/slab load bears directly on the lintel, with no relieving arch — errs toward a larger lintel, not a smaller one. Suggested depth is a common rule of thumb (span/{ratio}), not a material-specific design.':
+      "Conservateur : on suppose que toute la charge du mur/dalle repose directement sur le linteau, sans arc de décharge — cela surestime la charge en faveur de la sécurité (linteau plus grand, pas plus petit). La profondeur suggérée est une règle empirique courante (portée/{ratio}), pas une conception spécifique à un matériau.",
+    'Span (m)': 'Portée (m)',
+    'Moment (kN·m)': 'Moment (kN·m)',
+    'Shear (kN)': 'Effort tranchant (kN)',
+    'Suggested depth (m)': 'Profondeur suggérée (m)'
   },
   it: {
     'Lamsa Engineers': 'Lamsa Ingegneri',
@@ -1014,7 +1049,14 @@ export const T = {
     'Required footing width (m)': 'Larghezza della fondazione richiesta (m)',
     'Total load: {load} kN over {area} m² footprint': "Carico totale: {load} kN su un'impronta di {area} m²",
     '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
-      "⚠ indica una stanza la cui larghezza di fondazione richiesta stimata supera i {width} m attualmente disegnati dall'app."
+      "⚠ indica una stanza la cui larghezza di fondazione richiesta stimata supera i {width} m attualmente disegnati dall'app.",
+    'Lintels / Beams over Openings': 'Architravi / Travi sopra le aperture',
+    'Conservative: assumes the full wall/slab load bears directly on the lintel, with no relieving arch — errs toward a larger lintel, not a smaller one. Suggested depth is a common rule of thumb (span/{ratio}), not a material-specific design.':
+      "Conservativo: si assume che tutto il carico di muro/soletta gravi direttamente sull'architrave, senza arco di scarico — questo sovrastima il carico a favore della sicurezza (architrave più grande, non più piccolo). La profondità suggerita è una regola pratica comune (luce/{ratio}), non un progetto specifico per materiale.",
+    'Span (m)': 'Luce (m)',
+    'Moment (kN·m)': 'Momento (kN·m)',
+    'Shear (kN)': 'Taglio (kN)',
+    'Suggested depth (m)': 'Profondità suggerita (m)'
   },
   ru: {
     'Lamsa Engineers': 'Lamsa Inzhenery',
@@ -1181,7 +1223,14 @@ export const T = {
     'Required footing width (m)': 'Trebuyemaya shirina fundamenta (m)',
     'Total load: {load} kN over {area} m² footprint': 'Obshchaya nagruzka: {load} kN na ploshchadi {area} m²',
     '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
-      '⚠ otmechayet komnatu, u kotoroy raschetnaya trebuyemaya shirina fundamenta prevyshayet {width} m, kotoryye prilozheniye seychas risuyet.'
+      '⚠ otmechayet komnatu, u kotoroy raschetnaya trebuyemaya shirina fundamenta prevyshayet {width} m, kotoryye prilozheniye seychas risuyet.',
+    'Lintels / Beams over Openings': 'Pereklyadiny/Balki nad proyomami',
+    'Conservative: assumes the full wall/slab load bears directly on the lintel, with no relieving arch — errs toward a larger lintel, not a smaller one. Suggested depth is a common rule of thumb (span/{ratio}), not a material-specific design.':
+      'Konservativno: predpolagaetsya, chto vsya nagruzka steny/plity opiraetsya pryamo na pereklyadinu, bez razgruzochnoy arki — eto pereotsenivaet nagruzku v storonu bezopasnosti (bolshaya, a ne menshaya pereklyadina). Predlagaemaya glubina — rasprostranennoye prakticheskoye pravilo (prolet/{ratio}), a ne material-spetsifichnyy raschet.',
+    'Span (m)': 'Prolet (m)',
+    'Moment (kN·m)': 'Moment (kN·m)',
+    'Shear (kN)': 'Perereznaya sila (kN)',
+    'Suggested depth (m)': 'Predlagaemaya glubina (m)'
   }
 };
 
