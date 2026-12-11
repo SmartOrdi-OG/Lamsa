@@ -164,7 +164,20 @@ export const AR = {
   'Leave': 'مغادرة',
   'Save the project first': 'احفظ المشروع أولاً',
   'Shared by {email}': 'مُشارك من {email}',
-  'Last edited by {email}': 'آخر تعديل من {email}'
+  'Last edited by {email}': 'آخر تعديل من {email}',
+  'Structural Estimate': 'تقدير إنشائي',
+  "Preliminary estimate only, using typical/representative load and soil values — not a substitute for a licensed structural engineer's review and calculations.":
+    'تقدير أولي فقط باستخدام قيم أحمال وتربة نموذجية — ليس بديلاً عن مراجعة وحسابات مهندس إنشائي مرخّص.',
+  'Assumed soil bearing capacity (kPa)': 'سعة تحمّل التربة المفترضة (kPa)',
+  'Replace with your actual geotechnical report value for this site — this default is only a common placeholder for ordinary firm soil.':
+    'استبدلها بالقيمة الفعلية من التقرير الجيوتقني لهذا الموقع — القيمة الافتراضية هون بس قيمة شائعة لتربة عادية متوسطة الصلابة.',
+  'Area (m²)': 'المساحة (م²)',
+  'Slab load (kN)': 'حمل البلاطة (kN)',
+  'Wall load (kN/m)': 'حمل الجدار (kN/م)',
+  'Required footing width (m)': 'عرض القاعدة المطلوب (م)',
+  'Total load: {load} kN over {area} m² footprint': 'الحمل الإجمالي: {load} kN على مساحة بصمة {area} م²',
+  '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
+    '⚠ تشير إلى غرفة يتجاوز عرض القاعدة المطلوب لها {width} م — عرض القاعدة الذي يرسمه البرنامج حالياً.'
 };
 
 export const T = {
@@ -320,7 +333,20 @@ export const T = {
     'Leave': 'Verlassen',
     'Save the project first': 'Speichere das Projekt zuerst',
     'Shared by {email}': 'Geteilt von {email}',
-    'Last edited by {email}': 'Zuletzt bearbeitet von {email}'
+    'Last edited by {email}': 'Zuletzt bearbeitet von {email}',
+    'Structural Estimate': 'Tragwerksschätzung',
+    "Preliminary estimate only, using typical/representative load and soil values — not a substitute for a licensed structural engineer's review and calculations.":
+      'Nur eine vorläufige Schätzung mit typischen/repräsentativen Last- und Bodenwerten — kein Ersatz für die Prüfung und Berechnung durch einen lizenzierten Statiker.',
+    'Assumed soil bearing capacity (kPa)': 'Angenommene Bodentragfähigkeit (kPa)',
+    'Replace with your actual geotechnical report value for this site — this default is only a common placeholder for ordinary firm soil.':
+      'Ersetze dies durch den tatsächlichen Wert aus dem Bodengutachten für diesen Standort — dieser Standardwert ist nur ein gängiger Platzhalter für normalen, festen Boden.',
+    'Area (m²)': 'Fläche (m²)',
+    'Slab load (kN)': 'Plattenlast (kN)',
+    'Wall load (kN/m)': 'Wandlast (kN/m)',
+    'Required footing width (m)': 'Erforderliche Fundamentbreite (m)',
+    'Total load: {load} kN over {area} m² footprint': 'Gesamtlast: {load} kN auf {area} m² Grundfläche',
+    '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
+      '⚠ markiert einen Raum, dessen geschätzte erforderliche Fundamentbreite die derzeit gezeichnete Breite von {width} m überschreitet.'
   },
   es: {
     'Lamsa Engineers': 'Lamsa Ingenieros',
@@ -474,7 +500,20 @@ export const T = {
     'Leave': 'Abandonar',
     'Save the project first': 'Guarda el proyecto primero',
     'Shared by {email}': 'Compartido por {email}',
-    'Last edited by {email}': 'Última edición por {email}'
+    'Last edited by {email}': 'Última edición por {email}',
+    'Structural Estimate': 'Estimación estructural',
+    "Preliminary estimate only, using typical/representative load and soil values — not a substitute for a licensed structural engineer's review and calculations.":
+      'Solo una estimación preliminar con valores típicos/representativos de carga y suelo — no sustituye la revisión y los cálculos de un ingeniero estructural con licencia.',
+    'Assumed soil bearing capacity (kPa)': 'Capacidad portante del suelo asumida (kPa)',
+    'Replace with your actual geotechnical report value for this site — this default is only a common placeholder for ordinary firm soil.':
+      'Sustitúyelo por el valor real de tu informe geotécnico para este sitio — este valor predeterminado es solo un marcador común para suelo firme ordinario.',
+    'Area (m²)': 'Área (m²)',
+    'Slab load (kN)': 'Carga de losa (kN)',
+    'Wall load (kN/m)': 'Carga de muro (kN/m)',
+    'Required footing width (m)': 'Ancho de zapata requerido (m)',
+    'Total load: {load} kN over {area} m² footprint': 'Carga total: {load} kN sobre {area} m² de huella',
+    '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
+      '⚠ marca una habitación cuyo ancho de zapata requerido estimado supera los {width} m que esta app dibuja actualmente.'
   },
   tr: {
     'Lamsa Engineers': 'Lamsa Muhendisler',
@@ -628,7 +667,20 @@ export const T = {
     'Leave': 'Ayril',
     'Save the project first': 'Once projeyi kaydedin',
     'Shared by {email}': 'Paylasan: {email}',
-    'Last edited by {email}': 'Son duzenleyen: {email}'
+    'Last edited by {email}': 'Son duzenleyen: {email}',
+    'Structural Estimate': 'Yapisal Tahmin',
+    "Preliminary estimate only, using typical/representative load and soil values — not a substitute for a licensed structural engineer's review and calculations.":
+      'Sadece tipik/temsili yuk ve zemin degerleri kullanan on tahmin — lisansli bir insaat muhendisinin incelemesi ve hesaplarinin yerini tutmaz.',
+    'Assumed soil bearing capacity (kPa)': 'Varsayilan zemin tasima kapasitesi (kPa)',
+    'Replace with your actual geotechnical report value for this site — this default is only a common placeholder for ordinary firm soil.':
+      'Bu alan icin gercek jeoteknik rapor degeriyle degistirin — bu varsayilan deger sadece normal sert zemin icin yaygin bir yer tutucudur.',
+    'Area (m²)': 'Alan (m²)',
+    'Slab load (kN)': 'Doseme yuku (kN)',
+    'Wall load (kN/m)': 'Duvar yuku (kN/m)',
+    'Required footing width (m)': 'Gerekli temel genisligi (m)',
+    'Total load: {load} kN over {area} m² footprint': 'Toplam yuk: {load} kN, {area} m² taban alani uzerinde',
+    '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
+      '⚠ tahmini gerekli temel genisligi, bu uygulamanin su anda cizdigi {width} m temeli asan bir odayi isaret eder.'
   },
   fr: {
     'Lamsa Engineers': 'Lamsa Ingénieurs',
@@ -782,7 +834,20 @@ export const T = {
     'Leave': 'Quitter',
     'Save the project first': "Enregistrez d'abord le projet",
     'Shared by {email}': 'Partagé par {email}',
-    'Last edited by {email}': 'Dernière modification par {email}'
+    'Last edited by {email}': 'Dernière modification par {email}',
+    'Structural Estimate': 'Estimation structurelle',
+    "Preliminary estimate only, using typical/representative load and soil values — not a substitute for a licensed structural engineer's review and calculations.":
+      "Estimation préliminaire uniquement, utilisant des valeurs de charge et de sol typiques/représentatives — ne remplace pas l'examen et les calculs d'un ingénieur en structure agréé.",
+    'Assumed soil bearing capacity (kPa)': 'Capacité portante du sol supposée (kPa)',
+    'Replace with your actual geotechnical report value for this site — this default is only a common placeholder for ordinary firm soil.':
+      "Remplacez cette valeur par celle de votre rapport géotechnique réel pour ce site — cette valeur par défaut n'est qu'un repère courant pour un sol ferme ordinaire.",
+    'Area (m²)': 'Surface (m²)',
+    'Slab load (kN)': 'Charge de dalle (kN)',
+    'Wall load (kN/m)': 'Charge de mur (kN/m)',
+    'Required footing width (m)': 'Largeur de semelle requise (m)',
+    'Total load: {load} kN over {area} m² footprint': 'Charge totale : {load} kN sur une emprise de {area} m²',
+    '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
+      "⚠ signale une pièce dont la largeur de semelle requise estimée dépasse les {width} m dessinés actuellement par l'application."
   },
   it: {
     'Lamsa Engineers': 'Lamsa Ingegneri',
@@ -936,7 +1001,20 @@ export const T = {
     'Leave': 'Abbandona',
     'Save the project first': 'Salva prima il progetto',
     'Shared by {email}': 'Condiviso da {email}',
-    'Last edited by {email}': 'Ultima modifica di {email}'
+    'Last edited by {email}': 'Ultima modifica di {email}',
+    'Structural Estimate': 'Stima strutturale',
+    "Preliminary estimate only, using typical/representative load and soil values — not a substitute for a licensed structural engineer's review and calculations.":
+      'Solo una stima preliminare con valori di carico e terreno tipici/rappresentativi — non sostituisce la revisione e i calcoli di un ingegnere strutturale abilitato.',
+    'Assumed soil bearing capacity (kPa)': 'Capacità portante del terreno ipotizzata (kPa)',
+    'Replace with your actual geotechnical report value for this site — this default is only a common placeholder for ordinary firm soil.':
+      'Sostituiscilo con il valore reale della tua relazione geotecnica per questo sito — questo valore predefinito è solo un segnaposto comune per un terreno ordinario e compatto.',
+    'Area (m²)': 'Area (m²)',
+    'Slab load (kN)': 'Carico della soletta (kN)',
+    'Wall load (kN/m)': 'Carico del muro (kN/m)',
+    'Required footing width (m)': 'Larghezza della fondazione richiesta (m)',
+    'Total load: {load} kN over {area} m² footprint': "Carico totale: {load} kN su un'impronta di {area} m²",
+    '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
+      "⚠ indica una stanza la cui larghezza di fondazione richiesta stimata supera i {width} m attualmente disegnati dall'app."
   },
   ru: {
     'Lamsa Engineers': 'Lamsa Inzhenery',
@@ -1090,7 +1168,20 @@ export const T = {
     'Leave': 'Pokinut',
     'Save the project first': 'Snachala sohranite proekt',
     'Shared by {email}': 'Podelilsya: {email}',
-    'Last edited by {email}': 'Posledneye izmeneniye: {email}'
+    'Last edited by {email}': 'Posledneye izmeneniye: {email}',
+    'Structural Estimate': 'Konstruktivnaya otsenka',
+    "Preliminary estimate only, using typical/representative load and soil values — not a substitute for a licensed structural engineer's review and calculations.":
+      'Tolko predvaritelnaya otsenka s tipichnymi/predstavitelnymi znacheniyami nagruzki i grunta — ne zamenyaet proverku i raschety litsenzirovannogo inzhenera-konstruktora.',
+    'Assumed soil bearing capacity (kPa)': 'Predpolagaemaya nesushchaya sposobnost grunta (kPa)',
+    'Replace with your actual geotechnical report value for this site — this default is only a common placeholder for ordinary firm soil.':
+      'Zamenite na realnoye znacheniye iz vashego geotekhnicheskogo otcheta dlya etogo uchastka — eto znacheniye po umolchaniyu tolko obychnyy placeholder dlya obychnogo plotnogo grunta.',
+    'Area (m²)': 'Ploshchad (m²)',
+    'Slab load (kN)': 'Nagruzka plity (kN)',
+    'Wall load (kN/m)': 'Nagruzka steny (kN/m)',
+    'Required footing width (m)': 'Trebuyemaya shirina fundamenta (m)',
+    'Total load: {load} kN over {area} m² footprint': 'Obshchaya nagruzka: {load} kN na ploshchadi {area} m²',
+    '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
+      '⚠ otmechayet komnatu, u kotoroy raschetnaya trebuyemaya shirina fundamenta prevyshayet {width} m, kotoryye prilozheniye seychas risuyet.'
   }
 };
 

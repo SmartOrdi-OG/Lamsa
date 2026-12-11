@@ -5,6 +5,7 @@ import Toolbar from './Toolbar.jsx';
 import PhotoRealModal from './PhotoRealModal.jsx';
 import OpeningsScheduleModal from './OpeningsScheduleModal.jsx';
 import ClashReportModal from './ClashReportModal.jsx';
+import StructuralReportModal from './StructuralReportModal.jsx';
 import ShareModal from './ShareModal.jsx';
 import { useProjectStore, createStair, createColumn, createWall } from '../state/projectStore.js';
 import { getRoomType, BALCONY_WALL_HEIGHT } from '../lib/roomTypes.js';
@@ -43,6 +44,7 @@ export default function EditorView({
   const [showPhotoReal, setShowPhotoReal] = useState(false);
   const [showSchedule, setShowSchedule] = useState(false);
   const [showClashReport, setShowClashReport] = useState(false);
+  const [showStructural, setShowStructural] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const viewportRef = useRef(null);
   // Side-by-side 2D/3D only works once there's room for both — below that,
@@ -302,6 +304,9 @@ export default function EditorView({
           <button type="button" onClick={() => setShowClashReport(true)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             {t('Design Check')}
           </button>
+          <button type="button" onClick={() => setShowStructural(true)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
+            {t('Structural Estimate')}
+          </button>
           <button
             type="button"
             onClick={handleOpenPhotoReal}
@@ -505,6 +510,15 @@ export default function EditorView({
           stairs={stairs}
           wallHeight={project.wall_height}
           onClose={() => setShowClashReport(false)}
+          t={t}
+        />
+      )}
+
+      {showStructural && (
+        <StructuralReportModal
+          rooms={rooms}
+          wallHeight={project.wall_height}
+          onClose={() => setShowStructural(false)}
           t={t}
         />
       )}
