@@ -186,7 +186,22 @@ export const AR = {
   'Shear (kN)': 'القص (kN)',
   'Suggested depth (m)': 'العمق المقترح (م)',
   'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
-    'ارتفاع درجة السلم {riser} سم يتجاوز الحد الأقصى لـ{ref} وهو {max} سم'
+    'ارتفاع درجة السلم {riser} سم يتجاوز الحد الأقصى لـ{ref} وهو {max} سم',
+  'Version History': 'سجل الإصدارات',
+  'Only your last {n} saves are kept — older ones are dropped automatically.':
+    'يُحتفظ بآخر {n} حفظ فقط — الأقدم تنحذف تلقائياً.',
+  'Save the project first, then view its version history.': 'احفظ المشروع أولاً لعرض سجل إصداراته.',
+  'Loading…': 'جارٍ التحميل…',
+  'No earlier versions yet — they appear here after you save again.':
+    'لا يوجد إصدارات سابقة بعد — رح تظهر هون بعد ما تحفظ مرة تانية.',
+  'by {email}': 'من {email}',
+  'Confirm restore': 'تأكيد الاستعادة',
+  'Restoring…': 'جارٍ الاستعادة…',
+  'Cancel': 'إلغاء',
+  'Restore': 'استعادة',
+  'Version restored': 'تمت استعادة الإصدار',
+  'Failed to restore this version': 'فشلت استعادة هذا الإصدار',
+  'Failed to load version history': 'فشل تحميل سجل الإصدارات'
 };
 
 export const T = {
@@ -364,7 +379,22 @@ export const T = {
     'Shear (kN)': 'Querkraft (kN)',
     'Suggested depth (m)': 'Vorgeschlagene Höhe (m)',
     'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
-      'Die Setzstufenhöhe von {riser} cm überschreitet das Maximum von {ref} ({max} cm)'
+      'Die Setzstufenhöhe von {riser} cm überschreitet das Maximum von {ref} ({max} cm)',
+    'Version History': 'Versionsverlauf',
+    'Only your last {n} saves are kept — older ones are dropped automatically.':
+      'Nur deine letzten {n} Speicherungen werden aufbewahrt — ältere werden automatisch gelöscht.',
+    'Save the project first, then view its version history.': 'Speichere das Projekt zuerst, um seinen Versionsverlauf zu sehen.',
+    'Loading…': 'Lädt…',
+    'No earlier versions yet — they appear here after you save again.':
+      'Noch keine früheren Versionen — sie erscheinen hier, nachdem du erneut speicherst.',
+    'by {email}': 'von {email}',
+    'Confirm restore': 'Wiederherstellung bestätigen',
+    'Restoring…': 'Wird wiederhergestellt…',
+    'Cancel': 'Abbrechen',
+    'Restore': 'Wiederherstellen',
+    'Version restored': 'Version wiederhergestellt',
+    'Failed to restore this version': 'Wiederherstellung dieser Version fehlgeschlagen',
+    'Failed to load version history': 'Versionsverlauf konnte nicht geladen werden'
   },
   es: {
     'Lamsa Engineers': 'Lamsa Ingenieros',
@@ -540,7 +570,22 @@ export const T = {
     'Shear (kN)': 'Cortante (kN)',
     'Suggested depth (m)': 'Profundidad sugerida (m)',
     'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
-      'La altura del escalón de {riser} cm supera el máximo de {ref} ({max} cm)'
+      'La altura del escalón de {riser} cm supera el máximo de {ref} ({max} cm)',
+    'Version History': 'Historial de versiones',
+    'Only your last {n} saves are kept — older ones are dropped automatically.':
+      'Solo se conservan tus últimos {n} guardados — los más antiguos se eliminan automáticamente.',
+    'Save the project first, then view its version history.': 'Guarda el proyecto primero para ver su historial de versiones.',
+    'Loading…': 'Cargando…',
+    'No earlier versions yet — they appear here after you save again.':
+      'Aún no hay versiones anteriores — aparecerán aquí después de que guardes de nuevo.',
+    'by {email}': 'por {email}',
+    'Confirm restore': 'Confirmar restauración',
+    'Restoring…': 'Restaurando…',
+    'Cancel': 'Cancelar',
+    'Restore': 'Restaurar',
+    'Version restored': 'Versión restaurada',
+    'Failed to restore this version': 'No se pudo restaurar esta versión',
+    'Failed to load version history': 'No se pudo cargar el historial de versiones'
   },
   tr: {
     'Lamsa Engineers': 'Lamsa Muhendisler',
@@ -716,7 +761,22 @@ export const T = {
     'Shear (kN)': 'Kesme kuvveti (kN)',
     'Suggested depth (m)': 'Onerilen derinlik (m)',
     'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
-      "Basamak yuksekligi {riser} cm, {ref} azami degeri olan {max} cm'yi asiyor"
+      "Basamak yuksekligi {riser} cm, {ref} azami degeri olan {max} cm'yi asiyor",
+    'Version History': 'Surum Gecmisi',
+    'Only your last {n} saves are kept — older ones are dropped automatically.':
+      'Sadece son {n} kaydediniz tutulur — daha eskileri otomatik olarak silinir.',
+    'Save the project first, then view its version history.': 'Once projeyi kaydedin, sonra surum gecmisini goruntuleyin.',
+    'Loading…': 'Yukleniyor…',
+    'No earlier versions yet — they appear here after you save again.':
+      'Henuz onceki surum yok — tekrar kaydettikten sonra burada gorunecekler.',
+    'by {email}': '{email} tarafindan',
+    'Confirm restore': 'Geri yuklemeyi onayla',
+    'Restoring…': 'Geri yukleniyor…',
+    'Cancel': 'Iptal',
+    'Restore': 'Geri yukle',
+    'Version restored': 'Surum geri yuklendi',
+    'Failed to restore this version': 'Bu surum geri yuklenemedi',
+    'Failed to load version history': 'Surum gecmisi yuklenemedi'
   },
   fr: {
     'Lamsa Engineers': 'Lamsa Ingénieurs',
@@ -892,7 +952,22 @@ export const T = {
     'Shear (kN)': 'Effort tranchant (kN)',
     'Suggested depth (m)': 'Profondeur suggérée (m)',
     'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
-      'La hauteur de marche de {riser} cm dépasse le maximum de {ref} ({max} cm)'
+      'La hauteur de marche de {riser} cm dépasse le maximum de {ref} ({max} cm)',
+    'Version History': 'Historique des versions',
+    'Only your last {n} saves are kept — older ones are dropped automatically.':
+      'Seules vos {n} dernières sauvegardes sont conservées — les plus anciennes sont supprimées automatiquement.',
+    'Save the project first, then view its version history.': "Enregistrez d'abord le projet pour voir son historique de versions.",
+    'Loading…': 'Chargement…',
+    'No earlier versions yet — they appear here after you save again.':
+      'Pas encore de version antérieure — elles apparaîtront ici après un nouvel enregistrement.',
+    'by {email}': 'par {email}',
+    'Confirm restore': 'Confirmer la restauration',
+    'Restoring…': 'Restauration…',
+    'Cancel': 'Annuler',
+    'Restore': 'Restaurer',
+    'Version restored': 'Version restaurée',
+    'Failed to restore this version': 'Échec de la restauration de cette version',
+    'Failed to load version history': "Échec du chargement de l'historique des versions"
   },
   it: {
     'Lamsa Engineers': 'Lamsa Ingegneri',
@@ -1068,7 +1143,22 @@ export const T = {
     'Shear (kN)': 'Taglio (kN)',
     'Suggested depth (m)': 'Profondità suggerita (m)',
     'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
-      "L'altezza del gradino di {riser} cm supera il massimo di {ref} ({max} cm)"
+      "L'altezza del gradino di {riser} cm supera il massimo di {ref} ({max} cm)",
+    'Version History': 'Cronologia delle versioni',
+    'Only your last {n} saves are kept — older ones are dropped automatically.':
+      'Vengono conservati solo gli ultimi {n} salvataggi — quelli più vecchi vengono eliminati automaticamente.',
+    'Save the project first, then view its version history.': 'Salva prima il progetto per vedere la sua cronologia delle versioni.',
+    'Loading…': 'Caricamento…',
+    'No earlier versions yet — they appear here after you save again.':
+      'Ancora nessuna versione precedente — appariranno qui dopo aver salvato di nuovo.',
+    'by {email}': 'di {email}',
+    'Confirm restore': 'Conferma ripristino',
+    'Restoring…': 'Ripristino in corso…',
+    'Cancel': 'Annulla',
+    'Restore': 'Ripristina',
+    'Version restored': 'Versione ripristinata',
+    'Failed to restore this version': 'Impossibile ripristinare questa versione',
+    'Failed to load version history': 'Impossibile caricare la cronologia delle versioni'
   },
   ru: {
     'Lamsa Engineers': 'Lamsa Inzhenery',
@@ -1244,7 +1334,22 @@ export const T = {
     'Shear (kN)': 'Perereznaya sila (kN)',
     'Suggested depth (m)': 'Predlagaemaya glubina (m)',
     'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
-      'Vysota stupeni {riser} sm prevyshayet maksimum {ref} ({max} sm)'
+      'Vysota stupeni {riser} sm prevyshayet maksimum {ref} ({max} sm)',
+    'Version History': 'Istoriya versiy',
+    'Only your last {n} saves are kept — older ones are dropped automatically.':
+      'Sokhranyayutsya tolko poslednie {n} sokhraneniy — bolee starye udalyayutsya avtomaticheski.',
+    'Save the project first, then view its version history.': 'Snachala sohranite proekt, chtoby posmotret ego istoriyu versiy.',
+    'Loading…': 'Zagruzka…',
+    'No earlier versions yet — they appear here after you save again.':
+      'Poka net predydushchih versiy — oni poyavyatsya zdes posle sleduyushchego sohraneniya.',
+    'by {email}': 'ot {email}',
+    'Confirm restore': 'Podtverdit vosstanovleniye',
+    'Restoring…': 'Vosstanovleniye…',
+    'Cancel': 'Otmena',
+    'Restore': 'Vosstanovit',
+    'Version restored': 'Versiya vosstanovlena',
+    'Failed to restore this version': 'Ne udalos vosstanovit etu versiyu',
+    'Failed to load version history': 'Ne udalos zagruzit istoriyu versiy'
   }
 };
 

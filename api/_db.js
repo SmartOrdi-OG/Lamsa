@@ -265,13 +265,40 @@ function sharedWithEntry(ownerEmail, projectId) {
   return ownerEmail.trim().toLowerCase() + '|' + projectId;
 }
 
+function engineerProjectVersionsKey(ownerEmail, projectId) {
+  return 'lamsa:engineer:project_versions:' + ownerEmail.trim().toLowerCase() + ':' + projectId;
+}
+
+// How many past saves are kept per project, in a plain Redis List
+// (newest first) — bounded so a long-lived, frequently-saved project
+// can't grow its version history without limit, same cost-conscious
+// spirit as MAX_ENGINEER_PROJECT_BYTES in api/me.js. Not configurable
+// per project; older saves past this are simply gone.
+const MAX_ENGINEER_PROJECT_VERSIONS = 20;
+
 // One denormalized JSON blob per project (rooms carry their own embedded
 // openings/furniture, see engineers-app's data model) plus a per-user Set
 // of project ids for cheap listing without scanning. The blob also carries
 // its own `collaborators` (lowercase emails, empty array if never shared)
 // and `lastEditedBy` — the actual authorization check against
 // `collaborators` happens in api/me.js, not here; this file only stores.
-export async function saveEngineerProject(ownerEmail, projectId, project) {
+//
+// previousBlob (optional): the blob this save is about to overwrite, if
+// the caller already has it in hand (api/me.js always fetches it anyway,
+// to carry `collaborators` forward on a save) — pushed onto the
+// project's version-history list first, so a save never destroys the
+// state it replaced. Omitted on a brand-new project's very first save,
+// since there's nothing yet to keep a history of.
+export async function saveEngineerProject(ownerEmail, projectId, project, previousBlob) {
+  if (previousBlob) {
+    const versionsKey = engineerProjectVersionsKey(ownerEmail, projectId);
+    await redis.lpush(versionsKey, {
+      project: previousBlob.project,
+      updatedAt: previousBlob.updatedAt,
+      lastEditedBy: previousBlob.lastEditedBy || null,
+    });
+    await redis.ltrim(versionsKey, 0, MAX_ENGINEER_PROJECT_VERSIONS - 1);
+  }
   await redis.sadd(engineerProjectIndexKey(ownerEmail), projectId);
   await redis.set(engineerProjectKey(ownerEmail, projectId), project);
 }
@@ -280,17 +307,33 @@ export async function getEngineerProject(ownerEmail, projectId) {
   return redis.get(engineerProjectKey(ownerEmail, projectId));
 }
 
+// Lightweight listing (timestamp + who saved it, not the full project
+// payload — that's only fetched for the one version actually restored,
+// via getEngineerProjectVersion) so showing the history list stays cheap
+// even though each entry can be up to ~500KB in storage.
+export async function listEngineerProjectVersions(ownerEmail, projectId) {
+  const entries = await redis.lrange(engineerProjectVersionsKey(ownerEmail, projectId), 0, MAX_ENGINEER_PROJECT_VERSIONS - 1);
+  return entries.map((v, index) => ({ index, updatedAt: v.updatedAt, lastEditedBy: v.lastEditedBy || null }));
+}
+
+export async function getEngineerProjectVersion(ownerEmail, projectId, index) {
+  return redis.lindex(engineerProjectVersionsKey(ownerEmail, projectId), index);
+}
+
 // Cleans up every collaborator's reverse-index entry too, so deleting a
 // shared project doesn't leave `lamsa:engineer:shared_with:<collaborator>`
 // pointing at a now-missing project (listSharedEngineerProjects already
 // tolerates a stale entry by dropping it, but there's no reason to leave
-// one lying around when we're already here with the blob in hand).
+// one lying around when we're already here with the blob in hand). Also
+// drops the project's version history — nothing should reference it
+// once the live project itself is gone.
 export async function deleteEngineerProject(ownerEmail, projectId) {
   const blob = await redis.get(engineerProjectKey(ownerEmail, projectId));
   const collaborators = (blob && blob.collaborators) || [];
   await Promise.all(collaborators.map((c) => redis.srem(engineerSharedWithKey(c), sharedWithEntry(ownerEmail, projectId))));
   await redis.srem(engineerProjectIndexKey(ownerEmail), projectId);
   await redis.del(engineerProjectKey(ownerEmail, projectId));
+  await redis.del(engineerProjectVersionsKey(ownerEmail, projectId));
 }
 
 // Adds (or no-ops if already present) a collaborator on a project — both
