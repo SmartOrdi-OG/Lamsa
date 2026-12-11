@@ -49,6 +49,7 @@ export default function VideoWalkthroughModal({ onStart, onCancel, onClose, save
       const knownMessages = {
         'This browser cannot record video': t('This browser cannot record video'),
         'A recording is already in progress': t('A recording is already in progress'),
+        'Recording produced an empty video': t('Recording produced an empty video'),
       };
       setError((message && knownMessages[message]) || message || t('Recording failed'));
       setPhase('error');

@@ -132,7 +132,13 @@ const Viewport3D = forwardRef(function Viewport3D(
           const wasCancelled = walkthroughRef.current.cancelled;
           cleanup();
           if (wasCancelled) { reject(new Error('cancelled')); return; }
-          resolve({ blob: new Blob(chunks, { type: mimeType }), mimeType });
+          const blob = new Blob(chunks, { type: mimeType });
+          // A handful of bytes is just a container header with no real
+          // frame data (seen on some WebKit builds when captureStream
+          // grabs blank frames) — surface that as a failure instead of
+          // resolving with a file that silently won't play back.
+          if (blob.size < 2000) { reject(new Error('Recording produced an empty video')); return; }
+          resolve({ blob, mimeType });
         };
         recorder.onerror = (e) => {
           cleanup();
@@ -175,7 +181,12 @@ const Viewport3D = forwardRef(function Viewport3D(
     scene.fog = new THREE.Fog(0xf0f0f2, 22, 60);
 
     const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    // preserveDrawingBuffer is needed for captureStream() (the video
+    // walkthrough recording) to reliably grab real frames — without it, a
+    // browser is free to clear the drawing buffer right after compositing
+    // each frame, and captureStream can end up reading blank/garbage
+    // content instead, especially on WebKit/Safari (including iOS).
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;

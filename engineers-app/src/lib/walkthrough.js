@@ -20,13 +20,23 @@ export const AERIAL_THETA = Math.PI / 4;
 export const AERIAL_PHI = 0.9;
 export const ROOM_PHI = 1.15; // moderate downward tilt -- avoids a purely horizontal view that's more likely to clip into a wall
 export const EYE_HEIGHT = 1.6;
-export const ROOM_RADIUS_MIN = 0.6;
-export const ROOM_RADIUS_MAX = 1.4;
-export const ROOM_PAN_RADIANS = 1.0; // how far theta sweeps during a room's dwell, for a slow "look around" effect
-export const AERIAL_PAN_RADIANS = 0.35;
-export const TRANSITION_MS = 1800;
-export const ROOM_DWELL_MS = 2500;
-export const AERIAL_DWELL_MS = 2500;
+// Raised after user feedback that the first version's room shots felt too
+// close to the walls: the old 0.6-1.4m range (0.35x the room's smaller
+// dimension) hit its MAX clamp for almost any normal-sized room, so bigger
+// rooms never got pulled back any further than a small one. 0.8-2.2m at
+// 0.45x gives noticeably more breathing room for typical rooms while still
+// keeping the horizontal orbit offset (radius * sin(ROOM_PHI) ~= 0.91x
+// radius) safely inside even a small ~1.5m closet.
+export const ROOM_RADIUS_MIN = 0.8;
+export const ROOM_RADIUS_MAX = 2.2;
+// Also slowed down (same feedback: "a bit fast") -- these are radians of
+// theta swept over the dwell, so the actual angular speed is this divided
+// by ROOM_DWELL_MS/AERIAL_DWELL_MS below; both were cut by roughly 40-45%.
+export const ROOM_PAN_RADIANS = 0.7; // how far theta sweeps during a room's dwell, for a slow "look around" effect
+export const AERIAL_PAN_RADIANS = 0.25;
+export const TRANSITION_MS = 2200;
+export const ROOM_DWELL_MS = 3200;
+export const AERIAL_DWELL_MS = 3000;
 
 function roomSortKey(room) {
   return [room.floor ?? 0, room.gy, room.gx];
@@ -47,7 +57,7 @@ function roomCenterWorld(room, center) {
 // uncomfortably close to one wall for no reason.
 function roomRadius(room) {
   const smaller = Math.min(room.gw, room.gh);
-  return Math.min(ROOM_RADIUS_MAX, Math.max(ROOM_RADIUS_MIN, smaller * 0.35));
+  return Math.min(ROOM_RADIUS_MAX, Math.max(ROOM_RADIUS_MIN, smaller * 0.45));
 }
 
 /**
