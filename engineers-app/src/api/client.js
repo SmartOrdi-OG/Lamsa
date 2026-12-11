@@ -69,6 +69,22 @@ export function leaveSharedProject(projectId, ownerEmail) {
   });
 }
 
+// Version history — same ownerEmail convention as getProject/saveProject
+// above (omitted for a project the caller owns themselves).
+export function listProjectVersions(projectId, ownerEmail) {
+  let url = '/api/me?view=engineer&projectId=' + encodeURIComponent(projectId) + '&versions=1';
+  if (ownerEmail) url += '&ownerEmail=' + encodeURIComponent(ownerEmail);
+  return request(url);
+}
+
+export function restoreProjectVersion(projectId, versionIndex, ownerEmail) {
+  return request('/api/me', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'engineer_restore_version', projectId, versionIndex, ownerEmail: ownerEmail || undefined })
+  });
+}
+
 export function startEngineerCheckout() {
   return request('/api/create-checkout-session', {
     method: 'POST',

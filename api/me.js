@@ -2,7 +2,8 @@ import crypto from 'crypto';
 import {
   redis, addRating, getGenerationCount, getUserSubscription, getDesignHistory, clearDesignHistory, logError,
   getEngineerEntitlement, setEngineerEntitlement, listEngineerProjects, getEngineerProject, saveEngineerProject, deleteEngineerProject,
-  addEngineerCollaborator, removeEngineerCollaborator, listSharedEngineerProjects
+  addEngineerCollaborator, removeEngineerCollaborator, listSharedEngineerProjects,
+  listEngineerProjectVersions, getEngineerProjectVersion
 } from './_db.js';
 import { requireSessionEmail, getUser, deleteUser, getSessionTokenFromRequest, destroySession, clearSessionCookie } from './_auth.js';
 import { APPLE_IAP_PLANS, grantAppleCreditsIfNewPeriod } from './_stripe.js';
@@ -93,7 +94,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      const { action, rating, comment, projectId, project, ownerEmail: rawOwnerEmail, collaboratorEmail } = req.body || {};
+      const { action, rating, comment, projectId, project, ownerEmail: rawOwnerEmail, collaboratorEmail, versionIndex } = req.body || {};
 
       if (action === 'rate') {
         const ratingNum = parseInt(rating, 10);
@@ -160,7 +161,8 @@ export default async function handler(req, res) {
       // chosen scope: "just a regular Lamsa account").
       if (
         action === 'engineer_save' || action === 'engineer_delete' ||
-        action === 'engineer_invite' || action === 'engineer_remove_collaborator' || action === 'engineer_leave_shared'
+        action === 'engineer_invite' || action === 'engineer_remove_collaborator' || action === 'engineer_leave_shared' ||
+        action === 'engineer_restore_version'
       ) {
         const ownerEmail = (rawOwnerEmail || email).trim().toLowerCase();
         const isOwner = ownerEmail === email;
@@ -218,6 +220,25 @@ export default async function handler(req, res) {
           return res.status(200).json({ ok: true });
         }
 
+        if (action === 'engineer_restore_version') {
+          if (!projectId) return res.status(400).json({ error: 'projectId is required' });
+          const index = Number(versionIndex);
+          if (!Number.isInteger(index) || index < 0) return res.status(400).json({ error: 'versionIndex is required' });
+          const versionBlob = await getEngineerProjectVersion(ownerEmail, projectId, index);
+          if (!versionBlob) return res.status(404).json({ error: 'Version not found' });
+          const restored = {
+            project: versionBlob.project,
+            updatedAt: new Date().toISOString(),
+            collaborators: (existing && existing.collaborators) || [],
+            lastEditedBy: email,
+          };
+          // Restoring is itself just a save — the live blob being replaced
+          // (`existing`) gets pushed into version history exactly like any
+          // other save, so a restore can itself be undone later.
+          await saveEngineerProject(ownerEmail, projectId, restored, existing);
+          return res.status(200).json({ ok: true, project: restored.project, updatedAt: restored.updatedAt });
+        }
+
         // engineer_save
         if (!project || typeof project !== 'object') return res.status(400).json({ error: 'project is required' });
         const serialized = JSON.stringify(project);
@@ -231,7 +252,7 @@ export default async function handler(req, res) {
           collaborators: (existing && existing.collaborators) || [],
           lastEditedBy: email,
         };
-        await saveEngineerProject(ownerEmail, id, blob);
+        await saveEngineerProject(ownerEmail, id, blob, existing);
         return res.status(200).json({ ok: true, projectId: id });
       }
 
@@ -260,6 +281,12 @@ export default async function handler(req, res) {
         if (!blob) return res.status(404).json({ error: 'Project not found' });
         const collaborators = blob.collaborators || [];
         if (!isOwner && !collaborators.includes(email)) return res.status(403).json({ error: 'You do not have access to this project' });
+
+        if (req.query.versions) {
+          const versions = await listEngineerProjectVersions(ownerEmail, req.query.projectId);
+          return res.status(200).json({ versions });
+        }
+
         return res.status(200).json({
           project: blob.project, updatedAt: blob.updatedAt,
           isOwner, ownerEmail, collaborators, lastEditedBy: blob.lastEditedBy || null,

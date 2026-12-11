@@ -16,7 +16,9 @@ const OpeningsScheduleModal = lazy(() => import('./OpeningsScheduleModal.jsx'));
 const ClashReportModal = lazy(() => import('./ClashReportModal.jsx'));
 const StructuralReportModal = lazy(() => import('./StructuralReportModal.jsx'));
 const ShareModal = lazy(() => import('./ShareModal.jsx'));
+const VersionHistoryModal = lazy(() => import('./VersionHistoryModal.jsx'));
 import { useProjectStore, createStair, createColumn, createWall } from '../state/projectStore.js';
+import { restoreProjectVersion } from '../api/client.js';
 import { getRoomType, BALCONY_WALL_HEIGHT } from '../lib/roomTypes.js';
 import { exportPlanImage } from '../lib/exportPlan.js';
 import { exportFloorsToDxf } from '../lib/dxfExport.js';
@@ -55,6 +57,7 @@ export default function EditorView({
   const [showClashReport, setShowClashReport] = useState(false);
   const [showStructural, setShowStructural] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
   const viewportRef = useRef(null);
   // Side-by-side 2D/3D only works once there's room for both — below that,
   // stack them instead so neither gets squeezed into an unusable sliver
@@ -219,6 +222,21 @@ export default function EditorView({
     setShowPhotoReal(true);
   }
 
+  // Called by VersionHistoryModal with the index the user confirmed. Only
+  // reloads the live canvas on success (actions.setProject — the one
+  // place with access to the project reducer, which is why this lives
+  // here rather than going through client.js directly from the modal
+  // like onInvite/onRemoveCollaborator do for collaborator metadata) —
+  // the restored version doesn't touch ownerEmail/isOwner/collaborators,
+  // so there's nothing for App.jsx to update.
+  async function handleRestoreVersion(versionIndex) {
+    const result = await restoreProjectVersion(projectId, versionIndex, isOwner ? undefined : ownerEmail);
+    if (!result.ok) return { ok: false, error: (result.data && result.data.error) || t('Failed to restore this version') };
+    actions.setProject(result.data.project);
+    setSaveMsg(t('Version restored'));
+    return { ok: true };
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'sans-serif', overflowX: 'hidden' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', rowGap: 8, alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid #e5e7eb' }}>
@@ -333,6 +351,13 @@ export default function EditorView({
               {t('Share')}{collaborators.length > 0 ? ` (${collaborators.length})` : ''}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setShowVersionHistory(true)}
+            style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}
+          >
+            {t('Version History')}
+          </button>
           <button
             type="button"
             onClick={handleSave}
@@ -542,6 +567,16 @@ export default function EditorView({
             onInvite={onInvite}
             onRemove={onRemoveCollaborator}
             onClose={() => setShowShare(false)}
+            t={t}
+          />
+        )}
+
+        {showVersionHistory && (
+          <VersionHistoryModal
+            projectId={projectId}
+            ownerEmail={isOwner ? undefined : ownerEmail}
+            onRestore={handleRestoreVersion}
+            onClose={() => setShowVersionHistory(false)}
             t={t}
           />
         )}
