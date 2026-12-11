@@ -745,7 +745,7 @@ function buildWall(group, animState, textureCache, wallColorHex, wallMaterial, o
 // الفجوة البصرية مع أرضية الطابق يلي فوق)، فبتُبنى دايماً بهاي الحالة بغض النظر عن has_roof.
 // أما الغرفة بأعلى طابق موجود بالمشروع (ما في طابق فوقها إطلاقاً) فبلاطتها تتبع has_roof
 // بالكامل: بلا سطح = مكشوفة فعلاً بلا أي بلاطة (سماء مفتوحة)، مو بس بلا حافة/parapet
-function buildRoomRoof(group, animState, textureCache, room, wallHeight, floorBaseY, wallColorHex, wallMaterial, cx, cz, withParapet, needsSlabForFloorAbove) {
+function buildRoomRoof(group, animState, textureCache, room, wallHeight, floorBaseY, wallColorHex, wallMaterial, cx, cz, withParapet, needsSlabForFloorAbove, center, stairHoles = []) {
   if (!withParapet && !needsSlabForFloorAbove) return;
 
   // سقف جملوني/hip بس للحالة "الحقيقية": الغرفة بأعلى طابق (ما في طابق فوقها يحتاج بلاطة أرضية)
@@ -768,7 +768,21 @@ function buildRoomRoof(group, animState, textureCache, room, wallHeight, floorBa
   const slabW = room.gw + ROOF_OVERHANG * 2;
   const slabD = room.gh + ROOF_OVERHANG * 2;
   const slabMat = texturedMaterial(textureCache, roofHex, "roof", slabW, slabD, 0.95);
-  addGrowBox(group, animState, slabW, ROOF_T, slabD, cx, floorBaseY + wallHeight, cz, slabMat, ROOF_DELAY);
+  if (stairHoles.length > 0) {
+    // A stair below rises into this slab — cut a matching stairwell
+    // opening instead of the ordinary solid box, same shape-with-holes
+    // mechanism buildPolygonRoomShell already uses for free-form rooms.
+    const outer = [
+      { x: room.gx - ROOF_OVERHANG, y: room.gy - ROOF_OVERHANG },
+      { x: room.gx + room.gw + ROOF_OVERHANG, y: room.gy - ROOF_OVERHANG },
+      { x: room.gx + room.gw + ROOF_OVERHANG, y: room.gy + room.gh + ROOF_OVERHANG },
+      { x: room.gx - ROOF_OVERHANG, y: room.gy + room.gh + ROOF_OVERHANG },
+    ];
+    const slabGeo = buildFlatSlabGeometry(outer, ROOF_T, center, stairHoles);
+    addGrowSlab(group, animState, slabGeo, slabMat, floorBaseY + wallHeight, ROOF_T, ROOF_DELAY);
+  } else {
+    addGrowBox(group, animState, slabW, ROOF_T, slabD, cx, floorBaseY + wallHeight, cz, slabMat, ROOF_DELAY);
+  }
 
   if (!withParapet) return;
 
@@ -1102,6 +1116,24 @@ export function stairMinWidthCodeRef(standard) {
   if (standard === 'uae') return 'DBC K.5.5.2.2';
   return 'IRC R311.7.1';
 }
+// Maximum riser height — IRC R311.7.5.1 sets 7-3/4 in (0.1968 m), a
+// precise, widely-cited figure. DIN 18065 (the same EU reference used
+// for stair width above) commonly cites ~190 mm as the practical
+// maximum for a comfortable private stair, but — same situation as
+// roomTypes.js's EU/UAE room minimums — there's no single verified
+// pan-European or DBC-specific maximum riser clause to cite as
+// precisely as IRC's, so both use that same representative 190 mm
+// figure, honestly labeled as practice rather than an invented clause.
+export const STAIR_MAX_RISER_IRC = 0.1968;
+export const STAIR_MAX_RISER_PRACTICE = 0.19;
+export function stairMaxRiser(standard) {
+  return standard === 'irc' || !standard ? STAIR_MAX_RISER_IRC : STAIR_MAX_RISER_PRACTICE;
+}
+export function stairMaxRiserCodeRef(standard) {
+  if (standard === 'eu') return 'EU practice (DIN 18065, ~190mm typical — varies by country)';
+  if (standard === 'uae') return 'UAE practice (DBC Part B maximum riser not verified)';
+  return 'IRC R311.7.5.1';
+}
 const STAIR_STEP_DEPTH = 0.28;
 const STAIR_RISER_TARGET = 0.18;
 const STAIRS_DELAY = 0.85;
@@ -1117,6 +1149,47 @@ const STAIRS_DELAY = 0.85;
 export function stairFootprint(floorToFloorHeight, width = STAIR_WIDTH) {
   const numSteps = Math.max(4, Math.round(floorToFloorHeight / STAIR_RISER_TARGET));
   return { w: width, d: numSteps * STAIR_STEP_DEPTH, numSteps };
+}
+
+// Absolute-plan-coordinate rectangle a stair's footprint occupies,
+// matching buildStaircase's exact step placement convention (steps run
+// from -totalRun/2 to +totalRun/2 along the stair's own forward axis,
+// centered at (stair.x, stair.y), width/run swapped at 90°/270° the same
+// way furniture rotation swaps w/d) — the single source of truth used
+// both to render the stair and to cut the matching stairwell opening in
+// the floor slab directly above it (see roomStairHoles below).
+export function stairFootprintRect(stair, floorToFloorHeight) {
+  const width = stair.width ?? STAIR_WIDTH;
+  const { d: totalRun } = stairFootprint(floorToFloorHeight, width);
+  const swapped = (stair.rotation || 0) === 90 || (stair.rotation || 0) === 270;
+  const halfW = (swapped ? totalRun : width) / 2;
+  const halfD = (swapped ? width : totalRun) / 2;
+  return [
+    { x: stair.x - halfW, y: stair.y - halfD },
+    { x: stair.x + halfW, y: stair.y - halfD },
+    { x: stair.x + halfW, y: stair.y + halfD },
+    { x: stair.x - halfW, y: stair.y + halfD },
+  ];
+}
+
+// Every stairwell opening a room's own floor-above slab needs — one
+// hole per stair that both (a) rises FROM this room's floor (so it
+// punches UP into the slab sitting on top of this room) and (b) has its
+// footprint center inside this room's bounds. A simple containment
+// check, not a full polygon intersection: correct for the ordinary case
+// of a stair drawn fully inside the room it rises through, and no other
+// geometry in this tool validates a stair straddling a room boundary
+// either. Without this, the slab above was rendered as a solid box
+// right through the stair — visually wrong and, since a real stairwell
+// needs headroom along its whole run, structurally wrong too.
+export function roomStairHoles(room, stairs, floorBaseYMap) {
+  const floorNum = room.floor ?? 0;
+  const x0 = room.gx, x1 = room.gx + room.gw, y0 = room.gy, y1 = room.gy + room.gh;
+  const floorToFloorHeight = floorBaseYMap.get(floorNum + 1) - floorBaseYMap.get(floorNum);
+  if (!(floorToFloorHeight > 0)) return [];
+  return (stairs || [])
+    .filter((s) => (s.floor ?? 0) === floorNum && s.x > x0 && s.x < x1 && s.y > y0 && s.y < y1)
+    .map((s) => stairFootprintRect(s, floorToFloorHeight));
 }
 
 // سلم صلب كلاسيكي: كل درجة صندوق قاعدته دايماً عند مستوى أرضية الطابق السفلي وارتفاعه يزيد
@@ -1222,7 +1295,12 @@ function buildAngledWallSegment(group, animState, textureCache, wallColorHex, wa
 // بكل الملف. الهندسة تُبنى ممركزة عمودياً حوالين الصفر المحلي (translate بنص السماكة سالب
 // قبل الدوران) عشان تتوافق مع نفس آلية "النمو" (animState.meshes: scale.y + position.y)
 // المستخدمة لكل صناديق BoxGeometry بالملف، بلا حاجة لمسار نمو خاص بالمضلعات
-function buildFlatSlabGeometry(points, thickness, center) {
+// holes (optional): array of absolute-coordinate point lists (same
+// convention as `points` itself), each cut as an opening through the
+// full thickness — used to punch a stairwell opening through a floor
+// slab (see roomStairHoles above) without disturbing the common
+// no-hole case any other caller of this function already relies on.
+function buildFlatSlabGeometry(points, thickness, center, holes = []) {
   const shape = new THREE.Shape();
   points.forEach((p, i) => {
     const x = p.x - center.x, y = p.y - center.z;
@@ -1230,6 +1308,16 @@ function buildFlatSlabGeometry(points, thickness, center) {
     else shape.lineTo(x, y);
   });
   shape.closePath();
+  holes.forEach((holePts) => {
+    const path = new THREE.Path();
+    holePts.forEach((p, i) => {
+      const x = p.x - center.x, y = p.y - center.z;
+      if (i === 0) path.moveTo(x, y);
+      else path.lineTo(x, y);
+    });
+    path.closePath();
+    shape.holes.push(path);
+  });
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 1 });
   geometry.translate(0, 0, -thickness / 2);
   geometry.rotateX(Math.PI / 2);
@@ -1337,7 +1425,7 @@ export function isConvexVertex(pPrev, pVertex, pNext, windingSign) {
 // حرفياً (p1→p2)، فالسلوك بيضل مطابق تماماً لما كان قبل دمج الجدران. كل ضلع بيتمدد عند
 // طرفيه الحقيقيين (رؤوس المضلع) بمقدار miterExtension حتى الزاوية المجاورة تنسد — مش عند
 // نقطة قطع داخلية جديدة سببها حد مشترك جزئي (نفس قاعدة leftExt/rightExt بالحلقة المستطيلة).
-function buildPolygonRoomShell(group, animState, textureCache, room, wallHeight, floorBaseY, wallColorHex, wallMaterial, center, needsSlabForFloorAbove, sharedRanges, hideRoofs = false) {
+function buildPolygonRoomShell(group, animState, textureCache, room, wallHeight, floorBaseY, wallColorHex, wallMaterial, center, needsSlabForFloorAbove, sharedRanges, hideRoofs = false, stairHoles = []) {
   const points = room.points;
   if (!points || points.length < 3) return;
 
@@ -1389,7 +1477,7 @@ function buildPolygonRoomShell(group, animState, textureCache, room, wallHeight,
 
   const roofColor = new THREE.Color(wallColorHex).multiplyScalar(0.72);
   const roofHex = `#${roofColor.getHexString()}`;
-  const roofGeo = buildFlatSlabGeometry(points, ROOF_T, center);
+  const roofGeo = buildFlatSlabGeometry(points, ROOF_T, center, stairHoles);
   const roofMat = texturedMaterial(textureCache, roofHex, "roof", 4, 4, 0.95);
   roofMat.side = THREE.DoubleSide;
   addGrowSlab(group, animState, roofGeo, roofMat, floorBaseY + wallHeight, ROOF_T, ROOF_DELAY);
@@ -1584,9 +1672,10 @@ export function rebuildGroup(group, rooms, stairs, wallHeight, wallColor, center
     const roomWallColor = r.wall_color ?? wallColor;
     const roomWallMaterial = r.wall_material ?? wallMaterialDefault;
     const needsSlabForFloorAbove = roomHasOverlapAbove(r, rooms);
+    const stairHoles = needsSlabForFloorAbove ? roomStairHoles(r, stairs, floorBaseYMap) : [];
 
     if (r.points) {
-      buildPolygonRoomShell(group, animState, textureCache, r, roomWallHeight, floorBaseY, roomWallColor, roomWallMaterial, center, needsSlabForFloorAbove, sharedRanges, hideRoofs);
+      buildPolygonRoomShell(group, animState, textureCache, r, roomWallHeight, floorBaseY, roomWallColor, roomWallMaterial, center, needsSlabForFloorAbove, sharedRanges, hideRoofs, stairHoles);
       return;
     }
 
@@ -1633,7 +1722,7 @@ export function rebuildGroup(group, rooms, stairs, wallHeight, wallColor, center
       });
     });
 
-    buildRoomRoof(group, animState, textureCache, r, roomWallHeight, floorBaseY, roomWallColor, roomWallMaterial, cx, cz, !hideRoofs && !!r.has_roof, !hideRoofs && needsSlabForFloorAbove);
+    buildRoomRoof(group, animState, textureCache, r, roomWallHeight, floorBaseY, roomWallColor, roomWallMaterial, cx, cz, !hideRoofs && !!r.has_roof, !hideRoofs && needsSlabForFloorAbove, center, stairHoles);
 
     (r.furniture || []).forEach((f) => {
       buildFurnitureItem(group, animState, textureCache, f, r.gx + Number(f.x) - center.x, r.gy + Number(f.y) - center.z, floorBaseY);

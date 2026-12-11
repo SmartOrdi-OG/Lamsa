@@ -509,6 +509,7 @@ export default function EditorView({
           columns={columns}
           stairs={stairs}
           wallHeight={project.wall_height}
+          standard={standard}
           onClose={() => setShowClashReport(false)}
           t={t}
         />

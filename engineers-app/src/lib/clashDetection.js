@@ -27,7 +27,7 @@
 // oddly-shaped rooms whose bounding boxes overlap but whose actual
 // footprints don't quite touch. Given this is advisory, not blocking,
 // that's an acceptable false-positive rate for a v1 check.
-import { WALL_T, COLUMN_SIZE, roomEdges } from "./build3d";
+import { WALL_T, COLUMN_SIZE, roomEdges, stairFootprint, stairMaxRiser, stairMaxRiserCodeRef } from "./build3d";
 import { stairEffectiveFootprint, floorToFloorHeight } from "./planGeometry";
 
 const MIN_OVERLAP = 0.02; // meters — ignores floating-point-noise-level touching
@@ -90,7 +90,7 @@ function roomLabel(room, t) {
   return room.name || t("Room");
 }
 
-export function computeClashes(rooms, walls, columns, stairs, defaultWallHeight, t = (s) => s) {
+export function computeClashes(rooms, walls, columns, stairs, defaultWallHeight, t = (s) => s, standard = 'irc') {
   const issues = [];
   const floors = new Set([
     ...(rooms || []).map((r) => r.floor ?? 0),
@@ -168,6 +168,27 @@ export function computeClashes(rooms, walls, columns, stairs, defaultWallHeight,
           issues.push({ type: "stair_wall_overlap", floor, message: t("A stair overlaps {wall}").replace("{wall}", label) });
         }
       });
+
+      // 5. Riser height over the applicable code's maximum. numSteps is
+      // rounded to the nearest whole step toward a comfortable target
+      // (build3d.js's stairFootprint) and floored at 4 regardless of
+      // floor-to-floor height, so a short floor-to-floor height (or one
+      // that just doesn't divide evenly) can silently produce a riser
+      // taller than the code allows -- this is the one case that check
+      // doesn't catch on its own.
+      const { numSteps } = stairFootprint(h, s.width);
+      const riser = h / numSteps;
+      const maxRiser = stairMaxRiser(standard);
+      if (riser > maxRiser + 1e-6) {
+        issues.push({
+          type: "stair_riser_too_tall",
+          floor,
+          message: t("Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm")
+            .replace("{riser}", (riser * 100).toFixed(1))
+            .replace("{ref}", stairMaxRiserCodeRef(standard))
+            .replace("{max}", (maxRiser * 100).toFixed(1)),
+        });
+      }
     });
   });
 
