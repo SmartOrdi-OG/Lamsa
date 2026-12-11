@@ -201,7 +201,18 @@ export const AR = {
   'Restore': 'استعادة',
   'Version restored': 'تمت استعادة الإصدار',
   'Failed to restore this version': 'فشلت استعادة هذا الإصدار',
-  'Failed to load version history': 'فشل تحميل سجل الإصدارات'
+  'Failed to load version history': 'فشل تحميل سجل الإصدارات',
+  'Video Walkthrough': 'فيديو جولة',
+  'Aerial view': 'لقطة من الجو',
+  'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
+    'بيسجّل فيديو أوتوماتيكي لتصميمك — لقطة من الجو، وبعدها جولة غرفة غرفة.',
+  'Start recording': 'ابدأ التسجيل',
+  'Room {n} of {total}': 'غرفة {n} من {total}',
+  'Starting…': 'جارٍ البدء…',
+  'Save video': 'حفظ الفيديو',
+  'Recording failed': 'فشل التسجيل',
+  'This browser cannot record video': 'هذا المتصفح ما بيقدر يسجّل فيديو',
+  'A recording is already in progress': 'في تسجيل شغّال حالياً'
 };
 
 export const T = {
@@ -394,7 +405,18 @@ export const T = {
     'Restore': 'Wiederherstellen',
     'Version restored': 'Version wiederhergestellt',
     'Failed to restore this version': 'Wiederherstellung dieser Version fehlgeschlagen',
-    'Failed to load version history': 'Versionsverlauf konnte nicht geladen werden'
+    'Failed to load version history': 'Versionsverlauf konnte nicht geladen werden',
+    'Video Walkthrough': 'Video-Rundgang',
+    'Aerial view': 'Luftaufnahme',
+    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
+      'Nimmt einen automatischen Rundflug durch Ihren Entwurf auf — eine Luftaufnahme, dann eine Tour Raum für Raum.',
+    'Start recording': 'Aufnahme starten',
+    'Room {n} of {total}': 'Raum {n} von {total}',
+    'Starting…': 'Wird gestartet…',
+    'Save video': 'Video speichern',
+    'Recording failed': 'Aufnahme fehlgeschlagen',
+    'This browser cannot record video': 'Dieser Browser kann kein Video aufnehmen',
+    'A recording is already in progress': 'Es läuft bereits eine Aufnahme'
   },
   es: {
     'Lamsa Engineers': 'Lamsa Ingenieros',
@@ -585,7 +607,18 @@ export const T = {
     'Restore': 'Restaurar',
     'Version restored': 'Versión restaurada',
     'Failed to restore this version': 'No se pudo restaurar esta versión',
-    'Failed to load version history': 'No se pudo cargar el historial de versiones'
+    'Failed to load version history': 'No se pudo cargar el historial de versiones',
+    'Video Walkthrough': 'Video recorrido',
+    'Aerial view': 'Vista aérea',
+    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
+      'Grava un recorrido automático de tu diseño — una vista aérea y luego un tour habitación por habitación.',
+    'Start recording': 'Iniciar grabación',
+    'Room {n} of {total}': 'Habitación {n} de {total}',
+    'Starting…': 'Iniciando…',
+    'Save video': 'Guardar video',
+    'Recording failed': 'Error al grabar',
+    'This browser cannot record video': 'Este navegador no puede grabar video',
+    'A recording is already in progress': 'Ya hay una grabación en curso'
   },
   tr: {
     'Lamsa Engineers': 'Lamsa Muhendisler',
@@ -776,7 +809,18 @@ export const T = {
     'Restore': 'Geri yukle',
     'Version restored': 'Surum geri yuklendi',
     'Failed to restore this version': 'Bu surum geri yuklenemedi',
-    'Failed to load version history': 'Surum gecmisi yuklenemedi'
+    'Failed to load version history': 'Surum gecmisi yuklenemedi',
+    'Video Walkthrough': 'Video Tur',
+    'Aerial view': 'Havadan gorunum',
+    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
+      'Tasariminizin otomatik bir gecisini kaydeder — once havadan gorunum, sonra oda oda tur.',
+    'Start recording': 'Kaydi baslat',
+    'Room {n} of {total}': 'Oda {n} / {total}',
+    'Starting…': 'Baslatiliyor…',
+    'Save video': 'Videoyu kaydet',
+    'Recording failed': 'Kayit basarisiz oldu',
+    'This browser cannot record video': 'Bu tarayici video kaydedemiyor',
+    'A recording is already in progress': 'Zaten devam eden bir kayit var'
   },
   fr: {
     'Lamsa Engineers': 'Lamsa Ingénieurs',
@@ -967,7 +1011,18 @@ export const T = {
     'Restore': 'Restaurer',
     'Version restored': 'Version restaurée',
     'Failed to restore this version': 'Échec de la restauration de cette version',
-    'Failed to load version history': "Échec du chargement de l'historique des versions"
+    'Failed to load version history': "Échec du chargement de l'historique des versions",
+    'Video Walkthrough': 'Visite vidéo',
+    'Aerial view': 'Vue aérienne',
+    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
+      'Enregistre un survol automatique de votre conception — une vue aérienne, puis une visite pièce par pièce.',
+    'Start recording': "Démarrer l'enregistrement",
+    'Room {n} of {total}': 'Pièce {n} sur {total}',
+    'Starting…': 'Démarrage…',
+    'Save video': 'Enregistrer la vidéo',
+    'Recording failed': "Échec de l'enregistrement",
+    'This browser cannot record video': 'Ce navigateur ne peut pas enregistrer de vidéo',
+    'A recording is already in progress': 'Un enregistrement est déjà en cours'
   },
   it: {
     'Lamsa Engineers': 'Lamsa Ingegneri',
@@ -1158,7 +1213,18 @@ export const T = {
     'Restore': 'Ripristina',
     'Version restored': 'Versione ripristinata',
     'Failed to restore this version': 'Impossibile ripristinare questa versione',
-    'Failed to load version history': 'Impossibile caricare la cronologia delle versioni'
+    'Failed to load version history': 'Impossibile caricare la cronologia delle versioni',
+    'Video Walkthrough': 'Video Walkthrough',
+    'Aerial view': 'Vista aerea',
+    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
+      'Registra un volo automatico sul tuo progetto — una vista aerea, poi un tour stanza per stanza.',
+    'Start recording': 'Avvia registrazione',
+    'Room {n} of {total}': 'Stanza {n} di {total}',
+    'Starting…': 'Avvio…',
+    'Save video': 'Salva video',
+    'Recording failed': 'Registrazione non riuscita',
+    'This browser cannot record video': 'Questo browser non può registrare video',
+    'A recording is already in progress': "C'è già una registrazione in corso"
   },
   ru: {
     'Lamsa Engineers': 'Lamsa Inzhenery',
@@ -1349,7 +1415,18 @@ export const T = {
     'Restore': 'Vosstanovit',
     'Version restored': 'Versiya vosstanovlena',
     'Failed to restore this version': 'Ne udalos vosstanovit etu versiyu',
-    'Failed to load version history': 'Ne udalos zagruzit istoriyu versiy'
+    'Failed to load version history': 'Ne udalos zagruzit istoriyu versiy',
+    'Video Walkthrough': 'Video-obkhod',
+    'Aerial view': 'Vid s vozdukha',
+    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
+      'Zapisyvaet avtomaticheskiy prolet po vashemu proektu — vid s vozdukha, potom obkhod komnata za komnatoy.',
+    'Start recording': 'Nachat zapis',
+    'Room {n} of {total}': 'Komnata {n} iz {total}',
+    'Starting…': 'Zapusk…',
+    'Save video': 'Sokhranit video',
+    'Recording failed': 'Zapis ne udalas',
+    'This browser cannot record video': 'Etot brauzer ne mozhet zapisyvat video',
+    'A recording is already in progress': 'Zapis uzhe idet'
   }
 };
 

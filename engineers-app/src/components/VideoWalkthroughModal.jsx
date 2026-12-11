@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react';
+
+const overlayStyle = {
+  position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 9999,
+  display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, overflowY: 'auto'
+};
+const cardStyle = {
+  position: 'relative', background: '#fff', borderRadius: 16, padding: '24px 22px',
+  maxWidth: 480, width: '100%', maxHeight: '85vh', overflowY: 'auto', textAlign: 'start',
+  boxShadow: '0 30px 70px -25px rgba(0,0,0,0.5)'
+};
+
+// Mirrors PhotoRealModal's capture-from-viewport pattern, but the capture
+// here is a scripted recording that runs over several seconds instead of
+// an instant snapshot, so this modal needs its own idle/recording/done
+// states and a progress readout rather than a single "generate" click.
+export default function VideoWalkthroughModal({ onStart, onCancel, onClose, saveOrShareBlob, filenameBase, t }) {
+  const [phase, setPhase] = useState('idle'); // idle | recording | done | error
+  const [progress, setProgress] = useState(null); // {index, total, elapsedMs, totalMs}
+  const [error, setError] = useState(null);
+  const [videoUrl, setVideoUrl] = useState(null);
+  const videoUrlRef = useRef(null);
+  const blobRef = useRef(null);
+  const extensionRef = useRef('webm');
+
+  useEffect(() => () => {
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+  }, []);
+
+  async function handleStart() {
+    setPhase('recording');
+    setError(null);
+    setProgress(null);
+    try {
+      const { blob, mimeType } = await onStart({ onProgress: setProgress });
+      blobRef.current = blob;
+      extensionRef.current = mimeType && mimeType.includes('mp4') ? 'mp4' : 'webm';
+      const url = URL.createObjectURL(blob);
+      videoUrlRef.current = url;
+      setVideoUrl(url);
+      setPhase('done');
+    } catch (e) {
+      const message = e && e.message;
+      if (message === 'cancelled') { setPhase('idle'); return; }
+      // These are the only messages Viewport3D's startWalkthroughRecording
+      // actually throws (see its Promise rejections) — translate the ones
+      // a user could plausibly hit, and fall back to the raw message for
+      // anything else rather than hiding real diagnostic info.
+      const knownMessages = {
+        'This browser cannot record video': t('This browser cannot record video'),
+        'A recording is already in progress': t('A recording is already in progress'),
+      };
+      setError((message && knownMessages[message]) || message || t('Recording failed'));
+      setPhase('error');
+    }
+  }
+
+  function handleCancel() {
+    onCancel();
+  }
+
+  function handleSave() {
+    if (blobRef.current) saveOrShareBlob(blobRef.current, `${filenameBase}.${extensionRef.current}`);
+  }
+
+  const pct = progress && progress.totalMs ? Math.min(100, Math.round((progress.elapsedMs / progress.totalMs) * 100)) : 0;
+
+  return (
+    <div style={overlayStyle} onClick={phase === 'recording' ? undefined : onClose}>
+      <div style={cardStyle} onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ fontSize: 18, fontWeight: 900, marginTop: 0, marginBottom: 6 }}>{t('Video Walkthrough')}</h2>
+        <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 16 }}>
+          {t('Records an automatic flythrough of your design — an aerial view, then a tour room by room.')}
+        </p>
+
+        {phase === 'idle' && (
+          <button
+            type="button"
+            onClick={handleStart}
+            style={{ width: '100%', background: '#c9a96e', color: '#1b1e22', border: 'none', padding: 12, borderRadius: 10, fontWeight: 800, fontSize: 14, cursor: 'pointer' }}
+          >
+            {t('Start recording')}
+          </button>
+        )}
+
+        {phase === 'recording' && (
+          <div>
+            <p style={{ fontSize: 13, color: '#374151', marginBottom: 10 }}>
+              {progress ? roomProgressLabel(progress, t) : t('Starting…')}
+            </p>
+            <div style={{ height: 8, borderRadius: 4, background: '#f3f4f6', overflow: 'hidden', marginBottom: 16 }}>
+              <div style={{ height: '100%', width: `${pct}%`, background: '#c9a96e', transition: 'width 0.2s linear' }} />
+            </div>
+            <button
+              type="button"
+              onClick={handleCancel}
+              style={{ width: '100%', background: '#fff', color: '#374151', border: '1px solid #d1d5db', padding: 12, borderRadius: 10, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
+            >
+              {t('Cancel')}
+            </button>
+          </div>
+        )}
+
+        {phase === 'done' && videoUrl && (
+          <div>
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+            <video src={videoUrl} controls style={{ width: '100%', borderRadius: 10, marginBottom: 16, background: '#000' }} />
+            <button
+              type="button"
+              onClick={handleSave}
+              style={{ width: '100%', background: '#c9a96e', color: '#1b1e22', border: 'none', padding: 12, borderRadius: 10, fontWeight: 800, fontSize: 14, cursor: 'pointer', marginBottom: 10 }}
+            >
+              {t('Save video')}
+            </button>
+          </div>
+        )}
+
+        {phase === 'error' && (
+          <div style={{ color: '#e05555', fontSize: 13, marginBottom: 16 }}>{error}</div>
+        )}
+
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={phase === 'recording'}
+          style={{ marginTop: 10, width: '100%', background: '#fff', color: '#374151', border: '1px solid #d1d5db', padding: 12, borderRadius: 10, fontWeight: 700, fontSize: 14, cursor: 'pointer', opacity: phase === 'recording' ? 0.5 : 1 }}
+        >
+          {t('Close')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Viewport3D reports the raw waypoint index/total (aerial-start, one per
+// room, aerial-end), since that's all it needs for interpolation — this
+// turns that into the "Aerial view" / "Room N of M" wording a viewer
+// actually wants, rather than making Viewport3D know about UI copy.
+function roomProgressLabel(progress, t) {
+  const { index, total } = progress;
+  if (index === 0 || index === total - 1) return t('Aerial view');
+  return t('Room {n} of {total}').replace('{n}', String(index)).replace('{total}', String(total - 2));
+}
