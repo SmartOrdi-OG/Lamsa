@@ -184,7 +184,9 @@ export const AR = {
   'Span (m)': 'الامتداد (م)',
   'Moment (kN·m)': 'العزم (kN·m)',
   'Shear (kN)': 'القص (kN)',
-  'Suggested depth (m)': 'العمق المقترح (م)'
+  'Suggested depth (m)': 'العمق المقترح (م)',
+  'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
+    'ارتفاع درجة السلم {riser} سم يتجاوز الحد الأقصى لـ{ref} وهو {max} سم'
 };
 
 export const T = {
@@ -360,7 +362,9 @@ export const T = {
     'Span (m)': 'Spannweite (m)',
     'Moment (kN·m)': 'Moment (kN·m)',
     'Shear (kN)': 'Querkraft (kN)',
-    'Suggested depth (m)': 'Vorgeschlagene Höhe (m)'
+    'Suggested depth (m)': 'Vorgeschlagene Höhe (m)',
+    'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
+      'Die Setzstufenhöhe von {riser} cm überschreitet das Maximum von {ref} ({max} cm)'
   },
   es: {
     'Lamsa Engineers': 'Lamsa Ingenieros',
@@ -534,7 +538,9 @@ export const T = {
     'Span (m)': 'Luz (m)',
     'Moment (kN·m)': 'Momento (kN·m)',
     'Shear (kN)': 'Cortante (kN)',
-    'Suggested depth (m)': 'Profundidad sugerida (m)'
+    'Suggested depth (m)': 'Profundidad sugerida (m)',
+    'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
+      'La altura del escalón de {riser} cm supera el máximo de {ref} ({max} cm)'
   },
   tr: {
     'Lamsa Engineers': 'Lamsa Muhendisler',
@@ -708,7 +714,9 @@ export const T = {
     'Span (m)': 'Aciklik (m)',
     'Moment (kN·m)': 'Moment (kN·m)',
     'Shear (kN)': 'Kesme kuvveti (kN)',
-    'Suggested depth (m)': 'Onerilen derinlik (m)'
+    'Suggested depth (m)': 'Onerilen derinlik (m)',
+    'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
+      "Basamak yuksekligi {riser} cm, {ref} azami degeri olan {max} cm'yi asiyor"
   },
   fr: {
     'Lamsa Engineers': 'Lamsa Ingénieurs',
@@ -882,7 +890,9 @@ export const T = {
     'Span (m)': 'Portée (m)',
     'Moment (kN·m)': 'Moment (kN·m)',
     'Shear (kN)': 'Effort tranchant (kN)',
-    'Suggested depth (m)': 'Profondeur suggérée (m)'
+    'Suggested depth (m)': 'Profondeur suggérée (m)',
+    'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
+      'La hauteur de marche de {riser} cm dépasse le maximum de {ref} ({max} cm)'
   },
   it: {
     'Lamsa Engineers': 'Lamsa Ingegneri',
@@ -1056,7 +1066,9 @@ export const T = {
     'Span (m)': 'Luce (m)',
     'Moment (kN·m)': 'Momento (kN·m)',
     'Shear (kN)': 'Taglio (kN)',
-    'Suggested depth (m)': 'Profondità suggerita (m)'
+    'Suggested depth (m)': 'Profondità suggerita (m)',
+    'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
+      "L'altezza del gradino di {riser} cm supera il massimo di {ref} ({max} cm)"
   },
   ru: {
     'Lamsa Engineers': 'Lamsa Inzhenery',
@@ -1230,7 +1242,9 @@ export const T = {
     'Span (m)': 'Prolet (m)',
     'Moment (kN·m)': 'Moment (kN·m)',
     'Shear (kN)': 'Perereznaya sila (kN)',
-    'Suggested depth (m)': 'Predlagaemaya glubina (m)'
+    'Suggested depth (m)': 'Predlagaemaya glubina (m)',
+    'Stair riser height {riser} cm exceeds the {ref} maximum of {max} cm':
+      'Vysota stupeni {riser} sm prevyshayet maksimum {ref} ({max} sm)'
   }
 };
 

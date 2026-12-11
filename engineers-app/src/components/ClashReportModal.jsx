@@ -10,8 +10,8 @@ const cardStyle = {
   boxShadow: '0 30px 70px -25px rgba(0,0,0,0.5)'
 };
 
-export default function ClashReportModal({ rooms, walls, columns, stairs, wallHeight, t, onClose }) {
-  const issues = computeClashes(rooms, walls, columns, stairs, wallHeight, t);
+export default function ClashReportModal({ rooms, walls, columns, stairs, wallHeight, standard, t, onClose }) {
+  const issues = computeClashes(rooms, walls, columns, stairs, wallHeight, t, standard);
 
   return (
     <div style={overlayStyle} onClick={onClose}>
