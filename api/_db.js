@@ -241,29 +241,114 @@ export async function getEngineerEntitlement(email) {
   return redis.get(engineerKey(email));
 }
 
-function engineerProjectKey(email, projectId) {
-  return 'lamsa:engineer:project:' + email.trim().toLowerCase() + ':' + projectId;
+// A project is always stored under its OWNER's email, even once it has
+// collaborators on it — "ownerEmail" below is that fixed identity, not
+// necessarily the current requester (see api/me.js for the access check
+// that lets a collaborator read/write a project they don't own).
+function engineerProjectKey(ownerEmail, projectId) {
+  return 'lamsa:engineer:project:' + ownerEmail.trim().toLowerCase() + ':' + projectId;
 }
 
-function engineerProjectIndexKey(email) {
-  return 'lamsa:engineer:projects:' + email.trim().toLowerCase();
+function engineerProjectIndexKey(ownerEmail) {
+  return 'lamsa:engineer:projects:' + ownerEmail.trim().toLowerCase();
+}
+
+// Reverse index: projects shared WITH a given collaborator — each member
+// is a "ownerEmail|projectId" composite string, which is also exactly
+// what's needed to resolve the real storage key back out, so there's no
+// second lookup required once an entry is found here.
+function engineerSharedWithKey(collaboratorEmail) {
+  return 'lamsa:engineer:shared_with:' + collaboratorEmail.trim().toLowerCase();
+}
+
+function sharedWithEntry(ownerEmail, projectId) {
+  return ownerEmail.trim().toLowerCase() + '|' + projectId;
 }
 
 // One denormalized JSON blob per project (rooms carry their own embedded
 // openings/furniture, see engineers-app's data model) plus a per-user Set
-// of project ids for cheap listing without scanning.
-export async function saveEngineerProject(email, projectId, project) {
-  await redis.sadd(engineerProjectIndexKey(email), projectId);
-  await redis.set(engineerProjectKey(email, projectId), project);
+// of project ids for cheap listing without scanning. The blob also carries
+// its own `collaborators` (lowercase emails, empty array if never shared)
+// and `lastEditedBy` — the actual authorization check against
+// `collaborators` happens in api/me.js, not here; this file only stores.
+export async function saveEngineerProject(ownerEmail, projectId, project) {
+  await redis.sadd(engineerProjectIndexKey(ownerEmail), projectId);
+  await redis.set(engineerProjectKey(ownerEmail, projectId), project);
 }
 
-export async function getEngineerProject(email, projectId) {
-  return redis.get(engineerProjectKey(email, projectId));
+export async function getEngineerProject(ownerEmail, projectId) {
+  return redis.get(engineerProjectKey(ownerEmail, projectId));
 }
 
-export async function deleteEngineerProject(email, projectId) {
-  await redis.srem(engineerProjectIndexKey(email), projectId);
-  await redis.del(engineerProjectKey(email, projectId));
+// Cleans up every collaborator's reverse-index entry too, so deleting a
+// shared project doesn't leave `lamsa:engineer:shared_with:<collaborator>`
+// pointing at a now-missing project (listSharedEngineerProjects already
+// tolerates a stale entry by dropping it, but there's no reason to leave
+// one lying around when we're already here with the blob in hand).
+export async function deleteEngineerProject(ownerEmail, projectId) {
+  const blob = await redis.get(engineerProjectKey(ownerEmail, projectId));
+  const collaborators = (blob && blob.collaborators) || [];
+  await Promise.all(collaborators.map((c) => redis.srem(engineerSharedWithKey(c), sharedWithEntry(ownerEmail, projectId))));
+  await redis.srem(engineerProjectIndexKey(ownerEmail), projectId);
+  await redis.del(engineerProjectKey(ownerEmail, projectId));
+}
+
+// Adds (or no-ops if already present) a collaborator on a project — both
+// sides: the project's own `collaborators` list (so a single GET of the
+// project already has everything needed for an access check) and the
+// collaborator's reverse index (so they can find it when listing their
+// own projects without already knowing the owner's email/project id).
+// Returns the updated blob, or null if the project doesn't exist.
+export async function addEngineerCollaborator(ownerEmail, projectId, collaboratorEmail) {
+  const key = engineerProjectKey(ownerEmail, projectId);
+  const blob = await redis.get(key);
+  if (!blob) return null;
+  const normalized = collaboratorEmail.trim().toLowerCase();
+  const collaborators = Array.from(new Set([...(blob.collaborators || []), normalized]));
+  const updated = { ...blob, collaborators };
+  await redis.set(key, updated);
+  await redis.sadd(engineerSharedWithKey(normalized), sharedWithEntry(ownerEmail, projectId));
+  return updated;
+}
+
+export async function removeEngineerCollaborator(ownerEmail, projectId, collaboratorEmail) {
+  const key = engineerProjectKey(ownerEmail, projectId);
+  const blob = await redis.get(key);
+  if (!blob) return null;
+  const normalized = collaboratorEmail.trim().toLowerCase();
+  const collaborators = (blob.collaborators || []).filter((e) => e !== normalized);
+  const updated = { ...blob, collaborators };
+  await redis.set(key, updated);
+  await redis.srem(engineerSharedWithKey(normalized), sharedWithEntry(ownerEmail, projectId));
+  return updated;
+}
+
+// Projects shared WITH this email (as a collaborator, never as owner) —
+// resolved to the same {id, name, updatedAt, thumbnail} shape
+// listEngineerProjects returns for owned projects, plus ownerEmail (every
+// later load/save/leave call for a shared project needs it, since the
+// project is addressed by its owner's email, not the collaborator's).
+export async function listSharedEngineerProjects(collaboratorEmail) {
+  const entries = await redis.smembers(engineerSharedWithKey(collaboratorEmail));
+  if (!entries.length) return [];
+  const parsed = entries.map((e) => {
+    const sep = e.indexOf('|');
+    return { ownerEmail: e.slice(0, sep), projectId: e.slice(sep + 1) };
+  });
+  const blobs = await Promise.all(parsed.map(({ ownerEmail, projectId }) => redis.get(engineerProjectKey(ownerEmail, projectId))));
+  return parsed
+    .map(({ ownerEmail, projectId }, i) => {
+      const p = blobs[i];
+      if (!p) return null; // stale reverse-index entry (project since deleted) — drop it
+      return {
+        id: projectId,
+        ownerEmail,
+        name: (p.project && p.project.project && p.project.project.name) || 'Untitled',
+        updatedAt: p.updatedAt || null,
+        thumbnail: (p.project && p.project.project && p.project.project.thumbnail) || null,
+      };
+    })
+    .filter(Boolean);
 }
 
 export async function listEngineerProjects(email) {

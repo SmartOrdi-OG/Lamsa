@@ -148,7 +148,23 @@ export const AR = {
   'Wide window': 'نافذة واسعة',
   'Panoramic window': 'نافذة بانورامية',
   'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
-    'اضغط لوضع كل زاوية، ثم اضغط مرتين (أو اضغط على أول زاوية مجدداً) للإنهاء'
+    'اضغط لوضع كل زاوية، ثم اضغط مرتين (أو اضغط على أول زاوية مجدداً) للإنهاء',
+  'Share': 'مشاركة',
+  'Share this project': 'مشاركة هذا المشروع',
+  "Anyone you add can open and edit this project with their own Lamsa account — they don't need their own Engineers subscription.":
+    'أي شخص تضيفه بإمكانه فتح وتعديل هذا المشروع بحسابه الخاص بلمسة — لا يحتاج اشتراك خاص بقسم المهندسين.',
+  'Save the project first, then share it.': 'احفظ المشروع أولاً، ثم شاركه.',
+  "Colleague's email": 'البريد الإلكتروني للزميل',
+  'Invite': 'دعوة',
+  'People with access': 'الأشخاص الذين يمكنهم الوصول',
+  'Nobody else yet.': 'لا يوجد أحد آخر بعد.',
+  'Remove': 'إزالة',
+  'Shared with you': 'مُشارك معك',
+  'Owned by {email}': 'مملوك لـ {email}',
+  'Leave': 'مغادرة',
+  'Save the project first': 'احفظ المشروع أولاً',
+  'Shared by {email}': 'مُشارك من {email}',
+  'Last edited by {email}': 'آخر تعديل من {email}'
 };
 
 export const T = {
@@ -288,7 +304,23 @@ export const T = {
     'Wide window': 'Breites Fenster',
     'Panoramic window': 'Panoramafenster',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
-      'Tippen, um jede Ecke zu setzen, dann doppelt tippen (oder erneut auf die erste Ecke tippen), um abzuschließen'
+      'Tippen, um jede Ecke zu setzen, dann doppelt tippen (oder erneut auf die erste Ecke tippen), um abzuschließen',
+    'Share': 'Teilen',
+    'Share this project': 'Dieses Projekt teilen',
+    "Anyone you add can open and edit this project with their own Lamsa account — they don't need their own Engineers subscription.":
+      'Jeder, den du hinzufügst, kann dieses Projekt mit seinem eigenen Lamsa-Konto öffnen und bearbeiten — er braucht kein eigenes Engineers-Abonnement.',
+    'Save the project first, then share it.': 'Speichere das Projekt zuerst, dann teile es.',
+    "Colleague's email": 'E-Mail des Kollegen',
+    'Invite': 'Einladen',
+    'People with access': 'Personen mit Zugriff',
+    'Nobody else yet.': 'Noch niemand sonst.',
+    'Remove': 'Entfernen',
+    'Shared with you': 'Mit dir geteilt',
+    'Owned by {email}': 'Besitzer: {email}',
+    'Leave': 'Verlassen',
+    'Save the project first': 'Speichere das Projekt zuerst',
+    'Shared by {email}': 'Geteilt von {email}',
+    'Last edited by {email}': 'Zuletzt bearbeitet von {email}'
   },
   es: {
     'Lamsa Engineers': 'Lamsa Ingenieros',
@@ -426,7 +458,23 @@ export const T = {
     'Wide window': 'Ventana ancha',
     'Panoramic window': 'Ventana panorámica',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
-      'Toca para colocar cada esquina, luego toca dos veces (o toca de nuevo la primera esquina) para terminar'
+      'Toca para colocar cada esquina, luego toca dos veces (o toca de nuevo la primera esquina) para terminar',
+    'Share': 'Compartir',
+    'Share this project': 'Compartir este proyecto',
+    "Anyone you add can open and edit this project with their own Lamsa account — they don't need their own Engineers subscription.":
+      'Cualquiera que agregues podrá abrir y editar este proyecto con su propia cuenta de Lamsa — no necesita su propia suscripción de Engineers.',
+    'Save the project first, then share it.': 'Guarda el proyecto primero, luego compártelo.',
+    "Colleague's email": 'Correo del colega',
+    'Invite': 'Invitar',
+    'People with access': 'Personas con acceso',
+    'Nobody else yet.': 'Nadie más todavía.',
+    'Remove': 'Quitar',
+    'Shared with you': 'Compartido contigo',
+    'Owned by {email}': 'Propiedad de {email}',
+    'Leave': 'Abandonar',
+    'Save the project first': 'Guarda el proyecto primero',
+    'Shared by {email}': 'Compartido por {email}',
+    'Last edited by {email}': 'Última edición por {email}'
   },
   tr: {
     'Lamsa Engineers': 'Lamsa Muhendisler',
@@ -564,7 +612,23 @@ export const T = {
     'Wide window': 'Genis pencere',
     'Panoramic window': 'Panoramik pencere',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
-      'Her koseyi yerlestirmek icin dokun, bitirmek icin cift dokun (veya ilk koseye tekrar dokun)'
+      'Her koseyi yerlestirmek icin dokun, bitirmek icin cift dokun (veya ilk koseye tekrar dokun)',
+    'Share': 'Paylas',
+    'Share this project': 'Bu projeyi paylas',
+    "Anyone you add can open and edit this project with their own Lamsa account — they don't need their own Engineers subscription.":
+      'Eklediginiz kisi bu projeyi kendi Lamsa hesabiyla acip duzenleyebilir — kendi Engineers aboneligine gerek yok.',
+    'Save the project first, then share it.': 'Once projeyi kaydedin, sonra paylasin.',
+    "Colleague's email": 'Meslektasin e-postasi',
+    'Invite': 'Davet et',
+    'People with access': 'Erisimi olanlar',
+    'Nobody else yet.': 'Henuz baska kimse yok.',
+    'Remove': 'Kaldir',
+    'Shared with you': 'Sizinle paylasildi',
+    'Owned by {email}': 'Sahibi: {email}',
+    'Leave': 'Ayril',
+    'Save the project first': 'Once projeyi kaydedin',
+    'Shared by {email}': 'Paylasan: {email}',
+    'Last edited by {email}': 'Son duzenleyen: {email}'
   },
   fr: {
     'Lamsa Engineers': 'Lamsa Ingénieurs',
@@ -702,7 +766,23 @@ export const T = {
     'Wide window': 'Fenêtre large',
     'Panoramic window': 'Fenêtre panoramique',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
-      'Appuyez pour placer chaque coin, puis appuyez deux fois (ou appuyez à nouveau sur le premier coin) pour terminer'
+      'Appuyez pour placer chaque coin, puis appuyez deux fois (ou appuyez à nouveau sur le premier coin) pour terminer',
+    'Share': 'Partager',
+    'Share this project': 'Partager ce projet',
+    "Anyone you add can open and edit this project with their own Lamsa account — they don't need their own Engineers subscription.":
+      "Toute personne que vous ajoutez peut ouvrir et modifier ce projet avec son propre compte Lamsa — elle n'a pas besoin de son propre abonnement Engineers.",
+    'Save the project first, then share it.': "Enregistrez d'abord le projet, puis partagez-le.",
+    "Colleague's email": 'E-mail du collègue',
+    'Invite': 'Inviter',
+    'People with access': 'Personnes ayant accès',
+    'Nobody else yet.': "Personne d'autre pour l'instant.",
+    'Remove': 'Retirer',
+    'Shared with you': 'Partagé avec vous',
+    'Owned by {email}': 'Appartient à {email}',
+    'Leave': 'Quitter',
+    'Save the project first': "Enregistrez d'abord le projet",
+    'Shared by {email}': 'Partagé par {email}',
+    'Last edited by {email}': 'Dernière modification par {email}'
   },
   it: {
     'Lamsa Engineers': 'Lamsa Ingegneri',
@@ -840,7 +920,23 @@ export const T = {
     'Wide window': 'Finestra larga',
     'Panoramic window': 'Finestra panoramica',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
-      'Tocca per posizionare ogni angolo, poi tocca due volte (o tocca di nuovo il primo angolo) per terminare'
+      'Tocca per posizionare ogni angolo, poi tocca due volte (o tocca di nuovo il primo angolo) per terminare',
+    'Share': 'Condividi',
+    'Share this project': 'Condividi questo progetto',
+    "Anyone you add can open and edit this project with their own Lamsa account — they don't need their own Engineers subscription.":
+      'Chiunque tu aggiunga può aprire e modificare questo progetto con il proprio account Lamsa — non ha bisogno di un proprio abbonamento Engineers.',
+    'Save the project first, then share it.': 'Salva prima il progetto, poi condividilo.',
+    "Colleague's email": 'Email del collega',
+    'Invite': 'Invita',
+    'People with access': 'Persone con accesso',
+    'Nobody else yet.': 'Ancora nessun altro.',
+    'Remove': 'Rimuovi',
+    'Shared with you': 'Condiviso con te',
+    'Owned by {email}': 'Di proprietà di {email}',
+    'Leave': 'Abbandona',
+    'Save the project first': 'Salva prima il progetto',
+    'Shared by {email}': 'Condiviso da {email}',
+    'Last edited by {email}': 'Ultima modifica di {email}'
   },
   ru: {
     'Lamsa Engineers': 'Lamsa Inzhenery',
@@ -978,7 +1074,23 @@ export const T = {
     'Wide window': 'Shirokoe okno',
     'Panoramic window': 'Panoramnoe okno',
     'Tap to place each corner, then double-tap (or tap the first corner again) to finish':
-      'Nazhimayte, chtoby postavit kazhdyy ugol, zatem nazhmite dvazhdy (ili snova nazhmite na pervyy ugol), chtoby zavershit'
+      'Nazhimayte, chtoby postavit kazhdyy ugol, zatem nazhmite dvazhdy (ili snova nazhmite na pervyy ugol), chtoby zavershit',
+    'Share': 'Podelitsya',
+    'Share this project': 'Podelitsya etim proektom',
+    "Anyone you add can open and edit this project with their own Lamsa account — they don't need their own Engineers subscription.":
+      'Lyuboy, kogo vy dobavite, mozhet otkryvat i redaktirovat etot proekt so svoim sobstvennym akkauntom Lamsa — emu ne nuzhna sobstvennaya podpiska Engineers.',
+    'Save the project first, then share it.': 'Snachala sohranite proekt, potom podelites im.',
+    "Colleague's email": 'Email kollegi',
+    'Invite': 'Priglasit',
+    'People with access': 'Lyudi s dostupom',
+    'Nobody else yet.': 'Poka nikogo bolshe net.',
+    'Remove': 'Udalit',
+    'Shared with you': 'Podeleno s vami',
+    'Owned by {email}': 'Vladelets: {email}',
+    'Leave': 'Pokinut',
+    'Save the project first': 'Snachala sohranite proekt',
+    'Shared by {email}': 'Podelilsya: {email}',
+    'Last edited by {email}': 'Posledneye izmeneniye: {email}'
   }
 };
 

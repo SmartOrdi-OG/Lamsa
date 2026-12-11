@@ -17,15 +17,21 @@ export function listProjects() {
   return request('/api/me?view=engineer&list=1');
 }
 
-export function getProject(projectId) {
-  return request('/api/me?view=engineer&projectId=' + encodeURIComponent(projectId));
+// ownerEmail is omitted for a project the caller owns themselves (today's
+// exact behavior) — pass it only when opening/saving/leaving a project
+// someone else shared with the caller, exactly as ProjectList's entries
+// (and the editor's own `editing` state) carry it through.
+export function getProject(projectId, ownerEmail) {
+  let url = '/api/me?view=engineer&projectId=' + encodeURIComponent(projectId);
+  if (ownerEmail) url += '&ownerEmail=' + encodeURIComponent(ownerEmail);
+  return request(url);
 }
 
-export function saveProject(projectId, project) {
+export function saveProject(projectId, project, ownerEmail) {
   return request('/api/me', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'engineer_save', projectId: projectId || undefined, project })
+    body: JSON.stringify({ action: 'engineer_save', projectId: projectId || undefined, project, ownerEmail: ownerEmail || undefined })
   });
 }
 
@@ -34,6 +40,32 @@ export function deleteProject(projectId) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'engineer_delete', projectId })
+  });
+}
+
+// Share/collaborator management — all owner-only except leaveSharedProject,
+// which a collaborator calls on themselves.
+export function inviteCollaborator(projectId, collaboratorEmail) {
+  return request('/api/me', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'engineer_invite', projectId, collaboratorEmail })
+  });
+}
+
+export function removeCollaborator(projectId, collaboratorEmail, ownerEmail) {
+  return request('/api/me', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'engineer_remove_collaborator', projectId, collaboratorEmail, ownerEmail: ownerEmail || undefined })
+  });
+}
+
+export function leaveSharedProject(projectId, ownerEmail) {
+  return request('/api/me', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'engineer_leave_shared', projectId, ownerEmail })
   });
 }
 
