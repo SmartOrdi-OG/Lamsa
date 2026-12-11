@@ -17,6 +17,7 @@ const ClashReportModal = lazy(() => import('./ClashReportModal.jsx'));
 const StructuralReportModal = lazy(() => import('./StructuralReportModal.jsx'));
 const ShareModal = lazy(() => import('./ShareModal.jsx'));
 const VersionHistoryModal = lazy(() => import('./VersionHistoryModal.jsx'));
+const VideoWalkthroughModal = lazy(() => import('./VideoWalkthroughModal.jsx'));
 import { useProjectStore, createStair, createColumn, createWall } from '../state/projectStore.js';
 import { restoreProjectVersion } from '../api/client.js';
 import { getRoomType, BALCONY_WALL_HEIGHT } from '../lib/roomTypes.js';
@@ -58,6 +59,7 @@ export default function EditorView({
   const [showStructural, setShowStructural] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [showWalkthrough, setShowWalkthrough] = useState(false);
   const viewportRef = useRef(null);
   // Side-by-side 2D/3D only works once there's room for both — below that,
   // stack them instead so neither gets squeezed into an unusable sliver
@@ -222,6 +224,14 @@ export default function EditorView({
     setShowPhotoReal(true);
   }
 
+  function handleOpenWalkthrough() {
+    if (!rooms.length && !walls.length) {
+      alert(t('You must create a design first'));
+      return;
+    }
+    setShowWalkthrough(true);
+  }
+
   // Called by VersionHistoryModal with the index the user confirmed. Only
   // reloads the live canvas on success (actions.setProject — the one
   // place with access to the project reducer, which is why this lives
@@ -341,6 +351,13 @@ export default function EditorView({
             style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}
           >
             {t('Generate realistic image')}
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenWalkthrough}
+            style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}
+          >
+            {t('Video Walkthrough')}
           </button>
           {isOwner && (
             <button
@@ -577,6 +594,17 @@ export default function EditorView({
             ownerEmail={isOwner ? undefined : ownerEmail}
             onRestore={handleRestoreVersion}
             onClose={() => setShowVersionHistory(false)}
+            t={t}
+          />
+        )}
+
+        {showWalkthrough && (
+          <VideoWalkthroughModal
+            onStart={(opts) => viewportRef.current.startWalkthroughRecording(opts)}
+            onCancel={() => viewportRef.current && viewportRef.current.cancelWalkthroughRecording()}
+            onClose={() => setShowWalkthrough(false)}
+            saveOrShareBlob={saveOrShareBlob}
+            filenameBase={(project.name || 'floor-plan') + '-walkthrough'}
             t={t}
           />
         )}

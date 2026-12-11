@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import * as THREE from 'three';
 import { computeCenter, computeFloorBaseYMap, rebuildGroup } from '../lib/build3d.js';
 import { clamp } from '../lib/planGeometry.js';
+import { computeWalkthroughWaypoints, interpolateOrbit, totalWalkthroughMs } from '../lib/walkthrough.js';
 
 // "Render view" floating room-name labels — plain canvas-texture sprites,
 // same lightweight texture-painting approach materials.js already uses for
@@ -63,6 +64,7 @@ const Viewport3D = forwardRef(function Viewport3D(
   const limitsRef = useRef({ maxRadius: 50 });
   const wasDollhouseRef = useRef(dollhouse);
   const textureCacheRef = useRef(new Map());
+  const walkthroughRef = useRef({ active: false, recorder: null, raf: null, cancelled: false });
   const [resetKey, setResetKey] = useState(0);
 
   useEffect(() => { flagsRef.current.autoRotate = autoRotate; }, [autoRotate]);
@@ -77,8 +79,94 @@ const Viewport3D = forwardRef(function Viewport3D(
       if (!s.renderer || !s.scene || !s.camera) return null;
       s.renderer.render(s.scene, s.camera);
       return s.renderer.domElement.toDataURL(mimeType, quality);
-    }
-  }), []);
+    },
+
+    // Drives the exact same orbit.{theta,phi,radius,target} the manual
+    // mouse/touch controls already use (see updateCamera in the setup
+    // effect below) through a scripted path instead of pointer input —
+    // no second camera system, so recording can never drift from what
+    // manual orbiting would have shown at the same theta/phi/radius.
+    // Returns a Promise resolving to {blob, mimeType} on completion, or
+    // rejecting (including on cancelWalkthroughRecording()).
+    startWalkthroughRecording({ onProgress } = {}) {
+      return new Promise((resolve, reject) => {
+        const s = stateRef.current;
+        if (!s.renderer || !s.scene || !s.camera || !s.orbit) { reject(new Error('Viewport not ready')); return; }
+        if (walkthroughRef.current.active) { reject(new Error('A recording is already in progress')); return; }
+        if (typeof s.renderer.domElement.captureStream !== 'function' || typeof window.MediaRecorder === 'undefined') {
+          reject(new Error('This browser cannot record video'));
+          return;
+        }
+
+        const waypoints = computeWalkthroughWaypoints(rooms, wallHeight, floorGap, s.center, s.defaultRadius, s.defaultTargetY);
+        const totalMs = totalWalkthroughMs(waypoints);
+
+        const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+        const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m));
+        if (!mimeType) { reject(new Error('This browser cannot record video')); return; }
+
+        const stream = s.renderer.domElement.captureStream(30);
+        let recorder;
+        try {
+          recorder = new MediaRecorder(stream, { mimeType });
+        } catch (e) {
+          reject(e);
+          return;
+        }
+
+        const chunks = [];
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+        const prevAutoRotate = flagsRef.current.autoRotate;
+        flagsRef.current.autoRotate = false;
+        walkthroughRef.current = { active: true, recorder, raf: null, cancelled: false, startTime: null };
+
+        function cleanup() {
+          flagsRef.current.autoRotate = prevAutoRotate;
+          walkthroughRef.current.active = false;
+          if (walkthroughRef.current.raf) cancelAnimationFrame(walkthroughRef.current.raf);
+          walkthroughRef.current.raf = null;
+        }
+
+        recorder.onstop = () => {
+          const wasCancelled = walkthroughRef.current.cancelled;
+          cleanup();
+          if (wasCancelled) { reject(new Error('cancelled')); return; }
+          resolve({ blob: new Blob(chunks, { type: mimeType }), mimeType });
+        };
+        recorder.onerror = (e) => {
+          cleanup();
+          reject((e && e.error) || new Error('Recording failed'));
+        };
+
+        function tick(now) {
+          if (!walkthroughRef.current.active) return;
+          if (walkthroughRef.current.startTime == null) walkthroughRef.current.startTime = now;
+          const elapsed = now - walkthroughRef.current.startTime;
+          const result = interpolateOrbit(waypoints, elapsed);
+          s.orbit.theta = result.theta;
+          s.orbit.phi = result.phi;
+          s.orbit.radius = result.radius;
+          s.orbit.target.set(result.target.x, result.target.y, result.target.z);
+          s.updateCamera();
+          if (onProgress) onProgress({ index: result.index, total: waypoints.length, elapsedMs: elapsed, totalMs });
+          if (elapsed >= totalMs) { recorder.stop(); return; }
+          walkthroughRef.current.raf = requestAnimationFrame(tick);
+        }
+
+        recorder.start();
+        walkthroughRef.current.raf = requestAnimationFrame(tick);
+      });
+    },
+
+    cancelWalkthroughRecording() {
+      const wt = walkthroughRef.current;
+      if (wt.active && wt.recorder && wt.recorder.state !== 'inactive') {
+        wt.cancelled = true;
+        wt.recorder.stop();
+      }
+    },
+  }), [rooms, wallHeight, floorGap]);
 
   useEffect(() => {
     const mount = mountRef.current;
