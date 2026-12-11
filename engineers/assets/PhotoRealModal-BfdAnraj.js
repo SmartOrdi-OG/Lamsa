@@ -1,4 +1,4 @@
-import{r as h,j as t}from"./index-UcKdrF8X.js";const P=3e3,A=2*60*1e3,z=`Transform this 3D render of an architectural floor plan into a professional, photorealistic architectural visualization of the exact same building, as if it were newly built and freshly finished.
+import{r as h,j as t}from"./index-zDSnTKvQ.js";const P=3e3,A=2*60*1e3,z=`Transform this 3D render of an architectural floor plan into a professional, photorealistic architectural visualization of the exact same building, as if it were newly built and freshly finished.
 
 CRITICAL — do not change anything structural: keep the exact same room layout, wall positions, door and window placement, staircases, columns, number of floors, and camera angle. Do not add, remove, move, or resize any structural element.
 
