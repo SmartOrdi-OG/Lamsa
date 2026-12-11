@@ -33,6 +33,7 @@ import {
   miterExtension, dirBetween, isConvexVertex, polygonSignedArea, computeWallJoinExtensions,
   computeSharedBoundaries, computePolygonSharedBoundaries, sharedWallRanges, addPolygonSharedRanges,
   wallRangeKey, complementRanges, dedupeDoorShapes, ADJ_EPS, resolveOpeningWidth,
+  roomHasOverlapAbove, roomStairHoles,
 } from "./build3d";
 import { floorLabel, floorToFloorHeight, stairEffectiveFootprint } from "./planGeometry";
 import { openingTagMap } from "./scheduleExport";
@@ -79,10 +80,24 @@ function point3(w, x, y, z) {
 // world coordinates directly — same approach the DXF export uses: the
 // position is built into the geometry itself rather than a separate
 // per-element local placement.
-function extrudedSolid(w, points2d, height, elevation, zAxisId, xAxisId, extrudeDirId) {
+function closedPolylineId(w, points2d) {
   const ptIds = points2d.map((p) => point2(w, p.x, p.y));
-  const polylineId = w.add(`IFCPOLYLINE((${[...ptIds, ptIds[0]].map((id) => `#${id}`).join(",")}))`);
-  const profileId = w.add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#${polylineId})`);
+  return w.add(`IFCPOLYLINE((${[...ptIds, ptIds[0]].map((id) => `#${id}`).join(",")}))`);
+}
+
+// holes (optional): array of point lists, each an inner boundary cut
+// clean through the solid — IFC4's real mechanism for this
+// (IfcArbitraryProfileDefWithVoids, same IfcArbitraryClosedProfileDef
+// plus an InnerCurves list) rather than the simplified single-boundary
+// IfcArbitraryClosedProfileDef every other extrusion in this file uses.
+// Used to cut a stairwell opening through a room's floor-above slab —
+// see addRoomSlabs below — matching the opening build3d.js's 3D view
+// already cuts in the same spot, via the same roomStairHoles helper.
+function extrudedSolid(w, points2d, height, elevation, zAxisId, xAxisId, extrudeDirId, holes = []) {
+  const outerId = closedPolylineId(w, points2d);
+  const profileId = holes.length > 0
+    ? w.add(`IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,#${outerId},(${holes.map((h) => `#${closedPolylineId(w, h)}`).join(",")}))`)
+    : w.add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#${outerId})`);
   const basePt = point3(w, 0, 0, elevation);
   const axisId = w.add(`IFCAXIS2PLACEMENT3D(#${basePt},#${zAxisId},#${xAxisId})`);
   return w.add(`IFCEXTRUDEDAREASOLID(#${profileId},#${axisId},#${extrudeDirId},${fmt(height)})`);
@@ -260,7 +275,16 @@ function addRoomWalls(w, ctx, room, wallHeight, ownerHistory, placementId, eleme
   });
 }
 
-function addRoomSlabs(w, ctx, room, wallHeight, ownerHistory, placementId, elementIds) {
+// needsSlabForFloorAbove: same test build3d.js's 3D view uses
+// (roomHasOverlapAbove) — a room without its own has_roof (e.g. a
+// balcony) still needs a flat slab here if another room sits directly
+// on top of it one floor up; without this, that slab was silently
+// missing from the IFC model even though the 3D view always rendered
+// it. stairHoles: any stairwell openings this same slab needs cut
+// through it (roomStairHoles) — previously never cut in the IFC export
+// at all, so a BIM tool opening the model would show a solid slab
+// running straight through a stair that's supposed to rise through it.
+function addRoomSlabs(w, ctx, room, wallHeight, ownerHistory, placementId, elementIds, needsSlabForFloorAbove, stairHoles) {
   const footprint = room.points && room.points.length >= 3
     ? room.points
     : [
@@ -271,8 +295,8 @@ function addRoomSlabs(w, ctx, room, wallHeight, ownerHistory, placementId, eleme
       ];
   const floorSolid = extrudedSolid(w, footprint, 0.06, -0.06, ctx.zAxis, ctx.xAxis, ctx.zAxis);
   elementIds.push(addBuildingElement(w, "IFCSLAB", ".FLOOR.", ownerHistory, "Floor", placementId, productShape(w, ctx.context, floorSolid)));
-  if (room.has_roof) {
-    const roofSolid = extrudedSolid(w, footprint, ROOF_T, wallHeight, ctx.zAxis, ctx.xAxis, ctx.zAxis);
+  if (room.has_roof || needsSlabForFloorAbove) {
+    const roofSolid = extrudedSolid(w, footprint, ROOF_T, wallHeight, ctx.zAxis, ctx.xAxis, ctx.zAxis, stairHoles);
     elementIds.push(addBuildingElement(w, "IFCSLAB", ".ROOF.", ownerHistory, "Roof", placementId, productShape(w, ctx.context, roofSolid)));
   }
 }
@@ -494,7 +518,9 @@ export function exportProjectToIfc(project, allRooms, stairsList, columnsList, w
     floorRooms.forEach((room) => {
       const roomHeight = room.wall_height ?? roomWallHeight;
       addRoomWalls(w, ctx, room, roomHeight, ownerHistory, elementPlacement, elementIds, tagMap, sharedRanges);
-      addRoomSlabs(w, ctx, room, roomHeight, ownerHistory, elementPlacement, elementIds);
+      const needsSlabForFloorAbove = roomHasOverlapAbove(room, allRooms);
+      const stairHoles = needsSlabForFloorAbove ? roomStairHoles(room, stairsList, floorBaseYMap) : [];
+      addRoomSlabs(w, ctx, room, roomHeight, ownerHistory, elementPlacement, elementIds, needsSlabForFloorAbove, stairHoles);
     });
     addMergedBoundaryWalls(w, ctx, boundaries, polyBoundaries, roomWallHeight, ownerHistory, elementPlacement, elementIds, tagMap);
 
