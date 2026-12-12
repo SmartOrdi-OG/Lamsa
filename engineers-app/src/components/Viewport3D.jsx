@@ -389,6 +389,25 @@ const Viewport3D = forwardRef(function Viewport3D(
     let raf;
     function render() {
       raf = requestAnimationFrame(render);
+      // While a walkthrough recording is in progress, its own tick() loop
+      // (see startWalkthroughRecording above) already does everything this
+      // loop would do each frame -- updates the orbit, re-renders the
+      // scene, and copies the result into the relay canvas the recorder
+      // actually reads from -- using the walkthrough's own camera path,
+      // not this effect's orbit/autoRotate state. Running this loop's own
+      // renderer.render() call too would be pure duplicate GPU work every
+      // single frame on top of that (plus the recorder's own encoding
+      // overhead), for no visible benefit since nothing reads its output
+      // during a recording. On a real device already under heavier load
+      // from recording, that doubled render cost is exactly the kind of
+      // thing that can starve the walkthrough's own rAF callback of time
+      // for an extended stretch -- which would freeze the frames MediaRecorder
+      // captures (while this effect's REQUESTANIMATIONFRAME(render) call just
+      // above keeps the loop alive, so it resumes cleanly once the
+      // recording ends) without necessarily freezing anything else, since
+      // the recording's own progress UI is driven by separate, lightweight
+      // React state updates in the walkthrough's tick(), not by this loop.
+      if (walkthroughRef.current.active) return;
       if (flagsRef.current.autoRotate && !dragging) {
         orbit.theta += 0.0028;
         updateCamera();
