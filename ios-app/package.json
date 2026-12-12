@@ -12,9 +12,11 @@
     "@capacitor-community/in-app-review": "^8.0.0",
     "@capacitor/cli": "^8.6.2",
     "@capacitor/core": "^8.6.2",
+    "@capacitor/filesystem": "^8.1.6",
     "@capacitor/ios": "^8.6.2",
     "@capawesome/capacitor-apple-sign-in": "^0.1.5",
-    "@revenuecat/purchases-capacitor": "^14.1.2"
+    "@revenuecat/purchases-capacitor": "^14.1.2",
+    "lamsa-media-plugin": "file:../lamsa-media-plugin"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0"

@@ -7,6 +7,17 @@
 import { Purchases } from '@revenuecat/purchases-capacitor';
 import { InAppReview } from '@capacitor-community/in-app-review';
 import { AppleSignIn, SignInScope } from '@capawesome/capacitor-apple-sign-in';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { registerPlugin } from '@capacitor/core';
+
+// lamsa-media-plugin (../../lamsa-media-plugin) has no JS of its own to
+// import — it's a native-only local Capacitor plugin (see its own
+// package.json for why: the only published option for "save a video to
+// the Photos library", @capacitor-community/media, ships a podspec only
+// and silently fails to link under this project's SPM-only iOS build).
+// registerPlugin() here is what actually binds this JS-side handle to
+// that native class, by its jsName ('LamsaMedia').
+const LamsaMediaPlugin = registerPlugin('LamsaMedia');
 
 let configuredForEmail = null;
 let configuring = null;
@@ -135,5 +146,40 @@ async function appleSignIn() {
   }
 }
 
+// Saves a video Blob directly into the iOS Photos library — built for the
+// Engineers video-walkthrough feature, whose generic navigator.share()
+// save path (the same one every other export on the site already uses)
+// turned out not to reliably offer a "Save Video" destination for a Blob
+// inside this app's WKWebView, unlike it does for images. Pure Blob/File
+// objects can't cross the native bridge directly, so this writes the
+// video to the app's cache directory first (as base64, the bridge's only
+// transfer format) and hands the resulting file:// URI to the native
+// plugin, which is the only part that actually needs one.
+async function saveVideo(blob, filename) {
+  if (!window.isCapacitorApp) return { ok: false, error: 'Not available outside the iOS app' };
+  try {
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(reader.error || new Error('Could not read the video data'));
+      reader.readAsDataURL(blob);
+    });
+    const written = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Cache });
+    try {
+      await LamsaMediaPlugin.saveVideo({ path: written.uri });
+      return { ok: true };
+    } finally {
+      // Best-effort cleanup — the video's already either saved to Photos
+      // or the save failed and got reported above either way, so a
+      // leftover cache file here is never something the caller needs to
+      // know about or retry over.
+      Filesystem.deleteFile({ path: filename, directory: Directory.Cache }).catch(() => {});
+    }
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || 'Could not save the video' };
+  }
+}
+
 window.LamsaIAP = { init, purchase, restorePurchases, requestReview };
 window.LamsaAppleSignIn = { signIn: appleSignIn };
+window.LamsaMedia = { saveVideo };

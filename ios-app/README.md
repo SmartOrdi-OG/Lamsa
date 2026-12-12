@@ -103,3 +103,38 @@ code signature never actually carries it, and the native sign-in call
 fails at runtime with `AuthorizationError` code 1000. Codemagic's
 `xcode-project use-profiles` step applies whatever's in the provisioning
 profile but doesn't fabricate an entitlements file the project never had.
+
+## Saving a video to Photos: an in-house native plugin, not a published one
+
+The Engineers video-walkthrough feature's "Save video" button originally
+reused the same `navigator.share()` path every other export on the site
+already uses — that works fine for images, but turned out not to
+reliably offer a real "Save Video" destination for a Blob inside this
+app's WKWebView, so a recorded walkthrough could finish and claim success
+without ever actually landing in Photos.
+
+The fix needed a native call straight into `PHPhotoLibrary`. The one
+published Capacitor plugin for this, `@capacitor-community/media`, ships
+a CocoaPods-only `.podspec` with no `Package.swift` — confirmed
+empirically (`npm install` it, then `npx cap sync ios`): Capacitor's CLI
+warns `does not have a Package.swift` / `not compatible with SPM` and
+**silently drops it** from the generated `CapApp-SPM/Package.swift`
+entirely, so the native code would never actually link, and calling it at
+runtime would fail. Reintroducing CocoaPods just for this one plugin
+wasn't worth it, so `../lamsa-media-plugin/` is a small in-house local
+Capacitor plugin instead (its own proper `Package.swift`, referenced from
+here via `"lamsa-media-plugin": "file:../lamsa-media-plugin"` in
+`package.json` — `cap sync` picks up a local `file:` dependency exactly
+the same way it does a real npm one). `iap-bridge/` registers its native
+class directly (`registerPlugin('LamsaMedia')`, no JS import needed from
+the plugin itself) and exposes `window.LamsaMedia.saveVideo(blob,
+filename)`, which writes the blob to the cache directory via
+`@capacitor/filesystem` first (a Blob can't cross the native bridge
+directly) and then calls the plugin with that file's `file://` URI.
+
+No new Info.plist entry was needed — `NSPhotoLibraryAddUsageDescription`
+was already there (added earlier for saving generated designs) and reads
+fine for this too. The web/Android path is unaffected: `saveVideo()`
+no-ops outside `window.isCapacitorApp`, and the modal falls back to the
+original `navigator.share()` flow if the native save ever fails for any
+reason, rather than leaving the user stuck.

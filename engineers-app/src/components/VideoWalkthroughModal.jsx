@@ -19,6 +19,8 @@ export default function VideoWalkthroughModal({ onStart, onCancel, onClose, save
   const [progress, setProgress] = useState(null); // {kind, roomNumber, roomTotal, elapsedMs, totalMs}
   const [error, setError] = useState(null);
   const [videoUrl, setVideoUrl] = useState(null);
+  const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | error
+  const [saveError, setSaveError] = useState(null);
   const videoUrlRef = useRef(null);
   const blobRef = useRef(null);
   const extensionRef = useRef('webm');
@@ -60,7 +62,31 @@ export default function VideoWalkthroughModal({ onStart, onCancel, onClose, save
     onCancel();
   }
 
-  function handleSave() {
+  // Prefers the native save-to-Photos-library path (window.LamsaMedia,
+  // only present inside the iOS Capacitor app — see
+  // ../../../iap-bridge/src/main.js) over the generic saveOrShareBlob
+  // every other export already uses: that path turned out not to reliably
+  // offer a real "Save Video" destination for a Blob inside this app's
+  // WKWebView, so a saved video could silently never reach Photos at all.
+  // Falls back to saveOrShareBlob outside Capacitor, or if the native
+  // save itself fails for some reason — the user can still pick a
+  // destination manually from the share sheet rather than being stuck.
+  async function handleSave() {
+    if (!blobRef.current) return;
+    const filename = `${filenameBase}.${extensionRef.current}`;
+    if (window.isCapacitorApp && window.LamsaMedia && window.LamsaMedia.saveVideo) {
+      setSaveState('saving');
+      setSaveError(null);
+      const result = await window.LamsaMedia.saveVideo(blobRef.current, filename);
+      if (result.ok) { setSaveState('saved'); return; }
+      setSaveState('error');
+      setSaveError(result.error || t('Could not save the video'));
+      return;
+    }
+    saveOrShareBlob(blobRef.current, filename);
+  }
+
+  function handleShareInstead() {
     if (blobRef.current) saveOrShareBlob(blobRef.current, `${filenameBase}.${extensionRef.current}`);
   }
 
@@ -109,10 +135,26 @@ export default function VideoWalkthroughModal({ onStart, onCancel, onClose, save
             <button
               type="button"
               onClick={handleSave}
-              style={{ width: '100%', background: '#c9a96e', color: '#1b1e22', border: 'none', padding: 12, borderRadius: 10, fontWeight: 800, fontSize: 14, cursor: 'pointer', marginBottom: 10 }}
+              disabled={saveState === 'saving'}
+              style={{ width: '100%', background: '#c9a96e', color: '#1b1e22', border: 'none', padding: 12, borderRadius: 10, fontWeight: 800, fontSize: 14, cursor: 'pointer', marginBottom: 10, opacity: saveState === 'saving' ? 0.6 : 1 }}
             >
-              {t('Save video')}
+              {saveState === 'saving' ? t('Saving…') : t('Save video')}
             </button>
+            {saveState === 'saved' && (
+              <p style={{ color: '#1a7f37', fontSize: 12.5, marginBottom: 10 }}>{t('Saved to your Photos library')}</p>
+            )}
+            {saveState === 'error' && (
+              <div style={{ marginBottom: 10 }}>
+                <p style={{ color: '#e05555', fontSize: 12.5, marginBottom: 6 }}>{saveError}</p>
+                <button
+                  type="button"
+                  onClick={handleShareInstead}
+                  style={{ width: '100%', background: '#fff', color: '#374151', border: '1px solid #d1d5db', padding: 10, borderRadius: 10, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
+                >
+                  {t('Share instead')}
+                </button>
+              </div>
+            )}
           </div>
         )}
 

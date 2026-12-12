@@ -1,0 +1,15 @@
+{
+  "name": "lamsa-media-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local, in-house Capacitor plugin: saves a video file (already written to the app's cache directory via @capacitor/filesystem) directly into the iOS Photos library via PHPhotoLibrary. Written in-house rather than using the published @capacitor-community/media plugin because that plugin ships a .podspec only -- no Package.swift -- which `cap sync` silently drops from the generated SPM manifest under this project's SPM-only iOS build (verified empirically: it warns 'not compatible with SPM' and the plugin is simply never linked, so calling it at runtime would fail). This plugin exists purely for its native iOS side; no JS is imported from it directly -- ios-app's bridge (see ../iap-bridge/src/main.js) registers it itself via @capacitor/core's registerPlugin('LamsaMedia').",
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  },
+  "files": [
+    "ios/Plugin/",
+    "Package.swift"
+  ]
+}
