@@ -155,7 +155,10 @@ const Viewport3D = forwardRef(function Viewport3D(
           s.orbit.radius = result.radius;
           s.orbit.target.set(result.target.x, result.target.y, result.target.z);
           s.updateCamera();
-          if (onProgress) onProgress({ index: result.index, total: waypoints.length, elapsedMs: elapsed, totalMs });
+          if (onProgress) {
+            const wp = waypoints[result.index] || {};
+            onProgress({ kind: wp.kind, roomNumber: wp.roomNumber, roomTotal: wp.roomTotal, elapsedMs: elapsed, totalMs });
+          }
           if (elapsed >= totalMs) { recorder.stop(); return; }
           walkthroughRef.current.raf = requestAnimationFrame(tick);
         }

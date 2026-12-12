@@ -16,7 +16,7 @@ const cardStyle = {
 // states and a progress readout rather than a single "generate" click.
 export default function VideoWalkthroughModal({ onStart, onCancel, onClose, saveOrShareBlob, filenameBase, t }) {
   const [phase, setPhase] = useState('idle'); // idle | recording | done | error
-  const [progress, setProgress] = useState(null); // {index, total, elapsedMs, totalMs}
+  const [progress, setProgress] = useState(null); // {kind, roomNumber, roomTotal, elapsedMs, totalMs}
   const [error, setError] = useState(null);
   const [videoUrl, setVideoUrl] = useState(null);
   const videoUrlRef = useRef(null);
@@ -133,12 +133,13 @@ export default function VideoWalkthroughModal({ onStart, onCancel, onClose, save
   );
 }
 
-// Viewport3D reports the raw waypoint index/total (aerial-start, one per
-// room, aerial-end), since that's all it needs for interpolation — this
-// turns that into the "Aerial view" / "Room N of M" wording a viewer
-// actually wants, rather than making Viewport3D know about UI copy.
+// Each waypoint from walkthrough.js is tagged with its own kind ('aerial'
+// | 'doorway' | 'room') and, for door/room waypoints, its 1-based position
+// out of the true room count — Viewport3D just forwards those tags as-is,
+// so this never has to reverse-engineer a room number from a raw waypoint
+// index (which broke once a door-connected room started producing two
+// waypoints — a doorway pause, then its spin — instead of one).
 function roomProgressLabel(progress, t) {
-  const { index, total } = progress;
-  if (index === 0 || index === total - 1) return t('Aerial view');
-  return t('Room {n} of {total}').replace('{n}', String(index)).replace('{total}', String(total - 2));
+  if (progress.kind !== 'room' && progress.kind !== 'doorway') return t('Aerial view');
+  return t('Room {n} of {total}').replace('{n}', String(progress.roomNumber)).replace('{total}', String(progress.roomTotal));
 }
