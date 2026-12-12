@@ -163,6 +163,7 @@ const RoomGeometryDescription = z.object({
   windows: z.string().describe('how many windows are visible and roughly where each one is (which wall, how high, how wide) -- "none visible" if there are none'),
   doors: z.string().describe('how many doors/doorways are visible and roughly where each one is -- "none visible" if there are none'),
   room_shape: z.string().describe('the room\'s approximate shape and proportions, e.g. "narrow rectangular room, roughly twice as long as it is wide"'),
+  room_scale: z.string().describe('the room\'s real apparent SIZE, estimated from the furniture/objects already in it as a size reference -- e.g. "small bedroom, roughly 3x4 meters, barely fits a double bed and a nightstand with little walking space" or "spacious living room, several meters of open floor around the furniture". Be concrete and comparative (small/cramped vs. spacious/roomy), not just a shape description.'),
   fixed_features: z.string().describe('any built-in or immovable features visible (radiators, built-in closets/alcoves, sloped ceiling, exposed beams, etc) -- empty string if none stand out')
 });
 
@@ -177,7 +178,7 @@ async function describeRoomGeometry(imageUrl) {
         { type: 'image', source: { type: 'base64', media_type: mediaType, data } },
         {
           type: 'text',
-          text: 'Describe only this room\'s fixed physical geometry -- not its furniture, decor, or style. Be precise about window and door count/position, the room\'s overall shape and proportions, and any immovable built-in features. This description will be used to make sure an AI-generated redesign of this exact room keeps its real structure unchanged.'
+          text: 'Describe only this room\'s fixed physical geometry -- not its furniture, decor, or style. Be precise about window and door count/position, the room\'s overall shape and proportions, its real apparent size (small/cramped vs. spacious), and any immovable built-in features. This description will be used to make sure an AI-generated redesign of this exact room keeps its real structure, scale, and sense of space unchanged -- virtual staging must never make a small room look bigger or more spacious than it really is.'
         }
       ]
     }],
@@ -189,8 +190,9 @@ async function describeRoomGeometry(imageUrl) {
 function geometryLockNote(geo) {
   if (!geo) return '';
   return '\n\nThe FIRST image\'s actual fixed geometry, confirmed by careful inspection -- your output must match this exactly, regardless of anything the SECOND (style reference) image shows: ' +
-    `Windows: ${geo.windows}. Doors: ${geo.doors}. Room shape/proportions: ${geo.room_shape}.` +
-    (geo.fixed_features ? ` Fixed built-in features: ${geo.fixed_features}.` : '');
+    `Windows: ${geo.windows}. Doors: ${geo.doors}. Room shape/proportions: ${geo.room_shape}. Room size: ${geo.room_scale}.` +
+    (geo.fixed_features ? ` Fixed built-in features: ${geo.fixed_features}.` : '') +
+    ' Do NOT make the room look larger, more spacious, taller, or roomier than this -- a small/cramped room must stay small and cramped in your output, just restyled. New furniture must be sized to still fit exactly as snugly (or as spaciously) as the original furniture did.';
 }
 
 // === INSPIRATIONS STYLE-TRANSFER: post-generation geometry check ===
@@ -204,7 +206,7 @@ function geometryLockNote(geo) {
 // genuinely stubborn case still resolves in bounded time instead of
 // silently retrying forever.
 const RedesignGeometryMatch = z.object({
-  matches: z.boolean().describe('true if the second image keeps the first image\'s fixed room geometry -- same number/position of windows and doors, same overall room shape and proportions. Ignore furniture, decor, wall color, and materials entirely -- those are supposed to change.'),
+  matches: z.boolean().describe('true if the second image keeps the first image\'s fixed room geometry -- same number/position of windows and doors, same overall room shape, and the SAME apparent size/scale (not enlarged, shrunk, or made to look more spacious/roomier). Ignore furniture, decor, wall color, and materials entirely -- those are supposed to change.'),
   reason: z.string().describe('one short sentence explaining the verdict')
 });
 
@@ -222,7 +224,7 @@ async function verifyRedesignGeometry(originalUrl, resultUrl) {
         { type: 'image', source: { type: 'base64', media_type: result.mediaType, data: result.data } },
         {
           type: 'text',
-          text: 'Judge ONLY whether the second image keeps the first image\'s fixed room geometry -- same number and position of windows and doors, same overall room shape and proportions. Completely ignore furniture, decor, wall color, and materials -- those are supposed to change.'
+          text: 'Judge ONLY whether the second image keeps the first image\'s fixed room geometry -- same number and position of windows and doors, same overall room shape, and critically the SAME apparent size/scale (a small, cramped room must not come back looking larger, taller, or more spacious -- that is a common failure mode of this kind of AI redesign and should count as a mismatch even if the layout otherwise looks right). Completely ignore furniture, decor, wall color, and materials -- those are supposed to change.'
         }
       ]
     }],
