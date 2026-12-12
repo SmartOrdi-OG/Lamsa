@@ -154,9 +154,6 @@ const Viewport3D = forwardRef(function Viewport3D(
 
         const prevAutoRotate = flagsRef.current.autoRotate;
         flagsRef.current.autoRotate = false;
-        // Set up front, before even the warm-up recording exists, so
-        // cancelWalkthroughRecording() can stop whichever recorder (warm-up
-        // or real) is currently running at the time it's called.
         walkthroughRef.current = { active: true, recorder: null, raf: null, cancelled: false, startTime: null };
 
         function cleanup() {
@@ -166,104 +163,76 @@ const Viewport3D = forwardRef(function Viewport3D(
           walkthroughRef.current.raf = null;
         }
 
-        function startRealRecording() {
-          if (walkthroughRef.current.cancelled) { cleanup(); reject(new Error('cancelled')); return; }
-          let recorder;
-          try {
-            recorder = new MediaRecorder(stream, { mimeType });
-          } catch (e) {
-            cleanup();
-            reject(e);
-            return;
+        // Explicit videoBitsPerSecond: leaving this unset lets the encoder
+        // pick its own (conservative) default, which on at least one real
+        // iOS/WebKit device appears to come with a very long first-keyframe
+        // interval — recordings opened fine, but the first ~20 seconds
+        // showed as a flat blank/gray frame whether played back live or
+        // scrubbed to a specific timestamp in the saved file, i.e. there
+        // was nothing decodable until the stream's first keyframe arrived.
+        // A fully discarded warm-up MediaRecorder session before this one
+        // (tried first) made no difference, which rules out an encoder
+        // "spin-up" delay and points squarely at keyframe placement.
+        let recorder;
+        try {
+          recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2_500_000 });
+        } catch (e) {
+          cleanup();
+          reject(e);
+          return;
+        }
+        walkthroughRef.current.recorder = recorder;
+
+        const chunks = [];
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+        recorder.onstop = () => {
+          const wasCancelled = walkthroughRef.current.cancelled;
+          cleanup();
+          if (wasCancelled) { reject(new Error('cancelled')); return; }
+          const blob = new Blob(chunks, { type: mimeType });
+          // A handful of bytes is just a container header with no real
+          // frame data (seen on some WebKit builds when captureStream
+          // grabs blank frames) — surface that as a failure instead of
+          // resolving with a file that silently won't play back.
+          if (blob.size < 2000) { reject(new Error('Recording produced an empty video')); return; }
+          resolve({ blob, mimeType });
+        };
+        recorder.onerror = (e) => {
+          cleanup();
+          reject((e && e.error) || new Error('Recording failed'));
+        };
+
+        function tick(now) {
+          if (!walkthroughRef.current.active) return;
+          if (walkthroughRef.current.startTime == null) walkthroughRef.current.startTime = now;
+          const elapsed = now - walkthroughRef.current.startTime;
+          const result = interpolateOrbit(waypoints, elapsed);
+          s.orbit.theta = result.theta;
+          s.orbit.phi = result.phi;
+          s.orbit.radius = result.radius;
+          s.orbit.target.set(result.target.x, result.target.y, result.target.z);
+          s.updateCamera();
+          renderToRelay();
+          if (onProgress) {
+            const wp = waypoints[result.index] || {};
+            onProgress({ kind: wp.kind, roomNumber: wp.roomNumber, roomTotal: wp.roomTotal, elapsedMs: elapsed, totalMs });
           }
-          walkthroughRef.current.recorder = recorder;
-
-          const chunks = [];
-          recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-
-          recorder.onstop = () => {
-            const wasCancelled = walkthroughRef.current.cancelled;
-            cleanup();
-            if (wasCancelled) { reject(new Error('cancelled')); return; }
-            const blob = new Blob(chunks, { type: mimeType });
-            // A handful of bytes is just a container header with no real
-            // frame data (seen on some WebKit builds when captureStream
-            // grabs blank frames) — surface that as a failure instead of
-            // resolving with a file that silently won't play back.
-            if (blob.size < 2000) { reject(new Error('Recording produced an empty video')); return; }
-            resolve({ blob, mimeType });
-          };
-          recorder.onerror = (e) => {
-            cleanup();
-            reject((e && e.error) || new Error('Recording failed'));
-          };
-
-          function tick(now) {
-            if (!walkthroughRef.current.active) return;
-            if (walkthroughRef.current.startTime == null) walkthroughRef.current.startTime = now;
-            const elapsed = now - walkthroughRef.current.startTime;
-            const result = interpolateOrbit(waypoints, elapsed);
-            s.orbit.theta = result.theta;
-            s.orbit.phi = result.phi;
-            s.orbit.radius = result.radius;
-            s.orbit.target.set(result.target.x, result.target.y, result.target.z);
-            s.updateCamera();
-            renderToRelay();
-            if (onProgress) {
-              const wp = waypoints[result.index] || {};
-              onProgress({ kind: wp.kind, roomNumber: wp.roomNumber, roomTotal: wp.roomTotal, elapsedMs: elapsed, totalMs });
-            }
-            if (elapsed >= totalMs) { recorder.stop(); return; }
-            walkthroughRef.current.raf = requestAnimationFrame(tick);
-          }
-
-          // Re-snap right as the real recording begins, in case anything
-          // nudged the camera during warm-up, and paint one more fresh
-          // frame before starting — same reasoning as snapToInitialPose's
-          // own comment below.
-          snapToInitialPose();
-          recorder.start();
+          if (elapsed >= totalMs) { recorder.stop(); return; }
           walkthroughRef.current.raf = requestAnimationFrame(tick);
         }
 
-        // Some WebKit/iOS builds appear to need the MediaRecorder's
-        // underlying hardware encoder session a few seconds to actually
-        // start producing real frames — observed on a real device as the
-        // recording's first ~20 seconds coming back completely blank, with
-        // zero visible change, even though the relay canvas (see above)
-        // was being freshly painted with real content the whole time.
-        // Paying that startup cost once on a throwaway recording over the
-        // SAME stream, whose output is discarded entirely, right before
-        // starting the real one, is the standard workaround for this
-        // class of bug — if the encoder session genuinely carries over
-        // across separate MediaRecorder instances sharing one track, the
-        // real recording should then start clean. This is an empirical
-        // mitigation, not a guaranteed fix, and WARMUP_MS may need
-        // retuning after further real-device testing.
-        const WARMUP_MS = 3000;
-        let warmup;
-        try {
-          warmup = new MediaRecorder(stream, { mimeType });
-        } catch (e) {
-          startRealRecording();
-          return;
-        }
-        walkthroughRef.current.recorder = warmup;
-        warmup.ondataavailable = () => {}; // discarded — never leaves the device
-        let proceeded = false;
-        function proceedAfterWarmup() {
-          if (proceeded) return;
-          proceeded = true;
-          if (walkthroughRef.current.cancelled) { cleanup(); reject(new Error('cancelled')); return; }
-          startRealRecording();
-        }
-        warmup.onstop = proceedAfterWarmup;
-        warmup.onerror = proceedAfterWarmup;
-        warmup.start();
-        setTimeout(() => {
-          if (warmup.state !== 'inactive') warmup.stop();
-          else proceedAfterWarmup();
-        }, WARMUP_MS);
+        // Passing a timeslice to start() asks the browser to close off and
+        // hand over a segment at roughly that interval instead of only once
+        // at the very end -- the standard fix for the blank-until-first-
+        // keyframe class of bug above, since it forces the encoder to cut
+        // (and therefore keyframe) a segment within the first second rather
+        // than going however long its own default interval is before the
+        // stream becomes decodable at all. The existing ondataavailable
+        // handler above already just pushes every chunk it's given, so
+        // getting several of them instead of one needs no other change.
+        recorder.start(1000);
+        walkthroughRef.current.raf = requestAnimationFrame(tick);
       });
     },
 
