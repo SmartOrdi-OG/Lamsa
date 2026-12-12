@@ -57,8 +57,6 @@ export default function PlanEditor2D({
   showFoundation = true,
   standard = 'irc',
   wallHeight,
-  gridW = 20,
-  gridH = 16,
   mode,
   activeFloor = 0,
   selectedRoomId,
@@ -95,6 +93,32 @@ export default function PlanEditor2D({
   const floorColumns = columns.filter((c) => (c.floor ?? 0) === activeFloor);
   const floorWalls = walls.filter((w) => (w.floor ?? 0) === activeFloor);
   const floorToFloorH = floorToFloorHeight(rooms, activeFloor, wallHeight);
+
+  // Auto-fit: the canvas used to always draw a fixed 20x16m grid regardless
+  // of how small the actual design was, leaving most of the panel (and the
+  // 3D view's counterpart, which already auto-fits via build3d.js's
+  // computeCenter) looking mostly empty for a typical small/early-stage
+  // project. gridW/gridH still has to work as the literal drawable canvas
+  // bounds (new rooms/walls/stairs can't be placed past it — see the drag
+  // clamping below), so this can't just shrink-wrap the current content: it
+  // grows to fit anything larger than the old default, and always keeps a
+  // GRID_MARGIN buffer past the farthest content so there's always room to
+  // keep extending the design, not just view it.
+  const GRID_MIN_W = 14, GRID_MIN_H = 10, GRID_MARGIN = 6;
+  let contentMaxX = 0, contentMaxY = 0;
+  floorRooms.forEach((r) => {
+    if (r.points) {
+      r.points.forEach((p) => { contentMaxX = Math.max(contentMaxX, p.x); contentMaxY = Math.max(contentMaxY, p.y); });
+    } else {
+      contentMaxX = Math.max(contentMaxX, r.gx + r.gw);
+      contentMaxY = Math.max(contentMaxY, r.gy + r.gh);
+    }
+  });
+  floorStairs.forEach((s) => { contentMaxX = Math.max(contentMaxX, s.x + 2); contentMaxY = Math.max(contentMaxY, s.y + 2); });
+  floorColumns.forEach((c) => { contentMaxX = Math.max(contentMaxX, c.x + 1); contentMaxY = Math.max(contentMaxY, c.y + 1); });
+  floorWalls.forEach((w) => { contentMaxX = Math.max(contentMaxX, w.x1, w.x2); contentMaxY = Math.max(contentMaxY, w.y1, w.y2); });
+  const gridW = Math.max(GRID_MIN_W, contentMaxX + GRID_MARGIN);
+  const gridH = Math.max(GRID_MIN_H, contentMaxY + GRID_MARGIN);
 
   // Switching tools away from 'polygon' used to silently throw away whatever
   // vertices had been placed — closing a shape required a precise click back
@@ -635,11 +659,16 @@ export default function PlanEditor2D({
       style={{
         background: '#fff', touchAction: 'none', cursor: mode === 'select' ? 'default' : 'crosshair',
         // The canvas's pixel grid stays fixed (gridW/gridH * PPM) so drawing
-        // math never changes, but it's allowed to shrink to fit a narrow
-        // container instead of overflowing — clientToPlanMeters() already
-        // maps clicks by ratio against the canvas's *displayed* rect, so
-        // this scaling never throws off hit-testing or room placement.
-        maxWidth: '100%', height: 'auto', display: 'block'
+        // math never changes, but its CSS size always fills the container's
+        // width (not just shrinks to fit one narrower than it) —
+        // clientToPlanMeters() already maps clicks by ratio against the
+        // canvas's *displayed* rect, so this scaling never throws off
+        // hit-testing or room placement either way. width:'100%' (not just
+        // maxWidth) is what actually makes gridW/gridH's auto-fit sizing
+        // above do anything: with only maxWidth, a small design's smaller
+        // native pixel size (gridW*PPM) just left the extra container width
+        // as blank space instead of scaling the drawing up to use it.
+        width: '100%', height: 'auto', display: 'block'
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

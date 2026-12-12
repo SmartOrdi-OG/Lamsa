@@ -4,6 +4,10 @@ import { ROOM_TYPES, getRoomType } from '../lib/roomTypes.js';
 import { STAIR_WIDTH, stairMinWidth, stairMinWidthCodeRef, resolveOpeningWidth } from '../lib/build3d.js';
 import { MATERIALS } from '../lib/materials.js';
 import { presetsForKind, presetIdForWidth } from '../lib/openingTypes.js';
+import {
+  IconCursor, IconSquarePlus, IconPolygon, IconCircle, IconWall, IconDoor, IconWindow, IconStairs, IconColumn,
+  IconUndo, IconRedo
+} from './icons.jsx';
 
 // A plain `value={someNumber}` controlled input fights the user the
 // moment they clear it to type a new number: an empty field parses to
@@ -63,18 +67,21 @@ function DimensionField({ entityId, value, min, step = 0.1, onCommit, style }) {
 }
 
 const TOOLS = [
-  { id: 'select', label: 'Select' },
-  { id: 'room', label: 'Add Room' },
-  { id: 'polygon', label: 'Add Polygon Room' },
-  { id: 'circle', label: 'Add Circle Room' },
-  { id: 'wall', label: 'Add Wall' },
-  { id: 'door', label: 'Add Door' },
-  { id: 'window', label: 'Add Window' },
-  { id: 'stairs', label: 'Add Stairs' },
-  { id: 'column', label: 'Add Column' }
+  { id: 'select', label: 'Select', icon: IconCursor },
+  { id: 'room', label: 'Add Room', icon: IconSquarePlus },
+  { id: 'polygon', label: 'Add Polygon Room', icon: IconPolygon },
+  { id: 'circle', label: 'Add Circle Room', icon: IconCircle },
+  { id: 'wall', label: 'Add Wall', icon: IconWall },
+  { id: 'door', label: 'Add Door', icon: IconDoor },
+  { id: 'window', label: 'Add Window', icon: IconWindow },
+  { id: 'stairs', label: 'Add Stairs', icon: IconStairs },
+  { id: 'column', label: 'Add Column', icon: IconColumn }
 ];
 
 const btnStyle = (active) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
   padding: '8px 14px',
   borderRadius: 8,
   border: active ? '2px solid #c9a96e' : '1px solid #d1d5db',
@@ -130,10 +137,10 @@ export default function Toolbar({
     <div style={{ display: 'flex', flexDirection: 'column', borderBottom: '1px solid #e5e7eb' }}>
       <div style={{ ...rowStyle, borderBottom: '1px solid #f3f4f6' }}>
         <button type="button" style={{ ...btnStyle(false), ...itemNoShrink, opacity: canUndo ? 1 : 0.4 }} disabled={!canUndo} onClick={onUndo} title={t('Undo')}>
-          ↶ {t('Undo')}
+          <IconUndo /> {t('Undo')}
         </button>
         <button type="button" style={{ ...btnStyle(false), ...itemNoShrink, opacity: canRedo ? 1 : 0.4 }} disabled={!canRedo} onClick={onRedo} title={t('Redo')}>
-          ↷ {t('Redo')}
+          <IconRedo /> {t('Redo')}
         </button>
         <span style={{ width: 1, alignSelf: 'stretch', background: '#e5e7eb', margin: '0 4px', flex: '0 0 auto' }} />
         {Array.from({ length: floorCount }, (_, i) => i).map((f) => (
@@ -157,7 +164,7 @@ export default function Toolbar({
       <div style={rowStyle}>
         {TOOLS.map((tool) => (
           <button key={tool.id} type="button" style={{ ...btnStyle(mode === tool.id), ...itemNoShrink }} onClick={() => onModeChange(tool.id)}>
-            {t(tool.label)}
+            <tool.icon /> {t(tool.label)}
           </button>
         ))}
 
