@@ -42,13 +42,17 @@ export const EYE_HEIGHT = 1.6;
 // radius) safely inside even a small ~1.5m closet.
 export const ROOM_RADIUS_MIN = 0.8;
 export const ROOM_RADIUS_MAX = 2.2;
-// Also slowed down (same feedback: "a bit fast") -- these are radians of
-// theta swept over the dwell, so the actual angular speed is this divided
-// by ROOM_DWELL_MS/AERIAL_DWELL_MS below; both were cut by roughly 40-45%.
-export const ROOM_PAN_RADIANS = 0.7; // how far theta sweeps during a room's dwell, for a slow "look around" effect
 export const AERIAL_PAN_RADIANS = 0.25;
 export const TRANSITION_MS = 2200;
-export const ROOM_DWELL_MS = 3200;
+// A full 2*PI spin happens over this dwell (see computeWalkthroughWaypoints'
+// room waypoints below) -- when the door-routing rework replaced the old
+// partial look-around (a much smaller sweep) with a full rotation, this
+// constant wasn't raised to match, so the same room's spin suddenly ran
+// ~9x faster than before (2*PI over 3200ms vs. the old 0.7 rad over the
+// same 3200ms) -- user feedback: "the video is very fast". 6000ms gives a
+// full turn at 60°/s, a calm, deliberate "look around the room" pace
+// rather than a spinning-top blur.
+export const ROOM_DWELL_MS = 6000;
 export const AERIAL_DWELL_MS = 3000;
 // A brief pause standing at a doorway before the camera moves on in to the
 // room's own 360° spin -- long enough to read as "walking through the
