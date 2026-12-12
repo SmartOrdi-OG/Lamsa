@@ -172,6 +172,22 @@ const Viewport3D = forwardRef(function Viewport3D(
           walkthroughRef.current.raf = requestAnimationFrame(tick);
         }
 
+        // Snaps straight to the first waypoint's pose and forces an
+        // explicit render before the recorder actually starts —
+        // captureStream's very first sampled frame(s) can otherwise come
+        // back blank (a known quirk, more pronounced on WebKit/Safari) if
+        // the canvas hasn't been freshly painted the instant the stream
+        // begins, and without this the opening frame would show whatever
+        // camera angle the user had last been manually looking at rather
+        // than the walkthrough's own aerial establishing shot.
+        const initialPose = interpolateOrbit(waypoints, 0);
+        s.orbit.theta = initialPose.theta;
+        s.orbit.phi = initialPose.phi;
+        s.orbit.radius = initialPose.radius;
+        s.orbit.target.set(initialPose.target.x, initialPose.target.y, initialPose.target.z);
+        s.updateCamera();
+        s.renderer.render(s.scene, s.camera);
+
         recorder.start();
         walkthroughRef.current.raf = requestAnimationFrame(tick);
       });
