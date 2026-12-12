@@ -71,6 +71,21 @@ export const DOORWAY_DWELL_MS = 700;
 // the same physical doorway shared between them.
 const DOOR_MATCH_EPS = 0.3;
 
+// How far past the doorway's own (x,z) position the camera actually stands,
+// pulled back toward the room center. build3d.js builds an actual door-leaf
+// mesh centered on that exact point (WALL_T=0.15m wall, a 0.05m-deep door
+// box) — placing the camera precisely there, as an earlier version of
+// doorwayWaypoint did, puts it inside or immediately against that geometry,
+// well within the camera's own 0.1 near-clipping plane. With nothing solid
+// left in front of the near plane to render, the whole frame shows nothing
+// but the scene's background color -- a flat, motionless blank/white
+// screen for as long as the camera dwells (or passes close) there. This
+// margin needs to clear WALL_T/2 + the door box's own half-depth + the near
+// plane, which only adds up to about 0.2m -- 0.6m is a deliberately
+// generous multiple of that, not a tight minimum, while still reading as
+// "just stepped through the door" rather than "already at the room center".
+const DOORWAY_INSET_M = 0.6;
+
 function roomSortKey(room) {
   return [room.floor ?? 0, room.gy, room.gx];
 }
@@ -165,7 +180,12 @@ function thetaTowards(target, awayPoint) {
 function doorwayWaypoint(doorPos, roomTarget) {
   const dx = doorPos.x - roomTarget.x, dz = doorPos.z - roomTarget.z;
   const horizontalDist = Math.hypot(dx, dz);
-  const radius = horizontalDist > 0.01 ? horizontalDist / Math.sin(ROOM_PHI) : ROOM_RADIUS_MIN;
+  // See DOORWAY_INSET_M above -- stand this far inside the doorway rather
+  // than exactly on the door's own (x,z) position, clamped so a tiny room
+  // (where the inset would overshoot past the center) still gets a sane
+  // minimum radius instead of inverting through the target.
+  const insetDist = Math.max(0, horizontalDist - DOORWAY_INSET_M);
+  const radius = insetDist > 0.01 ? insetDist / Math.sin(ROOM_PHI) : ROOM_RADIUS_MIN;
   return {
     theta: thetaTowards(roomTarget, doorPos), phi: ROOM_PHI, radius,
     target: roomTarget, dwellMs: DOORWAY_DWELL_MS, panRadians: 0,
