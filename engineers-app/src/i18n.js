@@ -213,7 +213,10 @@ export const AR = {
   'Recording failed': 'فشل التسجيل',
   'This browser cannot record video': 'هذا المتصفح ما بيقدر يسجّل فيديو',
   'A recording is already in progress': 'في تسجيل شغّال حالياً',
-  'Recording produced an empty video': 'التسجيل طلع فاضي — جرّب مرة تانية'
+  'Recording produced an empty video': 'التسجيل طلع فاضي — جرّب مرة تانية',
+  'Saved to your Photos library': 'انحفظ بمكتبة الصور',
+  'Share instead': 'شارك بدل ما تحفظ',
+  'Could not save the video': 'ما قدرنا نحفظ الفيديو'
 };
 
 export const T = {
@@ -418,7 +421,10 @@ export const T = {
     'Recording failed': 'Aufnahme fehlgeschlagen',
     'This browser cannot record video': 'Dieser Browser kann kein Video aufnehmen',
     'A recording is already in progress': 'Es läuft bereits eine Aufnahme',
-    'Recording produced an empty video': 'Die Aufnahme ist leer — bitte erneut versuchen'
+    'Recording produced an empty video': 'Die Aufnahme ist leer — bitte erneut versuchen',
+    'Saved to your Photos library': 'In der Fotomediathek gespeichert',
+    'Share instead': 'Stattdessen teilen',
+    'Could not save the video': 'Video konnte nicht gespeichert werden'
   },
   es: {
     'Lamsa Engineers': 'Lamsa Ingenieros',
@@ -621,7 +627,10 @@ export const T = {
     'Recording failed': 'Error al grabar',
     'This browser cannot record video': 'Este navegador no puede grabar video',
     'A recording is already in progress': 'Ya hay una grabación en curso',
-    'Recording produced an empty video': 'La grabación salió vacía — inténtalo de nuevo'
+    'Recording produced an empty video': 'La grabación salió vacía — inténtalo de nuevo',
+    'Saved to your Photos library': 'Guardado en tu biblioteca de fotos',
+    'Share instead': 'Compartir en su lugar',
+    'Could not save the video': 'No se pudo guardar el video'
   },
   tr: {
     'Lamsa Engineers': 'Lamsa Muhendisler',
@@ -824,7 +833,10 @@ export const T = {
     'Recording failed': 'Kayit basarisiz oldu',
     'This browser cannot record video': 'Bu tarayici video kaydedemiyor',
     'A recording is already in progress': 'Zaten devam eden bir kayit var',
-    'Recording produced an empty video': 'Kayit bos cikti — tekrar deneyin'
+    'Recording produced an empty video': 'Kayit bos cikti — tekrar deneyin',
+    'Saved to your Photos library': 'Fotograflar kutuphanesine kaydedildi',
+    'Share instead': 'Bunun yerine paylas',
+    'Could not save the video': 'Video kaydedilemedi'
   },
   fr: {
     'Lamsa Engineers': 'Lamsa Ingénieurs',
@@ -1027,7 +1039,10 @@ export const T = {
     'Recording failed': "Échec de l'enregistrement",
     'This browser cannot record video': 'Ce navigateur ne peut pas enregistrer de vidéo',
     'A recording is already in progress': 'Un enregistrement est déjà en cours',
-    'Recording produced an empty video': "L'enregistrement est vide — veuillez réessayer"
+    'Recording produced an empty video': "L'enregistrement est vide — veuillez réessayer",
+    'Saved to your Photos library': 'Enregistré dans votre photothèque',
+    'Share instead': 'Partager à la place',
+    'Could not save the video': "Impossible d'enregistrer la vidéo"
   },
   it: {
     'Lamsa Engineers': 'Lamsa Ingegneri',
@@ -1230,7 +1245,10 @@ export const T = {
     'Recording failed': 'Registrazione non riuscita',
     'This browser cannot record video': 'Questo browser non può registrare video',
     'A recording is already in progress': "C'è già una registrazione in corso",
-    'Recording produced an empty video': 'La registrazione è vuota — riprova'
+    'Recording produced an empty video': 'La registrazione è vuota — riprova',
+    'Saved to your Photos library': 'Salvato nella libreria foto',
+    'Share instead': 'Condividi invece',
+    'Could not save the video': 'Impossibile salvare il video'
   },
   ru: {
     'Lamsa Engineers': 'Lamsa Inzhenery',
@@ -1433,7 +1451,10 @@ export const T = {
     'Recording failed': 'Zapis ne udalas',
     'This browser cannot record video': 'Etot brauzer ne mozhet zapisyvat video',
     'A recording is already in progress': 'Zapis uzhe idet',
-    'Recording produced an empty video': 'Zapis poluchilas pustoy — poprobuyte snova'
+    'Recording produced an empty video': 'Zapis poluchilas pustoy — poprobuyte snova',
+    'Saved to your Photos library': 'Sokhraneno v biblioteke foto',
+    'Share instead': 'Podelitsya vmesto etogo',
+    'Could not save the video': 'Ne udalos sokhranit video'
   }
 };
 
