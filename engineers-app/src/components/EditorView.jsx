@@ -2,6 +2,10 @@ import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import Viewport3D from './Viewport3D.jsx';
 import PlanEditor2D from './PlanEditor2D.jsx';
 import Toolbar from './Toolbar.jsx';
+import {
+  IconBack, IconEye, IconCamera, IconLayers, IconPalette, IconDownload, IconFileCode, IconBox,
+  IconClipboardList, IconShieldCheck, IconCalculator, IconSparkles, IconVideo, IconShare, IconHistory, IconSave
+} from './icons.jsx';
 // Lazy-loaded: each of these only mounts after a user opens it (every
 // one below is behind a `{showX && <Modal/>}` conditional, never
 // rendered on initial load), and each pulls in its own report/estimate
@@ -30,6 +34,36 @@ import { MATERIALS } from '../lib/materials.js';
 
 const THUMBNAIL_W = 320;
 const THUMBNAIL_H = 200;
+
+// Every header action used to be an identical flat text button regardless of
+// whether it was a view toggle, an export, a report, or an AI tool —
+// readable one at a time, but as a whole row it read as an undifferentiated
+// wall of buttons (confirmed by a real screenshot of the desktop editor).
+// This one shared button renders an icon + label consistently, and
+// groupDividerStyle below puts a light vertical rule between each logical
+// cluster (view/export/reports/AI/save), so the groups read as groups
+// without needing a background color per section.
+function ActionButton({ icon: Icon, onClick, title, children, prominent }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 6, padding: '8px 13px', borderRadius: 8,
+        border: prominent ? 'none' : '1px solid #d1d5db',
+        background: prominent ? '#c9a96e' : '#fff',
+        color: prominent ? '#1b1e22' : '#374151',
+        fontWeight: prominent ? 800 : 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto'
+      }}
+    >
+      {Icon && <Icon />}
+      {children}
+    </button>
+  );
+}
+
+const groupDividerStyle = { width: 1, alignSelf: 'stretch', minHeight: 20, background: '#e5e7eb', flex: '0 0 auto' };
 
 export default function EditorView({
   initialProject, projectId, isOwner = true, ownerEmail, collaborators = [], lastEditedBy,
@@ -249,14 +283,14 @@ export default function EditorView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'sans-serif', overflowX: 'hidden' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', rowGap: 8, alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid #e5e7eb' }}>
-        <button type="button" onClick={onBack} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: '#374151' }}>
-          ← {t('Projects')}
+      <div style={{ display: 'flex', flexWrap: 'wrap', rowGap: 8, alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid #e5e7eb', boxShadow: '0 1px 3px rgba(17,24,39,0.04)', background: '#fff', zIndex: 1 }}>
+        <button type="button" onClick={onBack} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151', padding: '4px 2px' }}>
+          <IconBack /> {t('Projects')}
         </button>
         <input
           value={project.name}
           onChange={(e) => actions.setMeta({ name: e.target.value })}
-          style={{ fontWeight: 800, fontSize: 15, border: 'none', textAlign: 'center', flex: '1 1 140px', minWidth: 0 }}
+          style={{ fontWeight: 800, fontSize: 17, color: '#1b1e22', border: '1px solid transparent', borderRadius: 6, padding: '3px 10px', textAlign: 'center', flex: '1 1 140px', minWidth: 0 }}
         />
         {/* flexBasis:100% forces this onto its own full-width row below the
             back-button/name-input row — without it, WebKit sizes a flex
@@ -283,17 +317,16 @@ export default function EditorView({
             </span>
           )}
           <span style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap' }}>{saveMsg}</span>
+
+          {/* View settings group */}
           <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} />
-            {t('Dollhouse view')}
+            <IconEye /> <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} /> {t('Dollhouse view')}
           </label>
           <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            <input type="checkbox" checked={renderView} onChange={(e) => setRenderView(e.target.checked)} />
-            {t('Render view')}
+            <IconCamera /> <input type="checkbox" checked={renderView} onChange={(e) => setRenderView(e.target.checked)} /> {t('Render view')}
           </label>
           <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            <input type="checkbox" checked={showFoundation} onChange={(e) => setShowFoundation(e.target.checked)} />
-            {t('Show Foundation')}
+            <IconLayers /> <input type="checkbox" checked={showFoundation} onChange={(e) => setShowFoundation(e.target.checked)} /> {t('Show Foundation')}
           </label>
           <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             {t('Code Standard')}
@@ -308,7 +341,7 @@ export default function EditorView({
             </select>
           </label>
           <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            {t('Wall Material')}
+            <IconPalette /> {t('Wall Material')}
             <select
               value={project.wall_material}
               onChange={(e) => actions.setMeta({ wall_material: e.target.value })}
@@ -326,62 +359,48 @@ export default function EditorView({
               style={{ width: 28, height: 24, padding: 0, border: '1px solid #d1d5db', borderRadius: 4, cursor: 'pointer' }}
             />
           </label>
-          <button type="button" onClick={handleExportPdf} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            {t('Export plan')}
-          </button>
-          <button type="button" onClick={handleExportDxf} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            {t('Export DXF')}
-          </button>
-          <button type="button" onClick={handleExportIfc} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            {t('Export IFC')}
-          </button>
-          <button type="button" onClick={() => setShowSchedule(true)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            {t('Door & Window Schedule')}
-          </button>
-          <button type="button" onClick={() => setShowClashReport(true)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            {t('Design Check')}
-          </button>
-          <button type="button" onClick={() => setShowStructural(true)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            {t('Structural Estimate')}
-          </button>
-          <button
-            type="button"
+
+          <div style={groupDividerStyle} />
+
+          {/* Export group */}
+          <ActionButton icon={IconDownload} onClick={handleExportPdf}>{t('Export plan')}</ActionButton>
+          <ActionButton icon={IconFileCode} onClick={handleExportDxf}>{t('Export DXF')}</ActionButton>
+          <ActionButton icon={IconBox} onClick={handleExportIfc}>{t('Export IFC')}</ActionButton>
+
+          <div style={groupDividerStyle} />
+
+          {/* Reports group */}
+          <ActionButton icon={IconClipboardList} onClick={() => setShowSchedule(true)}>{t('Door & Window Schedule')}</ActionButton>
+          <ActionButton icon={IconShieldCheck} onClick={() => setShowClashReport(true)}>{t('Design Check')}</ActionButton>
+          <ActionButton icon={IconCalculator} onClick={() => setShowStructural(true)}>{t('Structural Estimate')}</ActionButton>
+
+          <div style={groupDividerStyle} />
+
+          {/* AI & collaboration group */}
+          <ActionButton
+            icon={IconSparkles}
             onClick={handleOpenPhotoReal}
             title={t('Optional — uses 1 credit from your weekly/monthly plan')}
-            style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}
           >
             {t('Generate realistic image')}
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenWalkthrough}
-            style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}
-          >
-            {t('Video Walkthrough')}
-          </button>
+          </ActionButton>
+          <ActionButton icon={IconVideo} onClick={handleOpenWalkthrough}>{t('Video Walkthrough')}</ActionButton>
           {isOwner && (
-            <button
-              type="button"
-              onClick={() => setShowShare(true)}
-              style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}
-            >
+            <ActionButton icon={IconShare} onClick={() => setShowShare(true)}>
               {t('Share')}{collaborators.length > 0 ? ` (${collaborators.length})` : ''}
-            </button>
+            </ActionButton>
           )}
-          <button
-            type="button"
-            onClick={() => setShowVersionHistory(true)}
-            style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' }}
-          >
-            {t('Version History')}
-          </button>
+          <ActionButton icon={IconHistory} onClick={() => setShowVersionHistory(true)}>{t('Version History')}</ActionButton>
+
+          <div style={groupDividerStyle} />
+
           <button
             type="button"
             onClick={handleSave}
             disabled={saving}
-            style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#c9a96e', color: '#1b1e22', fontWeight: 800, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.6 : 1, whiteSpace: 'nowrap', flex: '0 0 auto' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 8, border: 'none', background: '#c9a96e', color: '#1b1e22', fontWeight: 800, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.6 : 1, whiteSpace: 'nowrap', flex: '0 0 auto' }}
           >
-            {saving ? t('Saving…') : t('Save')}
+            <IconSave /> {saving ? t('Saving…') : t('Save')}
           </button>
         </div>
       </div>
