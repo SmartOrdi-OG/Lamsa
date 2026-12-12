@@ -101,7 +101,16 @@ const Viewport3D = forwardRef(function Viewport3D(
         const waypoints = computeWalkthroughWaypoints(rooms, wallHeight, floorGap, s.center, s.defaultRadius, s.defaultTargetY);
         const totalMs = totalWalkthroughMs(waypoints);
 
-        const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+        // video/mp4 tried first, not last: iOS Safari/WKWebView's
+        // MediaRecorder reports some webm variants as "supported" (it can
+        // play/decode them) even though PHPhotoLibrary's own
+        // creationRequestForAssetFromVideo flatly rejects a webm file with
+        // PHPhotosErrorDomain error 3302 -- only Photos-recognized
+        // containers (mp4/mov, effectively H.264) can actually be saved
+        // to the library. Browsers that only support webm recording at
+        // all (desktop Chrome/Firefox, Android) just fall through to it
+        // unaffected, since isTypeSupported('video/mp4') is false there.
+        const mimeCandidates = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
         const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m));
         if (!mimeType) { reject(new Error('This browser cannot record video')); return; }
 
