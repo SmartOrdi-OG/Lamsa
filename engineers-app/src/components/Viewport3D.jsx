@@ -93,10 +93,25 @@ const Viewport3D = forwardRef(function Viewport3D(
         const s = stateRef.current;
         if (!s.renderer || !s.scene || !s.camera || !s.orbit) { reject(new Error('Viewport not ready')); return; }
         if (walkthroughRef.current.active) { reject(new Error('A recording is already in progress')); return; }
-        if (typeof s.renderer.domElement.captureStream !== 'function' || typeof window.MediaRecorder === 'undefined') {
+        if (typeof HTMLCanvasElement.prototype.captureStream !== 'function' || typeof window.MediaRecorder === 'undefined') {
           reject(new Error('This browser cannot record video'));
           return;
         }
+
+        // Captured from a plain 2D "relay" canvas we draw each frame into,
+        // not directly from the WebGL canvas — on at least some
+        // WebKit/Safari builds, captureStream() on an antialiased WebGL
+        // canvas comes back entirely blank for the whole recording (a
+        // known class of browser bug around how the multisampled buffer
+        // gets resolved for capture). drawImage() reads the already-
+        // resolved, already-visible pixels the user actually sees, so a
+        // plain 2D canvas's captureStream() sidesteps that bug regardless
+        // of its exact cause, at the cost of one extra same-size canvas
+        // copy per frame -- negligible next to rendering the scene itself.
+        const relay = document.createElement('canvas');
+        relay.width = s.renderer.domElement.width;
+        relay.height = s.renderer.domElement.height;
+        const relayCtx = relay.getContext('2d');
 
         const waypoints = computeWalkthroughWaypoints(rooms, wallHeight, floorGap, s.center, s.defaultRadius, s.defaultTargetY);
         const totalMs = totalWalkthroughMs(waypoints);
@@ -114,7 +129,7 @@ const Viewport3D = forwardRef(function Viewport3D(
         const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m));
         if (!mimeType) { reject(new Error('This browser cannot record video')); return; }
 
-        const stream = s.renderer.domElement.captureStream(30);
+        const stream = relay.captureStream(30);
         let recorder;
         try {
           recorder = new MediaRecorder(stream, { mimeType });
@@ -154,6 +169,16 @@ const Viewport3D = forwardRef(function Viewport3D(
           reject((e && e.error) || new Error('Recording failed'));
         };
 
+        // Renders the current camera state and copies the result into the
+        // relay canvas the recorder actually captures from (see above) —
+        // called explicitly every frame rather than relying on the
+        // viewport's own independent render loop, so the relay canvas is
+        // never one frame stale relative to the orbit values just set.
+        function renderToRelay() {
+          s.renderer.render(s.scene, s.camera);
+          relayCtx.drawImage(s.renderer.domElement, 0, 0);
+        }
+
         function tick(now) {
           if (!walkthroughRef.current.active) return;
           if (walkthroughRef.current.startTime == null) walkthroughRef.current.startTime = now;
@@ -164,6 +189,7 @@ const Viewport3D = forwardRef(function Viewport3D(
           s.orbit.radius = result.radius;
           s.orbit.target.set(result.target.x, result.target.y, result.target.z);
           s.updateCamera();
+          renderToRelay();
           if (onProgress) {
             const wp = waypoints[result.index] || {};
             onProgress({ kind: wp.kind, roomNumber: wp.roomNumber, roomTotal: wp.roomTotal, elapsedMs: elapsed, totalMs });
@@ -171,6 +197,23 @@ const Viewport3D = forwardRef(function Viewport3D(
           if (elapsed >= totalMs) { recorder.stop(); return; }
           walkthroughRef.current.raf = requestAnimationFrame(tick);
         }
+
+        // Snaps straight to the first waypoint's pose and renders/copies
+        // one frame into the relay canvas before the recorder actually
+        // starts — captureStream's very first sampled frame(s) can
+        // otherwise come back blank (a known quirk, more pronounced on
+        // WebKit/Safari) if the canvas hasn't been freshly painted the
+        // instant the stream begins, and without this the opening frame
+        // would show whatever camera angle the user had last been
+        // manually looking at rather than the walkthrough's own aerial
+        // establishing shot.
+        const initialPose = interpolateOrbit(waypoints, 0);
+        s.orbit.theta = initialPose.theta;
+        s.orbit.phi = initialPose.phi;
+        s.orbit.radius = initialPose.radius;
+        s.orbit.target.set(initialPose.target.x, initialPose.target.y, initialPose.target.z);
+        s.updateCamera();
+        renderToRelay();
 
         recorder.start();
         walkthroughRef.current.raf = requestAnimationFrame(tick);

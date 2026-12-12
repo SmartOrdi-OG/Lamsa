@@ -43,7 +43,16 @@ export const EYE_HEIGHT = 1.6;
 export const ROOM_RADIUS_MIN = 0.8;
 export const ROOM_RADIUS_MAX = 2.2;
 export const AERIAL_PAN_RADIANS = 0.25;
-export const TRANSITION_MS = 2200;
+// Transition duration between waypoints is no longer a flat constant (see
+// transitionDurationMs below) -- a fixed 2200ms made the opening aerial
+// shot's long haul down to the entrance door look like a sudden teleport
+// (the exact same duration as a short room-to-room hop through a nearby
+// door), which user feedback described as the camera not entering the
+// door "calmly". MIN/MAX bound how short or long any single transition
+// can be regardless of distance.
+export const MIN_TRANSITION_MS = 1200;
+export const MAX_TRANSITION_MS = 4500;
+const TRANSITION_MS_PER_METER = 220;
 // A full 2*PI spin happens over this dwell (see computeWalkthroughWaypoints'
 // room waypoints below) -- when the door-routing rework replaced the old
 // partial look-around (a much smaller sweep) with a full rotation, this
@@ -309,11 +318,27 @@ function easeInOut(t) {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
 
+// How long the transition INTO `wp` (coming from `prev`) should take,
+// scaled to how far the camera actually has to travel -- a short
+// room-to-room hop through a nearby door stays swift, while a long haul
+// (the opening aerial shot down to the entrance, or back up to the
+// closing aerial shot) takes proportionally longer, reading as an actual
+// eased flight rather than a snap to the next pose.
+function transitionDurationMs(prev, wp) {
+  const dx = wp.target.x - prev.target.x;
+  const dy = wp.target.y - prev.target.y;
+  const dz = wp.target.z - prev.target.z;
+  const targetDistance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  const radiusDistance = Math.abs(wp.radius - prev.radius);
+  const distance = targetDistance + radiusDistance;
+  return Math.min(MAX_TRANSITION_MS, Math.max(MIN_TRANSITION_MS, distance * TRANSITION_MS_PER_METER));
+}
+
 // Total scripted duration: transition INTO each waypoint (skipped for the
 // very first one, which starts there immediately) plus that waypoint's
 // own dwell (during which theta sweeps by panRadians for a slow look-around).
-export function totalWalkthroughMs(waypoints, transitionMs = TRANSITION_MS) {
-  return waypoints.reduce((sum, wp, i) => sum + (i === 0 ? 0 : transitionMs) + wp.dwellMs, 0);
+export function totalWalkthroughMs(waypoints) {
+  return waypoints.reduce((sum, wp, i) => sum + (i === 0 ? 0 : transitionDurationMs(waypoints[i - 1], wp)) + wp.dwellMs, 0);
 }
 
 // Given elapsed time since the recording started, returns the orbit
@@ -321,14 +346,14 @@ export function totalWalkthroughMs(waypoints, transitionMs = TRANSITION_MS) {
 // "room N of M" progress readout) -- pure function of elapsedMs, so a
 // caller can drive it from any clock (a real rAF loop, or a test's own
 // fake one) without this module needing to know about timers at all.
-export function interpolateOrbit(waypoints, elapsedMs, transitionMs = TRANSITION_MS) {
+export function interpolateOrbit(waypoints, elapsedMs) {
   let t = elapsedMs;
   for (let i = 0; i < waypoints.length; i++) {
     const wp = waypoints[i];
-    const segTransition = i === 0 ? 0 : transitionMs;
+    const prev = waypoints[Math.max(0, i - 1)];
+    const segTransition = i === 0 ? 0 : transitionDurationMs(prev, wp);
     const segTotal = segTransition + wp.dwellMs;
     if (t < segTotal || i === waypoints.length - 1) {
-      const prev = waypoints[Math.max(0, i - 1)];
       if (t < segTransition) {
         const p = easeInOut(t / segTransition);
         return {
