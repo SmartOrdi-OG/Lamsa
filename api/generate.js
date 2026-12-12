@@ -144,6 +144,135 @@ async function fetchImageAsBase64(imageUrl) {
   return { mediaType, data };
 }
 
+// === INSPIRATIONS STYLE-TRANSFER: room-geometry lock ===
+// Nano Banana Pro's style-reference edit (two input images: the user's own
+// room + a style photo) has no numeric "stick to the source pixels" knob
+// the way Flux Kontext's img2img `strength` does -- the prompt's plain-
+// English "keep the FIRST image's room exactly as it is" instruction is the
+// only lever, and in practice the model sometimes still drifts toward
+// reproducing the STYLE image's own room instead (confirmed by a real user
+// report + the two earlier prompt-wording attempts documented above this
+// function, neither of which fully closed the gap). Rather than rephrase
+// the same instruction a third time, have Claude actually look at the
+// user's room first and describe its fixed geometry in concrete, checkable
+// terms -- window/door count and position, room shape, any built-in
+// features -- then fold that description into the prompt as an explicit
+// checklist instead of leaving the model to infer "keep this the same" from
+// the photo alone.
+const RoomGeometryDescription = z.object({
+  windows: z.string().describe('how many windows are visible and roughly where each one is (which wall, how high, how wide) -- "none visible" if there are none'),
+  doors: z.string().describe('how many doors/doorways are visible and roughly where each one is -- "none visible" if there are none'),
+  room_shape: z.string().describe('the room\'s approximate shape and proportions, e.g. "narrow rectangular room, roughly twice as long as it is wide"'),
+  fixed_features: z.string().describe('any built-in or immovable features visible (radiators, built-in closets/alcoves, sloped ceiling, exposed beams, etc) -- empty string if none stand out')
+});
+
+async function describeRoomGeometry(imageUrl) {
+  const { mediaType, data } = await fetchImageAsBase64(imageUrl);
+  const response = await anthropic.messages.parse({
+    model: 'claude-opus-5-5',
+    max_tokens: 1024,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: mediaType, data } },
+        {
+          type: 'text',
+          text: 'Describe only this room\'s fixed physical geometry -- not its furniture, decor, or style. Be precise about window and door count/position, the room\'s overall shape and proportions, and any immovable built-in features. This description will be used to make sure an AI-generated redesign of this exact room keeps its real structure unchanged.'
+        }
+      ]
+    }],
+    output_config: { format: zodOutputFormat(RoomGeometryDescription) }
+  });
+  return response.parsed_output || null;
+}
+
+function geometryLockNote(geo) {
+  if (!geo) return '';
+  return '\n\nThe FIRST image\'s actual fixed geometry, confirmed by careful inspection -- your output must match this exactly, regardless of anything the SECOND (style reference) image shows: ' +
+    `Windows: ${geo.windows}. Doors: ${geo.doors}. Room shape/proportions: ${geo.room_shape}.` +
+    (geo.fixed_features ? ` Fixed built-in features: ${geo.fixed_features}.` : '');
+}
+
+// === INSPIRATIONS STYLE-TRANSFER: post-generation geometry check ===
+// A second, independent safety net on top of geometryLockNote above: once a
+// style-transfer result exists, ask Claude to compare it against the user's
+// real room and judge ONLY whether the fixed geometry still matches
+// (furniture/decor/color/material are explicitly out of scope -- those are
+// supposed to change). A mismatch triggers exactly one free retry (no
+// second credit charge -- the original generation already paid for this)
+// with a stronger, failure-aware prompt; never more than one, so a
+// genuinely stubborn case still resolves in bounded time instead of
+// silently retrying forever.
+const RedesignGeometryMatch = z.object({
+  matches: z.boolean().describe('true if the second image keeps the first image\'s fixed room geometry -- same number/position of windows and doors, same overall room shape and proportions. Ignore furniture, decor, wall color, and materials entirely -- those are supposed to change.'),
+  reason: z.string().describe('one short sentence explaining the verdict')
+});
+
+async function verifyRedesignGeometry(originalUrl, resultUrl) {
+  const [orig, result] = await Promise.all([fetchImageAsBase64(originalUrl), fetchImageAsBase64(resultUrl)]);
+  const response = await anthropic.messages.parse({
+    model: 'claude-opus-5-5',
+    max_tokens: 512,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'text', text: 'FIRST image -- the user\'s real room, unmodified:' },
+        { type: 'image', source: { type: 'base64', media_type: orig.mediaType, data: orig.data } },
+        { type: 'text', text: 'SECOND image -- an AI-generated restyling of that same room:' },
+        { type: 'image', source: { type: 'base64', media_type: result.mediaType, data: result.data } },
+        {
+          type: 'text',
+          text: 'Judge ONLY whether the second image keeps the first image\'s fixed room geometry -- same number and position of windows and doors, same overall room shape and proportions. Completely ignore furniture, decor, wall color, and materials -- those are supposed to change.'
+        }
+      ]
+    }],
+    output_config: { format: zodOutputFormat(RedesignGeometryMatch) }
+  });
+  return response.parsed_output || null;
+}
+
+async function handleVerifyRedesign(req, res) {
+  if (!anthropic) return res.status(500).json({ error: 'ANTHROPIC_API_KEY not configured' });
+  const normalizedEmail = await requireSessionEmail(req);
+  if (!normalizedEmail) return res.status(401).json({ error: 'Please log in', code: 'not_logged_in' });
+
+  const { original_image_url, result_image_url, prompt, reference_image_url } = req.body || {};
+  if (!original_image_url || !result_image_url) {
+    return res.status(400).json({ error: 'original_image_url and result_image_url are required' });
+  }
+
+  try {
+    const verdict = await verifyRedesignGeometry(original_image_url, result_image_url);
+    if (!verdict || verdict.matches) {
+      return res.status(200).json({ matches: true });
+    }
+
+    // Only the style-reference flow has a reference_image_url/prompt to
+    // retry with -- anything else just reports the mismatch as final
+    // rather than guessing at a retry.
+    const FAL_API_KEY = (process.env.FAL_API_KEY || '').trim().replace(/\s+/g, '');
+    if (!reference_image_url || !prompt || !FAL_API_KEY) {
+      return res.status(200).json({ matches: false, final: true, reason: verdict.reason });
+    }
+
+    const strongerPrompt = prompt +
+      '\n\nIMPORTANT CORRECTION: a previous attempt at this exact task failed to preserve the FIRST image\'s real room geometry -- it drifted toward a different room (reason noted: "' + verdict.reason + '"). This time you MUST keep the FIRST image\'s exact window count/position, door position, and room shape/proportions unchanged. Re-examine the FIRST image carefully before generating.';
+
+    const nanoBody = buildNanoBody({ prompt: strongerPrompt, image_url: original_image_url, count: 1 });
+    nanoBody.image_urls = [original_image_url, reference_image_url];
+
+    const request_id = await submitToFal(FAL_API_KEY, NANO_SUBMIT_URL, nanoBody);
+    await incrementGenerationCount();
+    return res.status(200).json({ matches: false, retry: { model: 'nano', request_id } });
+  } catch (err) {
+    console.error('[api/generate] verify_redesign failed:', err.message);
+    await logError('generate:verify_redesign', err.message, err.stack);
+    // Fail open -- never block the user from seeing their (unverified)
+    // result over a problem with the verification step itself.
+    return res.status(200).json({ matches: true });
+  }
+}
+
 async function detectFurnitureItems(imageUrl) {
   const { mediaType, data } = await fetchImageAsBase64(imageUrl);
   const response = await anthropic.messages.parse({
@@ -268,6 +397,7 @@ export default async function handler(req, res) {
   const { action } = req.body || {};
   if (action === 'shop_suggestions') return handleShopSuggestions(req, res);
   if (action === 'track_click') return handleTrackClick(req, res);
+  if (action === 'verify_redesign') return handleVerifyRedesign(req, res);
 
   const FAL_API_KEY = (process.env.FAL_API_KEY || '').trim().replace(/\s+/g, '');
   if (!FAL_API_KEY) {
@@ -320,7 +450,17 @@ export default async function handler(req, res) {
     }
     console.log('[api/generate] deducted 1 credit from', normalizedEmail, '(style-reference) - remaining:', newBalance);
 
-    const nanoBody = buildNanoBody({ prompt, image_url, count: 1 });
+    // See geometryLockNote above -- best-effort only, a failure here just
+    // means the prompt goes out without the extra checklist rather than
+    // blocking a generation the user already paid for.
+    let geometryNote = '';
+    try {
+      geometryNote = geometryLockNote(await describeRoomGeometry(image_url));
+    } catch (err) {
+      console.error('[api/generate] room geometry description failed (continuing without it):', err.message);
+    }
+
+    const nanoBody = buildNanoBody({ prompt: prompt + geometryNote, image_url, count: 1 });
     nanoBody.image_urls = [image_url, reference_image_url];
     console.log('[api/generate] style-reference stage — submitting to nano-banana-pro:', JSON.stringify(nanoBody));
 

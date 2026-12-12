@@ -802,6 +802,7 @@
       'Processing...': 'Wird verarbeitet...', 'Try Again': 'Erneut versuchen', 'Use This Style': 'Diesen Stil verwenden',
       'Uploading your room photo...': 'Raumfoto wird hochgeladen...',
       'Applying the style with AI... this can take up to 30 seconds': 'Stil wird mit KI angewendet... kann bis zu 30 Sekunden dauern',
+      'Checking the result matches your room...': 'Überprüfe, ob das Ergebnis zu deinem Zimmer passt...',
       'Done — compare the result with your original photo.': 'Fertig — vergleiche das Ergebnis mit deinem Originalfoto.',
       'Error: ': 'Fehler: ',
       'Image upload failed': 'Bild-Upload fehlgeschlagen', 'Could not start generation': 'Generierung konnte nicht gestartet werden',
@@ -860,6 +861,7 @@
       'Processing...': 'Procesando...', 'Try Again': 'Intentar de nuevo', 'Use This Style': 'Usar este estilo',
       'Uploading your room photo...': 'Subiendo la foto de tu habitación...',
       'Applying the style with AI... this can take up to 30 seconds': 'Aplicando el estilo con IA... puede tardar hasta 30 segundos',
+      'Checking the result matches your room...': 'Comprobando que el resultado coincide con tu habitación...',
       'Done — compare the result with your original photo.': 'Listo — compara el resultado con tu foto original.',
       'Error: ': 'Error: ',
       'Image upload failed': 'Error al subir la imagen', 'Could not start generation': 'No se pudo iniciar la generación',
@@ -918,6 +920,7 @@
       'Processing...': 'İşleniyor...', 'Try Again': 'Tekrar Dene', 'Use This Style': 'Bu Stili Kullan',
       'Uploading your room photo...': 'Oda fotoğrafınız yükleniyor...',
       'Applying the style with AI... this can take up to 30 seconds': 'Stil yapay zeka ile uygulanıyor... 30 saniyeye kadar sürebilir',
+      'Checking the result matches your room...': 'Sonucun odanızla eşleşip eşleşmediği kontrol ediliyor...',
       'Done — compare the result with your original photo.': 'Tamamlandı — sonucu orijinal fotoğrafınızla karşılaştırın.',
       'Error: ': 'Hata: ',
       'Image upload failed': 'Resim yükleme başarısız', 'Could not start generation': 'Oluşturma başlatılamadı',
@@ -976,6 +979,7 @@
       'Processing...': 'Traitement...', 'Try Again': 'Réessayer', 'Use This Style': 'Utiliser ce style',
       'Uploading your room photo...': 'Téléchargement de la photo de votre pièce...',
       'Applying the style with AI... this can take up to 30 seconds': "Application du style par IA... peut prendre jusqu'à 30 secondes",
+      'Checking the result matches your room...': "Vérification que le résultat correspond à votre pièce...",
       'Done — compare the result with your original photo.': 'Terminé — comparez le résultat avec votre photo originale.',
       'Error: ': 'Erreur: ',
       'Image upload failed': "Échec du téléchargement de l'image", 'Could not start generation': 'Impossible de démarrer la génération',
@@ -1034,6 +1038,7 @@
       'Processing...': 'Elaborazione...', 'Try Again': 'Riprova', 'Use This Style': 'Usa questo stile',
       'Uploading your room photo...': 'Caricamento della foto della stanza...',
       'Applying the style with AI... this can take up to 30 seconds': "Applicazione dello stile con IA... puo richiedere fino a 30 secondi",
+      'Checking the result matches your room...': "Verifica che il risultato corrisponda alla tua stanza...",
       'Done — compare the result with your original photo.': 'Fatto — confronta il risultato con la tua foto originale.',
       'Error: ': 'Errore: ',
       'Image upload failed': 'Caricamento immagine non riuscito', 'Could not start generation': 'Impossibile avviare la generazione',
@@ -1092,6 +1097,7 @@
       'Processing...': 'Обработка...', 'Try Again': 'Попробовать снова', 'Use This Style': 'Использовать этот стиль',
       'Uploading your room photo...': 'Загрузка фото комнаты...',
       'Applying the style with AI... this can take up to 30 seconds': 'Применение стиля с помощью ИИ... это может занять до 30 секунд',
+      'Checking the result matches your room...': 'Проверяем, соответствует ли результат вашей комнате...',
       'Done — compare the result with your original photo.': 'Готово — сравните результат с исходным фото.',
       'Error: ': 'Ошибка: ',
       'Image upload failed': 'Не удалось загрузить изображение', 'Could not start generation': 'Не удалось начать генерацию',
@@ -1445,6 +1451,33 @@
       var req = genRes.data.requests[0];
       var resultImage = await pollForResult(req.request_id, req.model || 'nano', Date.now());
       if (!resultImage) { setBusy(false, tr('Try Again')); loadingDots.classList.remove('show'); return; }
+
+      // One bounded, free geometry check-and-retry: never more than this
+      // single pass, so a genuinely stubborn case still resolves instead of
+      // looping forever. Never surfaced as an error if it fails — worst
+      // case is just showing the first (unverified) result.
+      try {
+        setStatus(tr('Checking the result matches your room...'));
+        var verifyRes = await fetchJson('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            action: 'verify_redesign',
+            original_image_url: roomImageUrl,
+            result_image_url: resultImage.url,
+            prompt: prompt,
+            reference_image_url: currentStyleUrl
+          })
+        });
+        if (verifyRes.ok && verifyRes.data && verifyRes.data.retry && verifyRes.data.retry.request_id) {
+          setStatus(tr('Applying the style with AI... this can take up to 30 seconds'));
+          var retryImage = await pollForResult(verifyRes.data.retry.request_id, verifyRes.data.retry.model || 'nano', Date.now());
+          if (retryImage) resultImage = retryImage;
+        }
+      } catch (verifyErr) {
+        console.error('[inspirations] verify_redesign check failed (showing original result):', verifyErr.message);
+      }
 
       loadingDots.classList.remove('show');
       genOriginalImg.src = roomImageUrl;
