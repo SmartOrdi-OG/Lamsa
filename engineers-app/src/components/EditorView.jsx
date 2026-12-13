@@ -22,7 +22,7 @@ const StructuralReportModal = lazy(() => import('./StructuralReportModal.jsx'));
 const ShareModal = lazy(() => import('./ShareModal.jsx'));
 const VersionHistoryModal = lazy(() => import('./VersionHistoryModal.jsx'));
 const VideoWalkthroughModal = lazy(() => import('./VideoWalkthroughModal.jsx'));
-import { useProjectStore, createStair, createColumn, createWall } from '../state/projectStore.js';
+import { useProjectStore, createStair, createColumn, createWall, nextId, DEFAULT_BUILDING_ID } from '../state/projectStore.js';
 import { restoreProjectVersion } from '../api/client.js';
 import { getRoomType, BALCONY_WALL_HEIGHT } from '../lib/roomTypes.js';
 import { exportPlanImage } from '../lib/exportPlan.js';
@@ -85,6 +85,71 @@ export default function EditorView({
   const standard = project.code_standard || 'irc';
   const [mode, setMode] = useState('select');
   const [activeFloor, setActiveFloor] = useState(0);
+  // A legacy (pre-multi-building) project has no project.buildings array at
+  // all — synthesize the one implicit building its rooms already belong to,
+  // seeded from the project-wide floor_count it used before buildings had
+  // their own. This fallback array is only ever written back to the project
+  // (via actions.setMeta) the first time the user actually touches the
+  // Buildings UI — same lazy-materialization pattern as floor_count itself.
+  const buildings = (project.buildings && project.buildings.length)
+    ? project.buildings
+    : [{ id: DEFAULT_BUILDING_ID, name: 'Building 1', x: 0, z: 0, floor_count: project.floor_count || 1 }];
+  const [activeBuilding, setActiveBuilding] = useState(() => buildings[0].id);
+  const buildingMap = {};
+  buildings.forEach((b) => { buildingMap[b.id] = b; });
+  // Resolves a room/stair/column/wall to the building it actually belongs
+  // to, falling back to the first building for legacy data (no `building`
+  // field) or a stale id (e.g. after restoring an older version).
+  function resolveBuildingId(entity) {
+    return (entity.building && buildingMap[entity.building]) ? entity.building : buildings[0].id;
+  }
+  const activeBuildingObj = buildingMap[activeBuilding] || buildings[0];
+  const buildingRooms = rooms.filter((r) => resolveBuildingId(r) === activeBuilding);
+  const buildingStairs = stairs.filter((s) => resolveBuildingId(s) === activeBuilding);
+  const buildingColumns = columns.filter((c) => resolveBuildingId(c) === activeBuilding);
+  const buildingWalls = walls.filter((w) => resolveBuildingId(w) === activeBuilding);
+  // The 3D viewport shows the whole site at once (every building together,
+  // the actual payoff of a multi-building project) — each building's
+  // rooms/stairs/columns/walls shifted by that building's site x/z offset.
+  // Buildings at the default (0,0) offset — true for every legacy
+  // single-building project — shift by nothing, so this is a no-op there.
+  const worldRooms = rooms.map((r) => {
+    const b = buildingMap[resolveBuildingId(r)];
+    if (!b.x && !b.z) return r;
+    const dx = b.x || 0, dz = b.z || 0;
+    const shifted = { ...r, gx: r.gx + dx, gy: r.gy + dz };
+    if (r.points) shifted.points = r.points.map((p) => ({ x: p.x + dx, y: p.y + dz }));
+    return shifted;
+  });
+  const worldStairs = stairs.map((s) => {
+    const b = buildingMap[resolveBuildingId(s)];
+    return (b.x || b.z) ? { ...s, x: s.x + (b.x || 0), y: s.y + (b.z || 0) } : s;
+  });
+  const worldColumns = columns.map((c) => {
+    const b = buildingMap[resolveBuildingId(c)];
+    return (b.x || b.z) ? { ...c, x: c.x + (b.x || 0), y: c.y + (b.z || 0) } : c;
+  });
+  const worldWalls = walls.map((w) => {
+    const b = buildingMap[resolveBuildingId(w)];
+    return (b.x || b.z)
+      ? { ...w, x1: w.x1 + (b.x || 0), y1: w.y1 + (b.z || 0), x2: w.x2 + (b.x || 0), y2: w.y2 + (b.z || 0) }
+      : w;
+  });
+
+  function handleAddBuilding() {
+    const newBuilding = { id: nextId('building'), name: 'Building ' + (buildings.length + 1), x: buildings.length * 15, z: 0, floor_count: 1 };
+    actions.setMeta({ buildings: [...buildings, newBuilding] });
+    setActiveBuilding(newBuilding.id);
+    setActiveFloor(0);
+  }
+
+  function handleRenameBuilding(id, name) {
+    actions.setMeta({ buildings: buildings.map((b) => (b.id === id ? { ...b, name } : b)) });
+  }
+
+  function handleMoveBuildingSite(id, x, z) {
+    actions.setMeta({ buildings: buildings.map((b) => (b.id === id ? { ...b, x, z } : b)) });
+  }
   const [selectedRoomId, setSelectedRoomId] = useState(null);
   const [selectedOpening, setSelectedOpening] = useState(null);
   const [selectedStairId, setSelectedStairId] = useState(null);
@@ -163,15 +228,18 @@ export default function EditorView({
 
   // The floor switcher always shows at least one floor, plus whatever a room
   // or stair already references (covers a project saved before this feature
-  // existed, which has no explicit floor_count) and project.floor_count
-  // (covers "+ Floor" on an otherwise-empty new floor, which has no room or
-  // stair yet to imply its existence).
-  const maxDataFloor = Math.max(0, ...rooms.map((r) => r.floor ?? 0), ...stairs.map((s) => (s.floor ?? 0) + 1), ...columns.map((c) => c.floor ?? 0), ...walls.map((w) => w.floor ?? 0));
-  const floorCount = Math.max(project.floor_count || 1, maxDataFloor + 1);
+  // existed, which has no explicit floor_count) and the active building's
+  // own floor_count (covers "+ Floor" on an otherwise-empty new floor, which
+  // has no room or stair yet to imply its existence). Floors are scoped to
+  // the active building only — each building in a site can have a
+  // different number of floors (e.g. a single-story garage next to a
+  // 3-story main house).
+  const maxDataFloor = Math.max(0, ...buildingRooms.map((r) => r.floor ?? 0), ...buildingStairs.map((s) => (s.floor ?? 0) + 1), ...buildingColumns.map((c) => c.floor ?? 0), ...buildingWalls.map((w) => w.floor ?? 0));
+  const floorCount = Math.max(activeBuildingObj.floor_count || 1, maxDataFloor + 1);
 
   function handleAddFloor() {
     const next = floorCount + 1;
-    actions.setMeta({ floor_count: next });
+    actions.setMeta({ buildings: buildings.map((b) => (b.id === activeBuilding ? { ...b, floor_count: next } : b)) });
     setActiveFloor(floorCount);
   }
 
@@ -222,8 +290,14 @@ export default function EditorView({
     URL.revokeObjectURL(url);
   }
 
+  // Exports are scoped to the active building only (same reasoning as the
+  // 2D editor): an engineer pulls drawings per building, same as any other
+  // CAD tool, and these local (non-site-shifted) coordinates would overlap
+  // meaninglessly if multiple buildings' rooms were combined into one
+  // drawing. The combined, site-shifted view of every building together
+  // lives only in the 3D viewport (see worldRooms/worldWalls/etc. above).
   function handleExportPdf() {
-    const floorRooms = rooms.filter((r) => (r.floor ?? 0) === activeFloor);
+    const floorRooms = buildingRooms.filter((r) => (r.floor ?? 0) === activeFloor);
     const dataUrl = exportPlanImage(floorRooms, 20, 16, {
       projectName: project.name,
       floorLabel: floorLabel(activeFloor, t),
@@ -242,17 +316,17 @@ export default function EditorView({
     const floorsMeta = Array.from({ length: floorCount }, (_, floorNum) => ({
       floorNum,
       label: floorLabel(floorNum, t),
-      rooms: rooms.filter((r) => (r.floor ?? 0) === floorNum)
-    })).filter((f) => f.rooms.length > 0 || walls.some((w) => (w.floor ?? 0) === f.floorNum));
+      rooms: buildingRooms.filter((r) => (r.floor ?? 0) === floorNum)
+    })).filter((f) => f.rooms.length > 0 || buildingWalls.some((w) => (w.floor ?? 0) === f.floorNum));
     if (!floorsMeta.length) return;
-    const dxfText = exportFloorsToDxf(project, rooms, floorsMeta, stairs, columns, walls, project.wall_height, true, standard, t);
+    const dxfText = exportFloorsToDxf(project, buildingRooms, floorsMeta, buildingStairs, buildingColumns, buildingWalls, project.wall_height, true, standard, t);
     const blob = new Blob([dxfText], { type: 'application/dxf' });
     saveOrShareBlob(blob, (project.name || 'floor-plan') + '.dxf');
   }
 
   function handleExportIfc() {
-    if (!rooms.length && !walls.length) return;
-    const ifcText = exportProjectToIfc(project, rooms, stairs, columns, walls, t);
+    if (!buildingRooms.length && !buildingWalls.length) return;
+    const ifcText = exportProjectToIfc(project, buildingRooms, buildingStairs, buildingColumns, buildingWalls, t);
     const blob = new Blob([ifcText], { type: 'application/x-step' });
     saveOrShareBlob(blob, (project.name || 'floor-plan') + '.ifc');
   }
@@ -482,6 +556,12 @@ export default function EditorView({
         activeFloor={activeFloor}
         onSetActiveFloor={setActiveFloor}
         onAddFloor={handleAddFloor}
+        buildings={buildings}
+        activeBuilding={activeBuilding}
+        onSetActiveBuilding={(id) => { setActiveBuilding(id); setActiveFloor(0); }}
+        onAddBuilding={handleAddBuilding}
+        onRenameBuilding={handleRenameBuilding}
+        onMoveBuildingSite={handleMoveBuildingSite}
         selectedStair={selectedStair}
         onResizeStairWidth={(id, width) => actions.updateStair(id, { width })}
         onDeleteStair={(id) => { actions.removeStair(id); setSelectedStairId(null); }}
@@ -494,10 +574,10 @@ export default function EditorView({
       <div style={{ display: 'flex', flexDirection: isNarrow ? 'column' : 'row', flex: 1, minHeight: 0 }}>
         <div style={isNarrow ? { flex: '0 0 auto', maxHeight: '50%', overflow: 'auto' } : { flex: 1, overflow: 'auto' }}>
           <PlanEditor2D
-            rooms={rooms}
-            stairs={stairs}
-            columns={columns}
-            walls={walls}
+            rooms={buildingRooms}
+            stairs={buildingStairs}
+            columns={buildingColumns}
+            walls={buildingWalls}
             showFoundation={showFoundation}
             standard={standard}
             wallHeight={project.wall_height}
@@ -516,12 +596,12 @@ export default function EditorView({
               // tapped the room again — looking like those options had
               // simply gone missing. Auto-selecting the room just drawn
               // and switching back to Select fixes that.
-              const room = actions.addRectRoom(rect);
+              const room = actions.addRectRoom({ ...rect, building: activeBuilding });
               setSelectedRoomId(room.id);
               setMode('select');
             }}
             onAddPolygonRoom={(points) => {
-              const room = actions.addPolygonRoom({ points, floor: activeFloor });
+              const room = actions.addPolygonRoom({ points, floor: activeFloor, building: activeBuilding });
               setSelectedRoomId(room.id);
               setMode('select');
             }}
@@ -536,14 +616,14 @@ export default function EditorView({
             onSelectRoom={setSelectedRoomId}
             onAddOpening={actions.addOpening}
             onSelectOpening={setSelectedOpening}
-            onAddStair={(opts) => actions.addStair(createStair(opts))}
+            onAddStair={(opts) => actions.addStair(createStair({ ...opts, building: activeBuilding }))}
             onMoveStair={(id, x, y, rotation) => actions.moveStair(id, x, y, rotation)}
             onSelectStair={setSelectedStairId}
-            onAddColumn={(opts) => actions.addColumn(createColumn(opts))}
+            onAddColumn={(opts) => actions.addColumn(createColumn({ ...opts, building: activeBuilding }))}
             onMoveColumn={(id, x, y) => actions.moveColumn(id, x, y)}
             onSelectColumn={setSelectedColumnId}
             onAddWall={(opts) => {
-              const wall = createWall(opts);
+              const wall = createWall({ ...opts, building: activeBuilding });
               actions.addWall(wall);
               setSelectedWallId(wall.id);
               setMode('select');
@@ -556,10 +636,10 @@ export default function EditorView({
         <div style={{ flex: 1, minHeight: 0 }}>
           <Viewport3D
             ref={viewportRef}
-            rooms={rooms}
-            stairs={stairs}
-            columns={columns}
-            walls={walls}
+            rooms={worldRooms}
+            stairs={worldStairs}
+            columns={worldColumns}
+            walls={worldWalls}
             wallHeight={project.wall_height}
             wallColor={project.wall_color}
             wallMaterial={project.wall_material}
@@ -583,8 +663,8 @@ export default function EditorView({
 
         {showSchedule && (
           <OpeningsScheduleModal
-            rooms={rooms}
-            walls={walls}
+            rooms={buildingRooms}
+            walls={buildingWalls}
             wallHeight={project.wall_height}
             onClose={() => setShowSchedule(false)}
             t={t}
@@ -593,10 +673,10 @@ export default function EditorView({
 
         {showClashReport && (
           <ClashReportModal
-            rooms={rooms}
-            walls={walls}
-            columns={columns}
-            stairs={stairs}
+            rooms={buildingRooms}
+            walls={buildingWalls}
+            columns={buildingColumns}
+            stairs={buildingStairs}
             wallHeight={project.wall_height}
             standard={standard}
             onClose={() => setShowClashReport(false)}
@@ -606,8 +686,8 @@ export default function EditorView({
 
         {showStructural && (
           <StructuralReportModal
-            rooms={rooms}
-            walls={walls}
+            rooms={buildingRooms}
+            walls={buildingWalls}
             wallHeight={project.wall_height}
             onClose={() => setShowStructural(false)}
             t={t}

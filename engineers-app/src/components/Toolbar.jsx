@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FLOOR_CAP, floorLabel } from '../lib/planGeometry.js';
+import { FLOOR_CAP, BUILDING_CAP, floorLabel } from '../lib/planGeometry.js';
 import { ROOM_TYPES, getRoomType } from '../lib/roomTypes.js';
 import { STAIR_WIDTH, stairMinWidth, stairMinWidthCodeRef, resolveOpeningWidth } from '../lib/build3d.js';
 import { MATERIALS } from '../lib/materials.js';
@@ -114,6 +114,12 @@ export default function Toolbar({
   activeFloor = 0,
   onSetActiveFloor,
   onAddFloor,
+  buildings = [],
+  activeBuilding,
+  onSetActiveBuilding,
+  onAddBuilding,
+  onRenameBuilding,
+  onMoveBuildingSite,
   selectedStair,
   onResizeStairWidth,
   onDeleteStair,
@@ -132,9 +138,66 @@ export default function Toolbar({
     ? { display: 'flex', flexWrap: 'nowrap', gap: 6, alignItems: 'center', padding: '8px 14px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }
     : { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 14px' };
   const itemNoShrink = isNarrow ? { flex: '0 0 auto', whiteSpace: 'nowrap' } : null;
+  const activeBuildingObj = buildings.find((b) => b.id === activeBuilding) || buildings[0] || { name: '', x: 0, z: 0 };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', borderBottom: '1px solid #e5e7eb' }}>
+      {buildings.length > 0 && (
+        <div style={{ ...rowStyle, borderBottom: '1px solid #f3f4f6' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280', ...itemNoShrink }}>{t('Buildings')}:</span>
+          {buildings.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              style={{ ...btnStyle(b.id === activeBuilding), ...itemNoShrink }}
+              onClick={() => onSetActiveBuilding && onSetActiveBuilding(b.id)}
+              title={b.name}
+            >
+              {b.name}
+            </button>
+          ))}
+          {buildings.length < BUILDING_CAP && (
+            <button type="button" style={{ ...btnStyle(false), ...itemNoShrink }} onClick={() => onAddBuilding && onAddBuilding()}>
+              + {t('Add Building')}
+            </button>
+          )}
+          <span style={{ width: 1, alignSelf: 'stretch', background: '#e5e7eb', margin: '0 4px', flex: '0 0 auto' }} />
+          <input
+            key={activeBuilding}
+            defaultValue={activeBuildingObj.name}
+            onBlur={(e) => {
+              const name = e.target.value.trim();
+              if (name && name !== activeBuildingObj.name) onRenameBuilding && onRenameBuilding(activeBuilding, name);
+            }}
+            placeholder={t('Building name')}
+            style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12, width: 120, ...itemNoShrink }}
+          />
+          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, ...itemNoShrink }}>
+            {t('Site X')}
+            <DimensionField
+              entityId={activeBuilding}
+              value={activeBuildingObj.x || 0}
+              min={-10000}
+              step={0.5}
+              onCommit={(v) => onMoveBuildingSite && onMoveBuildingSite(activeBuilding, v, activeBuildingObj.z || 0)}
+              style={{ width: 56, padding: '5px 6px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }}
+            />
+            m
+          </label>
+          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, ...itemNoShrink }}>
+            {t('Site Z')}
+            <DimensionField
+              entityId={activeBuilding}
+              value={activeBuildingObj.z || 0}
+              min={-10000}
+              step={0.5}
+              onCommit={(v) => onMoveBuildingSite && onMoveBuildingSite(activeBuilding, activeBuildingObj.x || 0, v)}
+              style={{ width: 56, padding: '5px 6px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }}
+            />
+            m
+          </label>
+        </div>
+      )}
       <div style={{ ...rowStyle, borderBottom: '1px solid #f3f4f6' }}>
         <button type="button" style={{ ...btnStyle(false), ...itemNoShrink, opacity: canUndo ? 1 : 0.4 }} disabled={!canUndo} onClick={onUndo} title={t('Undo')}>
           <IconUndo /> {t('Undo')}
