@@ -19,7 +19,15 @@
 // there's no second camera system to keep in sync with the first.
 
 export const AERIAL_THETA = Math.PI / 4;
-export const AERIAL_PHI = 0.9;
+// A steep, near-overhead downward angle ("directly above the building" per
+// user feedback -- the previous 0.9 rad/~52° read as an oblique drone shot,
+// not a top-down one) rather than the shallower angle other aerial/dollhouse
+// views in this app use. Kept just shy of 0 (straight down) rather than at
+// it: phi=0 would put sin(phi)=0, collapsing the orbit's horizontal offset
+// to nothing, so the camera would sit motionless for the whole recording
+// instead of visibly circling -- the opposite of what a "full rotation"
+// video needs.
+export const AERIAL_PHI = 0.35;
 // One full 360° turn over this duration -- ~22.5°/s, a slow, calm
 // drone-style circuit rather than a dizzying spin.
 export const AERIAL_ORBIT_MS = 16000;
