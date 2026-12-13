@@ -204,10 +204,9 @@ export const AR = {
   'Failed to load version history': 'فشل تحميل سجل الإصدارات',
   'Video Walkthrough': 'فيديو جولة',
   'Aerial view': 'لقطة من الجو',
-  'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
-    'بيسجّل فيديو أوتوماتيكي لتصميمك — لقطة من الجو، وبعدها جولة غرفة غرفة.',
+  'Records an automatic aerial orbit of your design, circling your building once from above.':
+    'بيسجّل فيديو أوتوماتيكي لتصميمك — دورة كاملة من الجو حوالين البيت.',
   'Start recording': 'ابدأ التسجيل',
-  'Room {n} of {total}': 'غرفة {n} من {total}',
   'Starting…': 'جارٍ البدء…',
   'Save video': 'حفظ الفيديو',
   'Recording failed': 'فشل التسجيل',
@@ -412,10 +411,9 @@ export const T = {
     'Failed to load version history': 'Versionsverlauf konnte nicht geladen werden',
     'Video Walkthrough': 'Video-Rundgang',
     'Aerial view': 'Luftaufnahme',
-    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
-      'Nimmt einen automatischen Rundflug durch Ihren Entwurf auf — eine Luftaufnahme, dann eine Tour Raum für Raum.',
+    'Records an automatic aerial orbit of your design, circling your building once from above.':
+      'Nimmt eine automatische Luftumkreisung Ihres Entwurfs auf — einmal um Ihr Gebäude von oben.',
     'Start recording': 'Aufnahme starten',
-    'Room {n} of {total}': 'Raum {n} von {total}',
     'Starting…': 'Wird gestartet…',
     'Save video': 'Video speichern',
     'Recording failed': 'Aufnahme fehlgeschlagen',
@@ -618,10 +616,9 @@ export const T = {
     'Failed to load version history': 'No se pudo cargar el historial de versiones',
     'Video Walkthrough': 'Video recorrido',
     'Aerial view': 'Vista aérea',
-    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
-      'Grava un recorrido automático de tu diseño — una vista aérea y luego un tour habitación por habitación.',
+    'Records an automatic aerial orbit of your design, circling your building once from above.':
+      'Graba una órbita aérea automática de tu diseño, rodeando tu edificio una vez desde arriba.',
     'Start recording': 'Iniciar grabación',
-    'Room {n} of {total}': 'Habitación {n} de {total}',
     'Starting…': 'Iniciando…',
     'Save video': 'Guardar video',
     'Recording failed': 'Error al grabar',
@@ -824,10 +821,9 @@ export const T = {
     'Failed to load version history': 'Surum gecmisi yuklenemedi',
     'Video Walkthrough': 'Video Tur',
     'Aerial view': 'Havadan gorunum',
-    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
-      'Tasariminizin otomatik bir gecisini kaydeder — once havadan gorunum, sonra oda oda tur.',
+    'Records an automatic aerial orbit of your design, circling your building once from above.':
+      'Tasariminizin otomatik bir hava turunu kaydeder — binanizin etrafinda havadan bir tam tur.',
     'Start recording': 'Kaydi baslat',
-    'Room {n} of {total}': 'Oda {n} / {total}',
     'Starting…': 'Baslatiliyor…',
     'Save video': 'Videoyu kaydet',
     'Recording failed': 'Kayit basarisiz oldu',
@@ -1030,10 +1026,9 @@ export const T = {
     'Failed to load version history': "Échec du chargement de l'historique des versions",
     'Video Walkthrough': 'Visite vidéo',
     'Aerial view': 'Vue aérienne',
-    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
-      'Enregistre un survol automatique de votre conception — une vue aérienne, puis une visite pièce par pièce.',
+    'Records an automatic aerial orbit of your design, circling your building once from above.':
+      'Enregistre une orbite aérienne automatique de votre conception, faisant le tour de votre bâtiment depuis le ciel.',
     'Start recording': "Démarrer l'enregistrement",
-    'Room {n} of {total}': 'Pièce {n} sur {total}',
     'Starting…': 'Démarrage…',
     'Save video': 'Enregistrer la vidéo',
     'Recording failed': "Échec de l'enregistrement",
@@ -1236,10 +1231,9 @@ export const T = {
     'Failed to load version history': 'Impossibile caricare la cronologia delle versioni',
     'Video Walkthrough': 'Video Walkthrough',
     'Aerial view': 'Vista aerea',
-    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
-      'Registra un volo automatico sul tuo progetto — una vista aerea, poi un tour stanza per stanza.',
+    'Records an automatic aerial orbit of your design, circling your building once from above.':
+      "Registra un'orbita aerea automatica del tuo progetto, girando intorno al tuo edificio dall'alto.",
     'Start recording': 'Avvia registrazione',
-    'Room {n} of {total}': 'Stanza {n} di {total}',
     'Starting…': 'Avvio…',
     'Save video': 'Salva video',
     'Recording failed': 'Registrazione non riuscita',
@@ -1442,10 +1436,9 @@ export const T = {
     'Failed to load version history': 'Ne udalos zagruzit istoriyu versiy',
     'Video Walkthrough': 'Video-obkhod',
     'Aerial view': 'Vid s vozdukha',
-    'Records an automatic flythrough of your design — an aerial view, then a tour room by room.':
-      'Zapisyvaet avtomaticheskiy prolet po vashemu proektu — vid s vozdukha, potom obkhod komnata za komnatoy.',
+    'Records an automatic aerial orbit of your design, circling your building once from above.':
+      'Zapisyvaet avtomaticheskiy oblet vashego proekta s vozdukha vokrug zdaniya.',
     'Start recording': 'Nachat zapis',
-    'Room {n} of {total}': 'Komnata {n} iz {total}',
     'Starting…': 'Zapusk…',
     'Save video': 'Sokhranit video',
     'Recording failed': 'Zapis ne udalas',

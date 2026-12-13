@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import * as THREE from 'three';
 import { computeCenter, computeFloorBaseYMap, rebuildGroup } from '../lib/build3d.js';
 import { clamp } from '../lib/planGeometry.js';
-import { computeWalkthroughWaypoints, interpolateOrbit, totalWalkthroughMs } from '../lib/walkthrough.js';
+import { computeAerialOrbitPose, interpolateAerialOrbit, AERIAL_ORBIT_MS } from '../lib/walkthrough.js';
 
 // "Render view" floating room-name labels — plain canvas-texture sprites,
 // same lightweight texture-painting approach materials.js already uses for
@@ -113,8 +113,8 @@ const Viewport3D = forwardRef(function Viewport3D(
         relay.height = s.renderer.domElement.height;
         const relayCtx = relay.getContext('2d');
 
-        const waypoints = computeWalkthroughWaypoints(rooms, wallHeight, floorGap, s.center, s.defaultRadius, s.defaultTargetY);
-        const totalMs = totalWalkthroughMs(waypoints);
+        const pose = computeAerialOrbitPose(s.defaultRadius, s.defaultTargetY);
+        const totalMs = AERIAL_ORBIT_MS;
 
         // video/mp4 tried first, not last: iOS Safari/WKWebView's
         // MediaRecorder reports some webm variants as "supported" (it can
@@ -141,12 +141,11 @@ const Viewport3D = forwardRef(function Viewport3D(
           relayCtx.drawImage(s.renderer.domElement, 0, 0);
         }
 
-        const initialPose = interpolateOrbit(waypoints, 0);
         function snapToInitialPose() {
-          s.orbit.theta = initialPose.theta;
-          s.orbit.phi = initialPose.phi;
-          s.orbit.radius = initialPose.radius;
-          s.orbit.target.set(initialPose.target.x, initialPose.target.y, initialPose.target.z);
+          s.orbit.theta = pose.theta;
+          s.orbit.phi = pose.phi;
+          s.orbit.radius = pose.radius;
+          s.orbit.target.set(pose.target.x, pose.target.y, pose.target.z);
           s.updateCamera();
           renderToRelay();
         }
@@ -207,17 +206,14 @@ const Viewport3D = forwardRef(function Viewport3D(
           if (!walkthroughRef.current.active) return;
           if (walkthroughRef.current.startTime == null) walkthroughRef.current.startTime = now;
           const elapsed = now - walkthroughRef.current.startTime;
-          const result = interpolateOrbit(waypoints, elapsed);
+          const result = interpolateAerialOrbit(pose, elapsed);
           s.orbit.theta = result.theta;
           s.orbit.phi = result.phi;
           s.orbit.radius = result.radius;
           s.orbit.target.set(result.target.x, result.target.y, result.target.z);
           s.updateCamera();
           renderToRelay();
-          if (onProgress) {
-            const wp = waypoints[result.index] || {};
-            onProgress({ kind: wp.kind, roomNumber: wp.roomNumber, roomTotal: wp.roomTotal, elapsedMs: elapsed, totalMs });
-          }
+          if (onProgress) onProgress({ elapsedMs: elapsed, totalMs });
           if (elapsed >= totalMs) { recorder.stop(); return; }
           walkthroughRef.current.raf = requestAnimationFrame(tick);
         }
