@@ -28,9 +28,9 @@ export const AERIAL_THETA = Math.PI / 4;
 // instead of visibly circling -- the opposite of what a "full rotation"
 // video needs.
 export const AERIAL_PHI = 0.35;
-// One full 360° turn over this duration -- ~22.5°/s, a slow, calm
+// One full 360° turn over this duration -- ~24°/s, a slow, calm
 // drone-style circuit rather than a dizzying spin.
-export const AERIAL_ORBIT_MS = 16000;
+export const AERIAL_ORBIT_MS = 15000;
 
 /**
  * @param {number} radius
