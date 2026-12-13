@@ -100,6 +100,11 @@ export function floorLabel(n, t = (s) => s) {
 }
 export const FLOOR_CAP = 12;
 
+// Cap on buildings within one project's site plan — same reasoning as
+// FLOOR_CAP (a generous ceiling for a residential complex, not a real
+// architectural limit).
+export const BUILDING_CAP = 12;
+
 export const WALL_SNAP_TOLERANCE = 0.3; // بالمتر — كافي لالتقاط جدار بسماكة 0.15م بدون ما يلتقط جدار غرفة تانية غلط
 export const OPENING_HIT_TOLERANCE = 0.22; // بالمتر — لالتقاط النقر على علامة باب/نافذة موجودة لتحديدها
 

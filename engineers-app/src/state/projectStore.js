@@ -14,10 +14,16 @@ import { useReducer, useMemo, useCallback, useRef, useState } from 'react';
 // never implicit inside a setter.
 
 let idCounter = 0;
-function nextId(prefix) {
+export function nextId(prefix) {
   idCounter += 1;
   return prefix + '_' + Date.now().toString(36) + '_' + idCounter;
 }
+
+// Legacy (pre-multi-building) projects have no project.buildings array at
+// all — every room/stair/column/wall in them implicitly belongs to this
+// one synthetic building, so filtering/offset code always has an id to
+// resolve a missing `building` field to.
+export const DEFAULT_BUILDING_ID = 'b0';
 
 // Standard "comfortable" ceiling height per common building codes
 // (IBC/IRC's habitable-room minimum is 2.13 m; 2.7 m is the usual
@@ -42,7 +48,7 @@ export function createEmptyProject(name) {
   };
 }
 
-export function createRectRoom({ name, gx, gy, gw, gh, color, floor = 0, room_type = 'other' }) {
+export function createRectRoom({ name, gx, gy, gw, gh, color, floor = 0, building, room_type = 'other' }) {
   return {
     id: nextId('room'),
     name: name || 'Room',
@@ -50,6 +56,7 @@ export function createRectRoom({ name, gx, gy, gw, gh, color, floor = 0, room_ty
     gx, gy, gw, gh,
     color: color || '#cfd6cf',
     floor,
+    building,
     has_roof: true,
     roof_type: 'flat',
     openings: [],
@@ -61,7 +68,7 @@ export function createRectRoom({ name, gx, gy, gw, gh, color, floor = 0, room_ty
 // `points`) even though it's not used to draw the shape itself — build3d.js
 // and planGeometry.js both rely on that bounding box staying accurate for
 // centering/grid math, see lib/build3d.js's roomArea comment.
-export function createPolygonRoom({ name, points, color, floor = 0, room_type = 'other' }) {
+export function createPolygonRoom({ name, points, color, floor = 0, building, room_type = 'other' }) {
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const gx = Math.min(...xs), gy = Math.min(...ys);
@@ -73,6 +80,7 @@ export function createPolygonRoom({ name, points, color, floor = 0, room_type = 
     points, gx, gy, gw, gh,
     color: color || '#cfd6cf',
     floor,
+    building,
     has_roof: true,
     roof_type: 'flat',
     openings: [],
@@ -80,12 +88,12 @@ export function createPolygonRoom({ name, points, color, floor = 0, room_type = 
   };
 }
 
-export function createStair({ floor = 0, x, y, rotation = 0 }) {
-  return { id: nextId('stair'), floor, x, y, rotation };
+export function createStair({ floor = 0, building, x, y, rotation = 0 }) {
+  return { id: nextId('stair'), floor, building, x, y, rotation };
 }
 
-export function createColumn({ floor = 0, x, y }) {
-  return { id: nextId('column'), floor, x, y };
+export function createColumn({ floor = 0, building, x, y }) {
+  return { id: nextId('column'), floor, building, x, y };
 }
 
 // A standalone wall segment — not a room's own edge (those are implicit in
@@ -94,8 +102,8 @@ export function createColumn({ floor = 0, x, y }) {
 // close into a full room, an extension of an existing wall, etc. Carries
 // its own openings array (mirrors a room's `openings`) — doors/windows on
 // a standalone wall aren't tied to any room.
-export function createWall({ x1, y1, x2, y2, floor = 0, color, material, height }) {
-  return { id: nextId('wall'), floor, x1, y1, x2, y2, color, material, height, openings: [] };
+export function createWall({ x1, y1, x2, y2, floor = 0, building, color, material, height }) {
+  return { id: nextId('wall'), floor, building, x1, y1, x2, y2, color, material, height, openings: [] };
 }
 
 function createOpening(kind, wall, edgeIndex, position) {
