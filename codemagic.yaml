@@ -5,7 +5,7 @@ definitions:
 
 workflows:
   ios-release:
-    name: Lamsa iOS — TestFlight / App Store
+    name: Lamsa iOS — TestFlight
     max_build_duration: 60
     integrations:
       # Name of the Apple Developer Portal / App Store Connect API key
@@ -101,7 +101,22 @@ workflows:
       # Fill in app_store_connect under Codemagic's Teams > Integrations,
       # or set these as encrypted environment variables there — never
       # commit an API key to this file.
+      #
+      # submit_to_app_store is deliberately false: this app has no
+      # automatic build trigger (see the Webhooks tab in Codemagic's
+      # dashboard — "No deliveries yet", there's no webhook registered),
+      # so every build here is someone manually clicking "Start new
+      # build". With submit_to_app_store: true that used to mean every
+      # such click shipped a brand-new public App Store version — no
+      # review of what's actually in it, and no real "What's New" text
+      # (there's no release-notes file in this repo either, so Apple's
+      # Version Information just carried forward whatever generic text
+      # was last typed by hand in App Store Connect). A build here is now
+      # always safe: it only reaches TestFlight's internal testers. Flip
+      # this back to true for a specific build only when an actual public
+      # release — reviewed, with real release notes written for it — is
+      # intended.
       app_store_connect:
         auth: integration
         submit_to_testflight: true
-        submit_to_app_store: true
+        submit_to_app_store: false
