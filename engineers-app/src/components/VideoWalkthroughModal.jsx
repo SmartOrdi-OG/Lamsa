@@ -16,7 +16,7 @@ const cardStyle = {
 // states and a progress readout rather than a single "generate" click.
 export default function VideoWalkthroughModal({ onStart, onCancel, onClose, saveOrShareBlob, filenameBase, t }) {
   const [phase, setPhase] = useState('idle'); // idle | recording | done | error
-  const [progress, setProgress] = useState(null); // {kind, roomNumber, roomTotal, elapsedMs, totalMs}
+  const [progress, setProgress] = useState(null); // {elapsedMs, totalMs}
   const [error, setError] = useState(null);
   const [videoUrl, setVideoUrl] = useState(null);
   const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | error
@@ -97,7 +97,7 @@ export default function VideoWalkthroughModal({ onStart, onCancel, onClose, save
       <div style={cardStyle} onClick={(e) => e.stopPropagation()}>
         <h2 style={{ fontSize: 18, fontWeight: 900, marginTop: 0, marginBottom: 6 }}>{t('Video Walkthrough')}</h2>
         <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 16 }}>
-          {t('Records an automatic flythrough of your design — an aerial view, then a tour room by room.')}
+          {t('Records an automatic aerial orbit of your design, circling your building once from above.')}
         </p>
 
         {phase === 'idle' && (
@@ -113,7 +113,7 @@ export default function VideoWalkthroughModal({ onStart, onCancel, onClose, save
         {phase === 'recording' && (
           <div>
             <p style={{ fontSize: 13, color: '#374151', marginBottom: 10 }}>
-              {progress ? roomProgressLabel(progress, t) : t('Starting…')}
+              {progress ? t('Aerial view') : t('Starting…')}
             </p>
             <div style={{ height: 8, borderRadius: 4, background: '#f3f4f6', overflow: 'hidden', marginBottom: 16 }}>
               <div style={{ height: '100%', width: `${pct}%`, background: '#c9a96e', transition: 'width 0.2s linear' }} />
@@ -173,15 +173,4 @@ export default function VideoWalkthroughModal({ onStart, onCancel, onClose, save
       </div>
     </div>
   );
-}
-
-// Each waypoint from walkthrough.js is tagged with its own kind ('aerial'
-// | 'doorway' | 'room') and, for door/room waypoints, its 1-based position
-// out of the true room count — Viewport3D just forwards those tags as-is,
-// so this never has to reverse-engineer a room number from a raw waypoint
-// index (which broke once a door-connected room started producing two
-// waypoints — a doorway pause, then its spin — instead of one).
-function roomProgressLabel(progress, t) {
-  if (progress.kind !== 'room' && progress.kind !== 'doorway') return t('Aerial view');
-  return t('Room {n} of {total}').replace('{n}', String(progress.roomNumber)).replace('{total}', String(progress.roomTotal));
 }
