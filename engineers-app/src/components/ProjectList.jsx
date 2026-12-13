@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import ProjectsHero from './ProjectsHero.jsx';
 
-export default function ProjectList({ projects, canCreate, onOpen, onCreate, onDelete, t }) {
+export default function ProjectList({ projects, canCreate, onOpen, onCreate, onDelete, isRtl, t }) {
   // The animated hero panel is a nice-to-have, not a replacement for the
   // actual project list — on a narrow screen there's no room to spare for
   // a purely decorative half, so it's dropped entirely rather than stacked
@@ -14,13 +14,21 @@ export default function ProjectList({ projects, canCreate, onOpen, onCreate, onD
   }, []);
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'sans-serif' }}>
+    // direction:'ltr' pins the flex row to always lay out its two children
+    // left-to-right physically (hero first = left, project list second =
+    // right) — without this, a plain `display:flex` row flips its visual
+    // order under the app's own `dir="rtl"` (set globally for Arabic),
+    // putting the purely-decorative hero on the right and the actual
+    // project list on the left, the opposite of the intended layout.
+    // direction is reset back to the real page direction on the content
+    // panel below so Arabic text inside it still reads correctly RTL.
+    <div style={{ display: 'flex', minHeight: '100vh', fontFamily: 'sans-serif', direction: 'ltr' }}>
       {!isNarrow && (
         <div style={{ flex: '0 0 38%', maxWidth: 480, borderInlineEnd: '1px solid #e5e7eb' }}>
           <ProjectsHero />
         </div>
       )}
-      <div style={{ flex: 1, minWidth: 0, maxWidth: 760, margin: '0 auto', padding: '40px 24px', width: '100%' }}>
+      <div style={{ flex: 1, minWidth: 0, maxWidth: 760, margin: '0 auto', padding: '40px 24px', width: '100%', direction: isRtl ? 'rtl' : 'ltr' }}>
         <a
           href="/lamsa-bilingual.html"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#6b7280', fontSize: 13, fontWeight: 700, textDecoration: 'none', marginBottom: 16 }}

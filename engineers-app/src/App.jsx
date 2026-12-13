@@ -14,7 +14,7 @@ function hasAccess(entitlement) {
 }
 
 export default function App() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   // 'loading' | 'signin' | 'paywall' | 'list' | 'editor'
   const [view, setView] = useState('loading');
   const [entitlementStatus, setEntitlementStatus] = useState(null);
@@ -165,6 +165,7 @@ export default function App() {
       onOpen={handleOpen}
       onCreate={handleCreate}
       onDelete={handleDelete}
+      isRtl={lang === 'ar'}
       t={t}
     />
   );
