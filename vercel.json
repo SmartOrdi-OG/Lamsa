@@ -11,6 +11,11 @@
       "continue": true
     },
     {
+      "src": "/(manifest\\.json|assets/.*\\.png)",
+      "headers": { "Cache-Control": "no-cache, must-revalidate" },
+      "continue": true
+    },
+    {
       "src": "/(.*\\.html)",
       "dest": "/$1"
     },
