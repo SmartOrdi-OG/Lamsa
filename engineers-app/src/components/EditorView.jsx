@@ -43,14 +43,26 @@ const THUMBNAIL_H = 200;
 // groupDividerStyle below puts a light vertical rule between each logical
 // cluster (view/export/reports/AI/save), so the groups read as groups
 // without needing a background color per section.
-function ActionButton({ icon: Icon, onClick, title, children, prominent }) {
+// compact: icon-only (no visible label) for secondary/less-frequent actions
+// — the full label still appears as a hover tooltip (`title`) and as the
+// accessible name (`aria-label`), it's just not permanently taking up row
+// width. Added after real-device feedback: icon + full label on every
+// button made each one wider than before, so the row wrapped to *more*
+// lines than the plain-text version it replaced, not fewer.
+function ActionButton({ icon: Icon, onClick, title, children, prominent, compact }) {
+  const label = typeof children === 'string' ? children : null;
+  // compact drops the visible label, so the tooltip has to carry it —
+  // combined with any extra explanatory `title` (e.g. the photoreal
+  // button's credit-cost note) rather than letting one override the other.
+  const tooltip = compact ? [label, title].filter(Boolean).join(' — ') : title;
   return (
     <button
       type="button"
       onClick={onClick}
-      title={title}
+      title={tooltip}
+      aria-label={compact ? label : undefined}
       style={{
-        display: 'flex', alignItems: 'center', gap: 6, padding: '8px 13px', borderRadius: 8,
+        display: 'flex', alignItems: 'center', gap: 6, padding: compact ? '8px 10px' : '8px 13px', borderRadius: 8,
         border: prominent ? 'none' : '1px solid #d1d5db',
         background: prominent ? '#c9a96e' : '#fff',
         color: prominent ? '#1b1e22' : '#374151',
@@ -58,7 +70,7 @@ function ActionButton({ icon: Icon, onClick, title, children, prominent }) {
       }}
     >
       {Icon && <Icon />}
-      {children}
+      {!compact && children}
     </button>
   );
 }
@@ -369,28 +381,34 @@ export default function EditorView({
 
           <div style={groupDividerStyle} />
 
-          {/* Reports group */}
-          <ActionButton icon={IconClipboardList} onClick={() => setShowSchedule(true)}>{t('Door & Window Schedule')}</ActionButton>
+          {/* Reports group — Design Check stays labeled (most-used of the
+              three); Schedule/Estimate go icon-only (see ActionButton's
+              compact prop) since icon+full-label on every button made the
+              row wrap to *more* lines than the plain-text version it
+              replaced, per real-device feedback. */}
+          <ActionButton compact icon={IconClipboardList} onClick={() => setShowSchedule(true)}>{t('Door & Window Schedule')}</ActionButton>
           <ActionButton icon={IconShieldCheck} onClick={() => setShowClashReport(true)}>{t('Design Check')}</ActionButton>
-          <ActionButton icon={IconCalculator} onClick={() => setShowStructural(true)}>{t('Structural Estimate')}</ActionButton>
+          <ActionButton compact icon={IconCalculator} onClick={() => setShowStructural(true)}>{t('Structural Estimate')}</ActionButton>
 
           <div style={groupDividerStyle} />
 
-          {/* AI & collaboration group */}
+          {/* AI & collaboration group — Share stays labeled (most-used of
+              the four); the others go icon-only, same reasoning as above. */}
           <ActionButton
+            compact
             icon={IconSparkles}
             onClick={handleOpenPhotoReal}
             title={t('Optional — uses 1 credit from your weekly/monthly plan')}
           >
             {t('Generate realistic image')}
           </ActionButton>
-          <ActionButton icon={IconVideo} onClick={handleOpenWalkthrough}>{t('Video Walkthrough')}</ActionButton>
+          <ActionButton compact icon={IconVideo} onClick={handleOpenWalkthrough}>{t('Video Walkthrough')}</ActionButton>
           {isOwner && (
             <ActionButton icon={IconShare} onClick={() => setShowShare(true)}>
               {t('Share')}{collaborators.length > 0 ? ` (${collaborators.length})` : ''}
             </ActionButton>
           )}
-          <ActionButton icon={IconHistory} onClick={() => setShowVersionHistory(true)}>{t('Version History')}</ActionButton>
+          <ActionButton compact icon={IconHistory} onClick={() => setShowVersionHistory(true)}>{t('Version History')}</ActionButton>
 
           <div style={groupDividerStyle} />
 
