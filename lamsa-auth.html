@@ -1175,13 +1175,14 @@
   }
 
   // Google's own JS SDK refuses to run inside an embedded WebView (exactly
-  // what the Capacitor iOS app is), and no native Google plugin is wired up
-  // — so Google stays hidden in-app. Apple is different: inside the app,
-  // handleAppleButtonClick() below routes to the native AuthenticationServices
-  // plugin (window.LamsaAppleSignIn) instead of the web AppleID JS SDK, so
-  // the Apple button and the "or" divider both stay visible there.
+  // what the Capacitor iOS app is), so in-app Google goes through the native
+  // GoogleSignIn SDK instead (window.LamsaGoogleSignIn, from
+  // js/capacitor-iap-bridge.js). App builds from before that plugin was
+  // added don't have it, so Google stays hidden there. Apple likewise routes
+  // to the native AuthenticationServices plugin (window.LamsaAppleSignIn).
   function hideSocialLoginInApp() {
     if (!window.isCapacitorApp) return;
+    if (nativeGoogleAvailable()) return;
     var google = document.getElementById('googleSignInBtn');
     if (google) google.style.display = 'none';
     if (google && google.nextElementSibling) google.nextElementSibling.style.display = 'none'; // #gsiButtonContainer
@@ -1193,6 +1194,20 @@
   // server has no Client ID configured yet, the button falls back to the
   // "coming soon" toast instead of silently failing.
   var googleSignInReady = false;
+  var googleClientIdForApp = null;
+
+  function nativeGoogleAvailable() {
+    return !!(window.isCapacitorApp && window.LamsaGoogleSignIn && window.LamsaGoogleSignIn.isAvailable());
+  }
+
+  // In-app: only the Client ID is needed — it's handed to the native SDK
+  // as its serverClientID when the button is tapped.
+  if (window.isCapacitorApp) {
+    fetch('/api/me?view=config', { credentials: 'include' })
+      .then(function(r) { return r.json(); })
+      .then(function(cfg) { googleClientIdForApp = (cfg && cfg.googleClientId) || null; })
+      .catch(function(err) { console.error('[auth] config fetch failed:', err); });
+  }
   // Skipped entirely inside the Capacitor iOS app shell (see
   // hideSocialLoginInApp()) — Google's GIS SDK refuses to run in that
   // embedded WebView anyway, so there's no point initializing it.
@@ -1222,6 +1237,18 @@
   }
 
   function handleGoogleButtonClick() {
+    if (window.isCapacitorApp) {
+      if (!nativeGoogleAvailable() || !googleClientIdForApp) { handleSocialComingSoon('Google'); return; }
+      window.LamsaGoogleSignIn.signIn(googleClientIdForApp).then(function(result) {
+        if (result.cancelled) return;
+        if (!result.ok) { showToast(result.error || 'Google sign-in failed'); return; }
+        handleGoogleCredentialResponse({ credential: result.idToken });
+      }).catch(function(error) {
+        console.error('[google-signin] native sign-in failed:', error);
+        showToast('Google sign-in failed');
+      });
+      return;
+    }
     var realBtn = googleSignInReady && document.querySelector('#gsiButtonContainer div[role="button"]');
     if (realBtn) { realBtn.click(); return; }
     handleSocialComingSoon('Google');
