@@ -15,6 +15,7 @@
     "@capacitor/filesystem": "^8.1.6",
     "@capacitor/ios": "^8.6.2",
     "@capawesome/capacitor-apple-sign-in": "^0.1.5",
+    "@capawesome/capacitor-google-sign-in": "^0.1.4",
     "@revenuecat/purchases-capacitor": "^14.1.2",
     "lamsa-media-plugin": "file:../lamsa-media-plugin"
   },

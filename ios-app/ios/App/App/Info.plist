@@ -74,5 +74,16 @@
 	<string>Lamsa needs permission to save your generated designs to your photo library.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>GIDClientID</key>
+	<string>681321992526-e0ks8bl264vs9tthpiuq5ekk6n9r1i3n.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.681321992526-e0ks8bl264vs9tthpiuq5ekk6n9r1i3n</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
