@@ -8,7 +8,8 @@ import { Purchases } from '@revenuecat/purchases-capacitor';
 import { InAppReview } from '@capacitor-community/in-app-review';
 import { AppleSignIn, SignInScope } from '@capawesome/capacitor-apple-sign-in';
 import { Filesystem, Directory } from '@capacitor/filesystem';
-import { registerPlugin } from '@capacitor/core';
+import { GoogleSignIn, ErrorCode as GoogleErrorCode } from '@capawesome/capacitor-google-sign-in';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 
 // lamsa-media-plugin (../../lamsa-media-plugin) has no JS of its own to
 // import — it's a native-only local Capacitor plugin (see its own
@@ -146,6 +147,37 @@ async function appleSignIn() {
   }
 }
 
+// Google's own web SDK refuses to run inside this app's WKWebView, so the
+// login page uses the native GoogleSignIn SDK here instead. Only app builds
+// that include the plugin (and a GIDClientID in Info.plist) can use it —
+// isAvailable() lets the page keep the Google button hidden on older
+// builds instead of showing one that can't work. clientId is the WEB
+// client ID (GOOGLE_CLIENT_ID, from /api/me?view=config): the native SDK
+// passes it as serverClientID, so the ID token it returns is issued for
+// that same audience the backend already verifies.
+let googleInitializedFor = null;
+
+function googleIsAvailable() {
+  return !!window.isCapacitorApp && Capacitor.isPluginAvailable('GoogleSignIn');
+}
+
+async function googleSignIn(clientId) {
+  if (!googleIsAvailable()) return { ok: false, error: 'Not available in this app version' };
+  if (!clientId) return { ok: false, error: 'Google sign-in is not configured' };
+  try {
+    if (googleInitializedFor !== clientId) {
+      await GoogleSignIn.initialize({ clientId });
+      googleInitializedFor = clientId;
+    }
+    const result = await GoogleSignIn.signIn();
+    if (!result || !result.idToken) return { ok: false, error: 'Google sign-in failed — please try again' };
+    return { ok: true, idToken: result.idToken };
+  } catch (err) {
+    if (err && err.code === GoogleErrorCode.SignInCanceled) return { ok: false, cancelled: true };
+    return { ok: false, error: (err && err.message) || 'Google sign-in failed' };
+  }
+}
+
 // Saves a video Blob directly into the iOS Photos library — built for the
 // Engineers video-walkthrough feature, whose generic navigator.share()
 // save path (the same one every other export on the site already uses)
@@ -182,4 +214,5 @@ async function saveVideo(blob, filename) {
 
 window.LamsaIAP = { init, purchase, restorePurchases, requestReview };
 window.LamsaAppleSignIn = { signIn: appleSignIn };
+window.LamsaGoogleSignIn = { isAvailable: googleIsAvailable, signIn: googleSignIn };
 window.LamsaMedia = { saveVideo };

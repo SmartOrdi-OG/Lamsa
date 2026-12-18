@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Bundles @revenuecat/purchases-capacitor, @capacitor-community/in-app-review, @capawesome/capacitor-apple-sign-in, @capacitor/filesystem, and the local lamsa-media-plugin into window.LamsaIAP/window.LamsaAppleSignIn/window.LamsaMedia globals for Lamsa's otherwise unbundled static pages to call from inside the Capacitor iOS app. Built locally/in CI; the output is committed to ../js/capacitor-iap-bridge.js. This sub-project's package.json is intentionally never the Vercel project's root, so it's never auto-built by Vercel.",
+  "description": "Bundles @revenuecat/purchases-capacitor, @capacitor-community/in-app-review, @capawesome/capacitor-apple-sign-in, @capawesome/capacitor-google-sign-in, @capacitor/filesystem, and the local lamsa-media-plugin into window.LamsaIAP/window.LamsaAppleSignIn/window.LamsaGoogleSignIn/window.LamsaMedia globals for Lamsa's otherwise unbundled static pages to call from inside the Capacitor iOS app. Built locally/in CI; the output is committed to ../js/capacitor-iap-bridge.js. This sub-project's package.json is intentionally never the Vercel project's root, so it's never auto-built by Vercel.",
   "scripts": {
     "build": "vite build"
   },
@@ -12,6 +12,7 @@
     "@capacitor/core": "^8.6.2",
     "@capacitor/filesystem": "8.1.6",
     "@capawesome/capacitor-apple-sign-in": "^0.1.5",
+    "@capawesome/capacitor-google-sign-in": "^0.1.4",
     "@revenuecat/purchases-capacitor": "^14.1.2",
     "lamsa-media-plugin": "file:../lamsa-media-plugin"
   },

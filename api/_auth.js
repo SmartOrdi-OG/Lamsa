@@ -119,7 +119,10 @@ export async function createUser({ username, email, password, country }) {
 export async function verifyGoogleIdToken(idToken) {
   const { payload } = await jwtVerify(idToken, googleJWKS, {
     issuer: ['https://accounts.google.com', 'accounts.google.com'],
-    audience: process.env.GOOGLE_CLIENT_ID
+    // The iOS app's native Google SDK is configured with the web client as
+    // its serverClientID, so its tokens normally carry GOOGLE_CLIENT_ID too;
+    // GOOGLE_IOS_CLIENT_ID (optional) is accepted as a fallback audience.
+    audience: [process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_IOS_CLIENT_ID].filter(Boolean)
   });
   if (!payload.email || payload.email_verified !== true) {
     throw new Error('Google account has no verified email');
