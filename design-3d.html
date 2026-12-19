@@ -6092,10 +6092,10 @@
   // ═══════════════════════════════════════════════
   // OPTIONAL AI PHOTOREAL RENDER (1 credit) — everything above this is the
   // free, real-time 3D view; this turns the current room+furniture into a
-  // photorealistic "miniature dollhouse model" photo via a depth-conditioned
-  // Flux→Nano pipeline (depth_mode: true below — see FLUX_DEPTH_SUBMIT_URL
-  // in api/generate.js), submitting the 3D canvas's own screenshot as the
-  // depth source instead of a user-uploaded photo edited directly.
+  // photorealistic full-size room photo via a depth-conditioned Flux→Nano
+  // pipeline (depth_mode: true below — see FLUX_DEPTH_SUBMIT_URL in
+  // api/generate.js), submitting the 3D canvas's own screenshot as the depth
+  // source instead of a user-uploaded photo edited directly.
   // ═══════════════════════════════════════════════
   var D3D_PR_POLL_INTERVAL_MS = 3000;
   var D3D_PR_POLL_TIMEOUT_MS = 2 * 60 * 1000;
@@ -6109,14 +6109,25 @@
   // about "don't change anything". That frees this prompt to ask for a fully
   // reimagined, genuinely photoreal material/lighting pass instead of a
   // polish-the-same-pixels pass.
+  //
+  // The live editing view is always an open-corner cutaway with no ceiling
+  // (so the user can see and edit inside it) — this used to be leaned into
+  // explicitly ("a miniature dollhouse model... viewed from outside through
+  // its open front") to match what the depth map honestly shows. A user
+  // report asked for a real full-size room instead, so the prompt now asks
+  // the model to complete the missing ceiling/walls into a believable
+  // enclosed room rather than keeping the cutaway framing — first attempt,
+  // worth checking the result since the depth map still has no data at all
+  // for those invented surfaces.
   var D3D_PHOTOREAL_PROMPT =
-    'A professional, photorealistic product photograph of a miniature architectural dollhouse model — a real physical scale miniature built by hand, photographed like a high-end diorama/product shot with soft studio lighting.\n\n' +
+    'A professional, photorealistic interior photograph of this exact room, as if it were a real, full-size, newly built and freshly finished room — like a real estate listing photo. This is NOT a miniature, dollhouse, toy, or scale model of any kind.\n\n' +
     'The depth map defines the exact room shape, wall positions, camera angle, and the exact position, size and orientation of every piece of furniture — follow it precisely. Do not add, remove, or relocate any architectural element or furniture piece, and do not add any windows, doors, skylights, or other openings beyond what is already there — every other wall surface must stay fully solid, even where a picture frame, decorative panel, or piece of furniture on that wall might look superficially window-like.\n\n' +
-    'Fully reimagine every material as genuinely real and tactile: real wood grain, real woven fabric, real metal and glass reflections, real stone/tile texture with natural imperfections. Add soft, warm, professional studio lighting with realistic soft shadows and subtle ambient occlusion in corners and under furniture. Render the walls and ceiling as smooth, clean, freshly painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn.\n\n' +
-    'The result must still clearly read as a small-scale miniature model/diorama, viewed from outside through its open front — not a full-size real room.';
+    'The depth map only has data for the floor and the walls that are actually modeled — it has no data for a ceiling and may be missing one or two far walls (the source is an open cutaway used for editing). Naturally complete the room into a believable, fully enclosed interior: add a matching ceiling and extend any missing wall with the same materials/colors as the walls that ARE defined, so the final photo reads as one real, complete room — never leave any part of it looking open, cut away, or like a stage set.\n\n' +
+    'Fully reimagine every material as genuinely real and tactile: real wood grain, real woven fabric, real metal and glass reflections, real stone/tile texture with natural imperfections. Add realistic, professional interior-photography lighting with soft natural shadows and subtle ambient occlusion in corners and under furniture. Render the walls and ceiling as smooth, clean, freshly painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn.\n\n' +
+    'The result must read as a real, full-size, livable room — never a miniature, dollhouse, toy, or scale model of any kind.';
 
   var D3D_PHOTOREAL_REFINE_PROMPT =
-    'This photo already shows a photorealistic miniature dollhouse model render. Your ONLY task is to further enhance photorealism, material detail, and lighting quality. The walls and ceiling must look like smooth, clean, polished painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn. Do NOT change the room layout, camera angle, furniture positions, or overall composition in any way — this is a quality-enhancement pass only.';
+    'This photo already shows a photorealistic full-size room render — a real, complete, livable room, never a miniature, dollhouse, toy, or scale model. Your ONLY task is to further enhance photorealism, material detail, and lighting quality. The walls and ceiling must look like smooth, clean, polished painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn. Do NOT change the room layout, camera angle, furniture positions, or overall composition in any way — this is a quality-enhancement pass only.';
 
   // The flat 3D floor texture doesn't always read clearly enough as the
   // user's chosen material for the image model to infer it on its own, so
