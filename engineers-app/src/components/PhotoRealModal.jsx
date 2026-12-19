@@ -1,18 +1,27 @@
 import { useEffect, useState } from 'react';
 
-// Same two-stage Flux -> Nano Banana Pro pipeline every other Lamsa tool
-// uses (see design-3d.html's "Generate photoreal" feature), fed the
-// Engineers 3D viewport's own screenshot instead of a user photo. Costs
-// the regular 1 generation credit — this is intentionally NOT part of the
-// Engineers subscription, it's optional and billed through the same
+// Depth-conditioned Flux -> Nano Banana Pro pipeline (see FLUX_DEPTH_SUBMIT_URL
+// / depth_mode in api/generate.js — the same fix design-3d.html's "Generate
+// photoreal" feature already uses), fed the Engineers 3D viewport's own
+// screenshot as the depth source instead of a user photo edited directly.
+// Earlier this used plain img2img (Flux Kontext, low `strength`) with a
+// prompt begging the model not to change anything structural — in practice
+// it still drifted (confirmed: a real render came back with the windows and
+// door deleted, a table and wall art added, and the bed replaced by wood
+// blocks). Depth-conditioned generation locks room shape, wall positions,
+// door/window placement and furniture layout to a depth map computed from
+// the screenshot, not to prompt-following, so the prompt is free to ask for
+// a fully reimagined material/lighting pass with no structural drift risk.
+// Costs the regular 1 generation credit — this is intentionally NOT part of
+// the Engineers subscription, it's optional and billed through the same
 // shared credits system as the rest of the app.
 const POLL_INTERVAL_MS = 3000;
 const POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
 const PHOTOREAL_PROMPT =
-  'Transform this 3D render of an architectural floor plan into a professional, photorealistic architectural visualization of the exact same building, as if it were newly built and freshly finished.\n\n' +
-  'CRITICAL — do not change anything structural: keep the exact same room layout, wall positions, door and window placement, staircases, columns, number of floors, and camera angle. Do not add, remove, move, or resize any structural element.\n\n' +
-  'Only improve: make every material look real and tactile — clean new brick or painted walls, fresh paint, new wood, stone, metal and glass. Add realistic, professional architectural-visualization lighting with soft natural shadows, and photorealistic rendering quality, like a real estate marketing render.\n\n' +
+  'A professional, photorealistic architectural visualization of this exact building, as if it were newly built and freshly finished — like a real estate marketing render.\n\n' +
+  'The depth map defines the exact room layout, wall positions, door and window placement, staircases, columns, and number of floors, and the exact camera angle — follow it precisely. Do not add, remove, relocate, or resize any architectural element or piece of furniture.\n\n' +
+  'Fully reimagine every material as genuinely real and tactile: clean new brick or painted walls, fresh paint, real wood grain, stone, metal and glass. Add realistic, professional architectural-visualization lighting with soft natural shadows, and photorealistic rendering quality.\n\n' +
   'Do NOT make it look old, abandoned, weathered, cracked, mossy, or decayed — this is a brand-new construction, not a ruin.';
 
 // Apple product ids for the credits plans — must match APPLE_IAP_PLANS in api/_stripe.js.
@@ -125,7 +134,7 @@ export default function PhotoRealModal({ captureImage, onClose, t }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ prompt: PHOTOREAL_PROMPT, image_url: uploadRes.data.url, num_images: 1, guidance_scale: 6.5, strength: 0.45 })
+          body: JSON.stringify({ prompt: PHOTOREAL_PROMPT, image_url: uploadRes.data.url, num_images: 1, guidance_scale: 6.5, depth_mode: true })
         });
         if (cancelled) return;
         if (genRes.status === 401) {
