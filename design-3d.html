@@ -6176,12 +6176,31 @@
     return phrase ? ('\n\nThe furniture\'s primary upholstery/finish color is ' + phrase + ' — keep the furniture in exactly this color family, not any other color.') : '';
   }
 
+  // Ground truth, not a guess: fpItems (see "wall: 'N'|'S'|'E'|'W', t: 0..1,
+  // type: 'door'|'window'" above) is the exact list of openings the user
+  // placed in the "Windows & Doors" step. Telling the model the real
+  // count/type directly sidesteps an ambiguity no vision check can fully
+  // resolve: a round window and a round mirror look identical once
+  // flattened into a flat-shaded CG screenshot (confirmed by a real user
+  // report -- a round window came back rendered as a wall mirror).
+  function d3dFpItemsNote() {
+    var windowCount = fpItems.filter(function(item) { return item.type === 'window'; }).length;
+    var doorCount = fpItems.filter(function(item) { return item.type === 'door'; }).length;
+    if (!windowCount && !doorCount) {
+      return '\n\nGround truth from the room\'s actual design data: this room has NO windows and NO doors. Every wall must render as fully solid, with no glass and no openings anywhere -- even a round or rectangular wall-mounted shape that might look window-like (a mirror, clock, picture, or decorative panel) must be rendered as solid décor, never as glass or an opening.';
+    }
+    var windowStyleText = d3dSelectedText('d3dWindowStyleChips');
+    return '\n\nGround truth from the room\'s actual design data: this room has exactly ' + windowCount + ' window(s)' +
+      (windowCount && windowStyleText ? ' (style: ' + windowStyleText + ')' : '') +
+      ' and exactly ' + doorCount + ' door(s) -- these are the ONLY openings that exist, nothing more. Any other round or rectangular wall-mounted shape (a mirror, clock, picture, or decorative panel) is solid décor, not glass or an opening, and must be rendered as such -- do not mistake it for a window, and do not add any further windows or doors beyond this exact count.';
+  }
+
   function d3dBuildPhotoRealPrompt() {
-    return D3D_PHOTOREAL_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote();
+    return D3D_PHOTOREAL_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote() + d3dFpItemsNote();
   }
 
   function d3dBuildPhotoRealRefinePrompt() {
-    return D3D_PHOTOREAL_REFINE_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote();
+    return D3D_PHOTOREAL_REFINE_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote() + d3dFpItemsNote();
   }
 
   function d3dFetchJson(url, options) {
