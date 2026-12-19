@@ -413,7 +413,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'FAL_API_KEY not configured' });
   }
 
-  const { prompt, image_url, num_images = 1, guidance_scale = 3.5, aspect_ratio, strength, refine_token, reference_image_url, depth_mode } = req.body;
+  const { prompt, image_url, num_images = 1, guidance_scale = 3.5, aspect_ratio, strength, refine_token, reference_image_url, depth_mode, nano_only } = req.body;
   // '16:9' only makes sense as a default for the photo-less (planner-only)
   // path — forcing it onto an actual image edit was making Flux Kontext Pro
   // reframe the source photo into a different aspect ratio than it was
@@ -479,6 +479,51 @@ export default async function handler(req, res) {
     } catch (err) {
       console.error('[api/generate] style-reference submit failed:', err.message);
       await logError('generate:style-reference', err.message, err.stack);
+      try {
+        await addCredits(normalizedEmail, 1);
+      } catch (refundErr) {
+        console.error('[api/generate] refund failed for', normalizedEmail, '-', refundErr.message);
+      }
+      return res.status(502).json({ error: err.message });
+    }
+  }
+
+  // === SINGLE-STAGE NANO (design3d's "AI Photoreal Render" only) ===
+  // Goes straight to Nano Banana Pro on the one source screenshot — no Flux
+  // pass first, and critically no `strength` cap and no depth map. Flux
+  // Kontext img2img edits the source pixels directly, so a conservative
+  // `strength` is the only thing stopping it from redrawing the flat-shaded
+  // 3D screenshot (capping how photoreal the result can ever look); the
+  // depth-conditioned path (depth_mode above) fixes that by generating from
+  // scratch, but locks the output's camera angle to the source screenshot's
+  // own angle, which a user explicitly asked to no longer be stuck with.
+  // This is the same fully-freeform single Nano call the style-reference
+  // stage above already relies on for its own realism — just without a
+  // second style-reference image to blend in, since there isn't one here.
+  // Geometry (room shape, openings, furniture) is locked by strong prompt
+  // wording and the frontend's own ground-truth fpItems note instead.
+  if (nano_only) {
+    if (!image_url) return res.status(400).json({ error: 'image_url is required' });
+
+    await ensureWelcomeCredit(normalizedEmail);
+
+    const newBalance = await deductCredit(normalizedEmail);
+    if (newBalance === null) {
+      console.log('[api/generate] blocked - no credits remaining for', normalizedEmail);
+      return res.status(402).json({ error: 'No credits remaining', code: 'no_credits' });
+    }
+    console.log('[api/generate] deducted 1 credit from', normalizedEmail, '(nano-only) - remaining:', newBalance);
+
+    const nanoBody = buildNanoBody({ prompt, image_url, count: 1 });
+    console.log('[api/generate] nano-only stage — submitting to nano-banana-pro:', JSON.stringify(nanoBody));
+
+    try {
+      const request_id = await submitToFal(FAL_API_KEY, NANO_SUBMIT_URL, nanoBody);
+      await incrementGenerationCount();
+      return res.status(200).json({ requests: [{ model: 'nano', request_id }] });
+    } catch (err) {
+      console.error('[api/generate] nano-only submit failed:', err.message);
+      await logError('generate:nano-only', err.message, err.stack);
       try {
         await addCredits(normalizedEmail, 1);
       } catch (refundErr) {
