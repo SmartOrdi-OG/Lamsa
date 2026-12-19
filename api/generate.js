@@ -187,11 +187,17 @@ async function describeRoomGeometry(imageUrl) {
   return response.parsed_output || null;
 }
 
-function geometryLockNote(geo) {
+// againstStyleReference: true for the style-transfer caller below, which
+// hands the model a SECOND (style reference) image it must not let leak
+// into the output room's geometry; the depth_mode caller has no second
+// image, so it leaves this off.
+function geometryLockNote(geo, { againstStyleReference = false } = {}) {
   if (!geo) return '';
-  return '\n\nThe FIRST image\'s actual fixed geometry, confirmed by careful inspection -- your output must match this exactly, regardless of anything the SECOND (style reference) image shows: ' +
+  return `\n\nThe${againstStyleReference ? ' FIRST image\'s' : ''} actual fixed geometry, confirmed by careful inspection -- your output must match this exactly` +
+    (againstStyleReference ? ', regardless of anything the SECOND (style reference) image shows' : '') + ': ' +
     `Windows: ${geo.windows}. Doors: ${geo.doors}. Room shape/proportions: ${geo.room_shape}. Room size: ${geo.room_scale}.` +
     (geo.fixed_features ? ` Fixed built-in features: ${geo.fixed_features}.` : '') +
+    ' Any wall surface not specifically described above as a window or door opening must remain fully solid -- do not add any windows, doors, skylights, glass panels, or other openings anywhere else, even if something on that wall (a picture frame, a decorative panel, a piece of furniture) might look superficially window-like. If no windows are listed above, the finished image must contain zero windows; if exactly one door is listed, the finished image must contain that one door and no others.' +
     ' Do NOT make the room look larger, more spacious, taller, or roomier than this -- a small/cramped room must stay small and cramped in your output, just restyled. New furniture must be sized to still fit exactly as snugly (or as spaciously) as the original furniture did.';
 }
 
@@ -457,7 +463,7 @@ export default async function handler(req, res) {
     // blocking a generation the user already paid for.
     let geometryNote = '';
     try {
-      geometryNote = geometryLockNote(await describeRoomGeometry(image_url));
+      geometryNote = geometryLockNote(await describeRoomGeometry(image_url), { againstStyleReference: true });
     } catch (err) {
       console.error('[api/generate] room geometry description failed (continuing without it):', err.message);
     }

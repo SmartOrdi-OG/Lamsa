@@ -9,9 +9,12 @@ import { useEffect, useState } from 'react';
 // it still drifted (confirmed: a real render came back with the windows and
 // door deleted, a table and wall art added, and the bed replaced by wood
 // blocks). Depth-conditioned generation locks room shape, wall positions,
-// door/window placement and furniture layout to a depth map computed from
-// the screenshot, not to prompt-following, so the prompt is free to ask for
-// a fully reimagined material/lighting pass with no structural drift risk.
+// and furniture layout to a depth map computed from the screenshot — but a
+// window/door drawn flush with its wall has no real depth discontinuity, so
+// the depth map alone doesn't lock those; api/generate.js's depth_mode
+// branch covers that gap with a text geometry checklist (describeRoomGeometry
+// / geometryLockNote), and the prompt below adds an explicit "no extra
+// windows/doors" instruction as a second line of defense.
 // Costs the regular 1 generation credit — this is intentionally NOT part of
 // the Engineers subscription, it's optional and billed through the same
 // shared credits system as the rest of the app.
@@ -20,7 +23,7 @@ const POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
 const PHOTOREAL_PROMPT =
   'A professional, photorealistic architectural visualization of this exact building, as if it were newly built and freshly finished — like a real estate marketing render.\n\n' +
-  'The depth map defines the exact room layout, wall positions, door and window placement, staircases, columns, and number of floors, and the exact camera angle — follow it precisely. Do not add, remove, relocate, or resize any architectural element or piece of furniture.\n\n' +
+  'The depth map defines the exact room layout, wall positions, door and window placement, staircases, columns, and number of floors, and the exact camera angle — follow it precisely. Do not add, remove, relocate, or resize any architectural element or piece of furniture, and do not add any windows, doors, skylights, or other openings beyond what is already there — every other wall surface must stay fully solid, even where a picture frame, decorative panel, or piece of furniture on that wall might look superficially window-like.\n\n' +
   'Fully reimagine every material as genuinely real and tactile: clean new brick or painted walls, fresh paint, real wood grain, stone, metal and glass. Add realistic, professional architectural-visualization lighting with soft natural shadows, and photorealistic rendering quality.\n\n' +
   'Do NOT make it look old, abandoned, weathered, cracked, mossy, or decayed — this is a brand-new construction, not a ruin.';
 
