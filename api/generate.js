@@ -546,8 +546,27 @@ export default async function handler(req, res) {
   // above) swaps the submit target/body shape; every other tool's call keeps
   // going through Kontext exactly as before.
   const submitUrl = depth_mode ? FLUX_DEPTH_SUBMIT_URL : FLUX_SUBMIT_URL;
+
+  // The depth map locks room shape and solid-object volumes (walls,
+  // furniture) well, but a window or door drawn flush with its wall in a
+  // flat-shaded 3D screenshot has no real depth discontinuity from the wall
+  // around it — the depth map simply doesn't "see" it, so depth_mode alone
+  // can still come back with windows/doors dropped and new furniture
+  // invented in their place (confirmed by a real user report). Same fix as
+  // the style-reference stage above: have Claude describe the screenshot's
+  // actual window/door count and position in words, and fold that into the
+  // prompt as an explicit checklist the depth map can't provide on its own.
+  let effectivePrompt = prompt;
+  if (depth_mode) {
+    try {
+      effectivePrompt = prompt + geometryLockNote(await describeRoomGeometry(image_url));
+    } catch (err) {
+      console.error('[api/generate] room geometry description failed for depth_mode (continuing without it):', err.message);
+    }
+  }
+
   const fluxBody = depth_mode
-    ? buildDepthBody({ prompt, control_image_url: image_url, count, guidance_scale })
+    ? buildDepthBody({ prompt: effectivePrompt, control_image_url: image_url, count, guidance_scale })
     : buildFluxBody({ prompt, image_url, count, guidance_scale, aspect_ratio: effectiveAspectRatio, strength });
   console.log('[api/generate] submitting to', depth_mode ? 'flux-depth' : 'flux', ':', JSON.stringify(fluxBody));
 
