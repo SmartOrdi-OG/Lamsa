@@ -6110,19 +6110,21 @@
   // reimagined, genuinely photoreal material/lighting pass instead of a
   // polish-the-same-pixels pass.
   //
-  // The live editing view is always an open-corner cutaway with no ceiling
-  // (so the user can see and edit inside it) — this used to be leaned into
-  // explicitly ("a miniature dollhouse model... viewed from outside through
-  // its open front") to match what the depth map honestly shows. A user
-  // report asked for a real full-size room instead, so the prompt now asks
-  // the model to complete the missing ceiling/walls into a believable
-  // enclosed room rather than keeping the cutaway framing — first attempt,
-  // worth checking the result since the depth map still has no data at all
-  // for those invented surfaces.
+  // The live editing view is an oblique isometric "dollhouse" camera with no
+  // ceiling (so the user can see and edit inside the room) — the prompt
+  // used to lean into that honestly ("a miniature dollhouse model...
+  // viewed from outside through its open front") to match what that
+  // screenshot showed. A user asked for a real full-size room instead, like
+  // a normal frontal real-estate photo — d3dCaptureFrontalFrame() above now
+  // captures a proper frontal, eye-level shot with all four walls visible
+  // instead of the oblique two-wall dollhouse view, so this prompt only
+  // needs to ask the model to invent a believable ceiling (there's no
+  // ceiling mesh in the scene at all, in any camera mode) rather than also
+  // asking it to guess at missing wall geometry.
   var D3D_PHOTOREAL_PROMPT =
     'A professional, photorealistic interior photograph of this exact room, as if it were a real, full-size, newly built and freshly finished room — like a real estate listing photo. This is NOT a miniature, dollhouse, toy, or scale model of any kind.\n\n' +
     'The depth map defines the exact room shape, wall positions, camera angle, and the exact position, size and orientation of every piece of furniture — follow it precisely. Do not add, remove, or relocate any architectural element or furniture piece, and do not add any windows, doors, skylights, or other openings beyond what is already there — every other wall surface must stay fully solid, even where a picture frame, decorative panel, or piece of furniture on that wall might look superficially window-like.\n\n' +
-    'The depth map only has data for the floor and the walls that are actually modeled — it has no data for a ceiling and may be missing one or two far walls (the source is an open cutaway used for editing). Naturally complete the room into a believable, fully enclosed interior: add a matching ceiling and extend any missing wall with the same materials/colors as the walls that ARE defined, so the final photo reads as one real, complete room — never leave any part of it looking open, cut away, or like a stage set.\n\n' +
+    'The depth map has no data at all for a ceiling (there is none in the source). Naturally add a matching, believable ceiling — smooth, clean, freshly painted — so the final photo reads as one real, complete, fully enclosed room, never left open at the top or looking like a stage set.\n\n' +
     'Fully reimagine every material as genuinely real and tactile: real wood grain, real woven fabric, real metal and glass reflections, real stone/tile texture with natural imperfections. Add realistic, professional interior-photography lighting with soft natural shadows and subtle ambient occlusion in corners and under furniture. Render the walls and ceiling as smooth, clean, freshly painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn.\n\n' +
     'The result must read as a real, full-size, livable room — never a miniature, dollhouse, toy, or scale model of any kind.';
 
@@ -6578,6 +6580,44 @@
       '</div>';
   }
 
+  // The live editor's default camera is an oblique isometric "dollhouse"
+  // angle (good for editing, nothing like a real estate photo) — a user
+  // asked for the photoreal render to actually read as a normal frontal
+  // room photo instead. Depth-conditioned generation locks the output's
+  // camera angle to whatever the captured screenshot's angle already is,
+  // so this needs a different screenshot, not just different prompt
+  // wording. Build a one-off frontal, eye-level camera purely for this
+  // capture — same convention as Walk Mode's own default framing (centered
+  // on the room's width, standing near the open side, looking straight at
+  // the solid N wall) — and briefly show the S/E walls (normally hidden in
+  // the open-corner edit view) the same way Walk Mode does, so all four
+  // walls are real geometry in the depth map instead of two invented ones.
+  // The live view's own camera is never touched, so nothing visibly
+  // changes for the user other than the brief render-and-restore.
+  function d3dCaptureFrontalFrame() {
+    var aspect = d3dRenderer.domElement.clientWidth / d3dRenderer.domElement.clientHeight;
+    var frontalCamera = new THREE.PerspectiveCamera(70, aspect, 0.05, 60);
+    var margin = 0.35;
+    var pos = fp3dClampToRoomShape(d3dRoomLen / 2, d3dRoomWid - margin, margin, margin);
+    var eyeHeight = 1.6;
+    frontalCamera.position.set(pos.x, eyeHeight, pos.z);
+    frontalCamera.lookAt(pos.x, eyeHeight, 0);
+
+    var savedSVisible = d3dSWallMesh ? d3dSWallMesh.visible : null;
+    var savedEVisible = d3dEWallMesh ? d3dEWallMesh.visible : null;
+    if (d3dSWallMesh) d3dSWallMesh.visible = true;
+    if (d3dEWallMesh) d3dEWallMesh.visible = true;
+
+    d3dRenderer.render(d3dScene, frontalCamera);
+    var dataUrl = d3dRenderer.domElement.toDataURL('image/jpeg', 0.92);
+
+    if (d3dSWallMesh && savedSVisible !== null) d3dSWallMesh.visible = savedSVisible;
+    if (d3dEWallMesh && savedEVisible !== null) d3dEWallMesh.visible = savedEVisible;
+    d3dRenderer.render(d3dScene, d3dCamera); // restore the live view exactly as it was
+
+    return dataUrl;
+  }
+
   function d3dGeneratePhotoReal() {
     var isAr = currentLang === 'ar';
     if (!d3dRenderer || !d3dScene || !d3dCamera) return;
@@ -6587,8 +6627,7 @@
 
       d3dShowPhotoRealOverlay(d3dPhotoRealLoadingHtml(isAr));
 
-      d3dRenderer.render(d3dScene, d3dCamera);
-      var dataUrl = d3dRenderer.domElement.toDataURL('image/jpeg', 0.92);
+      var dataUrl = d3dCaptureFrontalFrame();
 
       function onError(message) {
         d3dShowPhotoRealOverlay(d3dPhotoRealErrorHtml(message, isAr));
