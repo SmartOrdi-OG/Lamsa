@@ -6092,44 +6092,34 @@
   // ═══════════════════════════════════════════════
   // OPTIONAL AI PHOTOREAL RENDER (1 credit) — everything above this is the
   // free, real-time 3D view; this turns the current room+furniture into a
-  // photorealistic full-size room photo via a depth-conditioned Flux→Nano
-  // pipeline (depth_mode: true below — see FLUX_DEPTH_SUBMIT_URL in
-  // api/generate.js), submitting the 3D canvas's own screenshot as the depth
-  // source instead of a user-uploaded photo edited directly.
+  // photorealistic full-size room photo via a single Nano Banana Pro call
+  // (nano_only: true below) on the 3D canvas's own frontal screenshot.
   // ═══════════════════════════════════════════════
   var D3D_PR_POLL_INTERVAL_MS = 3000;
   var D3D_PR_POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
-  // Depth-conditioned generation (see FLUX_DEPTH_SUBMIT_URL in api/generate.js)
-  // replaces the earlier low-strength img2img approach. The backend runs the
-  // 3D screenshot through its own depth-estimation pass and generates a new
-  // image from scratch, constrained by that depth map — so room shape, wall
-  // positions, camera angle and every piece of furniture's position/size are
-  // already locked by the geometry itself, not by keeping the prompt timid
-  // about "don't change anything". That frees this prompt to ask for a fully
-  // reimagined, genuinely photoreal material/lighting pass instead of a
-  // polish-the-same-pixels pass.
-  //
-  // The live editing view is an oblique isometric "dollhouse" camera with no
-  // ceiling (so the user can see and edit inside the room) — the prompt
-  // used to lean into that honestly ("a miniature dollhouse model...
-  // viewed from outside through its open front") to match what that
-  // screenshot showed. A user asked for a real full-size room instead, like
-  // a normal frontal real-estate photo — d3dCaptureFrontalFrame() above now
-  // captures a proper frontal, eye-level shot with all four walls visible
-  // instead of the oblique two-wall dollhouse view, so this prompt only
-  // needs to ask the model to invent a believable ceiling (there's no
-  // ceiling mesh in the scene at all, in any camera mode) rather than also
-  // asking it to guess at missing wall geometry.
+  // Went through two earlier approaches before this one: (1) plain Flux
+  // Kontext img2img edits the source pixels directly, so a conservative
+  // `strength` was the only thing stopping it from redrawing the flat-shaded
+  // screenshot — capping how photoreal the result could ever look; (2)
+  // depth-conditioned generation (depth_mode) fixed that by generating from
+  // scratch against a depth map, but locks the output's camera angle to
+  // whatever the source screenshot's angle already is — a user explicitly
+  // compared the result to a real estate photo and asked for that same
+  // unconstrained realism and framing, which neither approach alone gives.
+  // Now going straight to Nano Banana Pro (the same single-call, no-strength-
+  // cap path the Inspirations style-reference feature already uses for its
+  // own realism) on just the one frontal screenshot d3dCaptureFrontalFrame()
+  // produces, with the room's geometry locked by prompt wording and the
+  // fpItems ground-truth note below instead of a depth map or pixel
+  // similarity — full creative freedom on materials/lighting/camera-angle
+  // rendering, same as Inspirations gets.
   var D3D_PHOTOREAL_PROMPT =
-    'A professional, photorealistic interior photograph of this exact room, as if it were a real, full-size, newly built and freshly finished room — like a real estate listing photo. This is NOT a miniature, dollhouse, toy, or scale model of any kind.\n\n' +
-    'The depth map defines the exact room shape, wall positions, camera angle, and the exact position, size and orientation of every piece of furniture — follow it precisely. Do not add, remove, or relocate any architectural element or furniture piece, and do not add any windows, doors, skylights, or other openings beyond what is already there — every other wall surface must stay fully solid, even where a picture frame, decorative panel, or piece of furniture on that wall might look superficially window-like.\n\n' +
-    'The depth map has no data at all for a ceiling (there is none in the source). Naturally add a matching, believable ceiling — smooth, clean, freshly painted — so the final photo reads as one real, complete, fully enclosed room, never left open at the top or looking like a stage set.\n\n' +
+    'This is a VIRTUAL STAGING task: turn this exact 3D room design into a real, photorealistic photograph of it, as if it were a real, full-size, newly built and freshly finished room — like a real estate listing photo. This is NOT a miniature, dollhouse, toy, or scale model of any kind.\n\n' +
+    'The room in your output — its shape, wall positions, camera angle, and the exact position, size and orientation of every piece of furniture — must stay pixel-identical to the attached image. Do not add, remove, resize, relocate, or restyle any piece of furniture, and do not add any windows, doors, skylights, or other openings beyond what is already there — every other wall surface must stay fully solid, even where a picture frame, decorative panel, or piece of furniture on that wall might look superficially window-like.\n\n' +
+    'There is no ceiling in the source at all. Naturally add a matching, believable ceiling — smooth, clean, freshly painted — so the final photo reads as one real, complete, fully enclosed room, never left open at the top or looking like a stage set.\n\n' +
     'Fully reimagine every material as genuinely real and tactile: real wood grain, real woven fabric, real metal and glass reflections, real stone/tile texture with natural imperfections. Add realistic, professional interior-photography lighting with soft natural shadows and subtle ambient occlusion in corners and under furniture. Render the walls and ceiling as smooth, clean, freshly painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn.\n\n' +
     'The result must read as a real, full-size, livable room — never a miniature, dollhouse, toy, or scale model of any kind.';
-
-  var D3D_PHOTOREAL_REFINE_PROMPT =
-    'This photo already shows a photorealistic full-size room render — a real, complete, livable room, never a miniature, dollhouse, toy, or scale model. Your ONLY task is to further enhance photorealism, material detail, and lighting quality. The walls and ceiling must look like smooth, clean, polished painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn. Do NOT change the room layout, camera angle, furniture positions, or overall composition in any way — this is a quality-enhancement pass only.';
 
   // The flat 3D floor texture doesn't always read clearly enough as the
   // user's chosen material for the image model to infer it on its own, so
@@ -6212,10 +6202,6 @@
     return D3D_PHOTOREAL_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote() + d3dFpItemsNote();
   }
 
-  function d3dBuildPhotoRealRefinePrompt() {
-    return D3D_PHOTOREAL_REFINE_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote() + d3dFpItemsNote();
-  }
-
   function d3dFetchJson(url, options) {
     return fetch(url, options).then(function(res) {
       return res.json().then(function(data) { return { ok: res.ok, status: res.status, data: data }; });
@@ -6264,21 +6250,6 @@
       }
       tick();
     });
-  }
-
-  function d3dRefineWithNano(fluxImage, refineToken, onError) {
-    if (!refineToken) return Promise.resolve(fluxImage);
-    return fetch('/api/generate', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({ prompt: d3dBuildPhotoRealRefinePrompt(), image_url: fluxImage.url, refine_token: refineToken })
-    })
-    .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, data: data }; }); })
-    .then(function(result) {
-      if (!result.ok || !result.data || !Array.isArray(result.data.requests) || !result.data.requests.length) return fluxImage;
-      var req = result.data.requests[0];
-      return d3dPollForResult(req.request_id, req.model, Date.now(), onError).then(function(image) { return image || fluxImage; });
-    })
-    .catch(function() { return fluxImage; });
   }
 
   function d3dCreateDownloadBtn(url, filename) {
@@ -6646,7 +6617,7 @@
 
         fetch('/api/generate', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-          body: JSON.stringify({ prompt: d3dBuildPhotoRealPrompt(), image_url: uploadResult.data.url, num_images: 1, guidance_scale: 6.5, depth_mode: true })
+          body: JSON.stringify({ prompt: d3dBuildPhotoRealPrompt(), image_url: uploadResult.data.url, nano_only: true })
         })
         .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, status: res.status, data: data }; }); })
         .then(function(result) {
@@ -6662,30 +6633,27 @@
             return;
           }
 
-          var fluxReq = result.data.requests[0];
-          var refineToken = result.data.refineToken;
-          d3dPollForResult(fluxReq.request_id, fluxReq.model, Date.now(), onError).then(function(fluxImage) {
-            if (!fluxImage) return;
-            d3dRefineWithNano(fluxImage, refineToken, onError).then(function(finalImage) {
-              d3dShowPhotoRealOverlay(d3dPhotoRealResultHtml(finalImage.url, isAr));
-              var saveWrap = document.getElementById('d3dPhotoRealSaveWrap');
-              if (saveWrap) saveWrap.appendChild(d3dCreateDownloadBtn(finalImage.url, 'lamsa-3d-photoreal.jpg'));
-              d3dRefreshCreditBalance();
-              if (window.NearbyStores) {
-                var nearbyCountryCode = NearbyStores.countryFromLocale(currentLang);
-                NearbyStores.render('nearbyStoresContainer', {
-                  countryCode: nearbyCountryCode,
-                  lang: currentLang
-                });
-                NearbyStores.renderShopSuggestions('shopSuggestContainer', {
-                  imageUrl: finalImage.url,
-                  countryCode: nearbyCountryCode,
-                  lang: currentLang
-                });
-              } else {
-                console.error('[nearby-stores] window.NearbyStores is undefined — js/nearby-stores.js failed to load');
-              }
-            });
+          var nanoReq = result.data.requests[0];
+          d3dPollForResult(nanoReq.request_id, nanoReq.model, Date.now(), onError).then(function(finalImage) {
+            if (!finalImage) return;
+            d3dShowPhotoRealOverlay(d3dPhotoRealResultHtml(finalImage.url, isAr));
+            var saveWrap = document.getElementById('d3dPhotoRealSaveWrap');
+            if (saveWrap) saveWrap.appendChild(d3dCreateDownloadBtn(finalImage.url, 'lamsa-3d-photoreal.jpg'));
+            d3dRefreshCreditBalance();
+            if (window.NearbyStores) {
+              var nearbyCountryCode = NearbyStores.countryFromLocale(currentLang);
+              NearbyStores.render('nearbyStoresContainer', {
+                countryCode: nearbyCountryCode,
+                lang: currentLang
+              });
+              NearbyStores.renderShopSuggestions('shopSuggestContainer', {
+                imageUrl: finalImage.url,
+                countryCode: nearbyCountryCode,
+                lang: currentLang
+              });
+            } else {
+              console.error('[nearby-stores] window.NearbyStores is undefined — js/nearby-stores.js failed to load');
+            }
           });
         })
         .catch(function() { onError(isAr ? 'خطأ في الاتصال' : 'Connection error. Please try again.'); });
