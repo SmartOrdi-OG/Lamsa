@@ -1,11 +1,20 @@
-import { redis, getAllRatings, getRecentErrors, clearErrors, getGenerationCount, getTotalUserCount, saveDesignToHistory, addCredits, setEngineerEntitlement, getEngineerEntitlement, clearDesignHistory, listAllProductIds, getProduct, updateProductLinkStatus, saveProduct, deleteProduct, refundChargedRequest } from './_db.js';
+import { redis, getAllRatings, getRecentErrors, clearErrors, getGenerationCount, getTotalUserCount, saveDesignToHistory, addCredits, setEngineerEntitlement, getEngineerEntitlement, clearDesignHistory, listAllProductIds, getProduct, updateProductLinkStatus, saveProduct, deleteProduct, refundChargedRequest, logError } from './_db.js';
 import { requireSessionEmail, EMAIL_RE } from './_auth.js';
 import { stripe } from './_stripe.js';
 
 // Best-effort, idempotent (see refundChargedRequest's own claim guard) --
 // never let a refund-path error shadow the real error response already
-// being sent back to the client for the dead request.
+// being sent back to the client for the dead request. Also logs the reason
+// to the persisted admin error log (view=errors) -- unlike api/generate.js,
+// nothing in this file ever called logError before, so every poll-side
+// failure (FAILED/ERROR status, fal.ai call itself erroring) was invisible
+// in the admin dashboard, with Vercel's own runtime logs as the only trace.
 async function refundOnDeadRequest(requestId, reason) {
+  try {
+    await logError('status:poll', reason + ' (request_id=' + requestId + ')', '');
+  } catch (err) {
+    console.error('[api/status] logError failed for', requestId, '-', err.message);
+  }
   try {
     const refund = await refundChargedRequest(requestId);
     if (refund) console.log('[api/status] refunded 1 credit to', refund.email, 'for request', requestId, '-', reason, '- new balance:', refund.newBalance);
@@ -61,6 +70,11 @@ export default async function handler(req, res) {
   // request_id (see below) can't double-refund it.
   if (mode === 'abandon') {
     try {
+      try {
+        await logError('status:abandon', 'client gave up waiting (request_id=' + request_id + ')', '');
+      } catch (logErr) {
+        console.error('[api/status] logError failed for', request_id, '-', logErr.message);
+      }
       const refund = await refundChargedRequest(request_id);
       if (refund) console.log('[api/status] refunded 1 credit to', refund.email, 'for abandoned request', request_id, '- new balance:', refund.newBalance);
       return res.status(200).json({ ok: true, refunded: !!refund });
