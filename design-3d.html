@@ -4969,6 +4969,8 @@
     d3dNWallLen = nWallLen;
     d3dWWallOffset = wWallOffset;
     d3dWWallLen = wWallLen;
+    d3dEWallOffset = eWallOffset;
+    d3dEWallLen = eWallLen;
     d3dFpItems = fpItemsList;
     d3dFurnColor = furnColor;
     d3dFurnShapeText = opts.furnitureShapeText || '';
@@ -5160,6 +5162,7 @@
   // d3dArrangeKitchenCorner (below) can lay a run of cabinets out along
   // the actual wall segments instead of the room's full bounding box.
   var d3dNWallOffset = 0, d3dNWallLen = 4, d3dWWallOffset = 0, d3dWWallLen = 4;
+  var d3dEWallOffset = 0, d3dEWallLen = 4;
   var d3dFpItems = []; // the room's door/window list ({wall, type, t}), for reference only so far
   var d3dFurnColor = 0x8C6D46, d3dFurnShapeText = '';
   var d3dPlacedGroup = null;
@@ -6599,26 +6602,37 @@
     // wall behind or beside the camera, missing from the photo entirely
     // (confirmed by a real user report). Face whichever wall actually holds
     // the door instead (falling back to a window, then to N) so the room's
-    // main opening is far more likely to actually appear in the shot.
-    var frontWall = 'N';
-    var doorItem = fpItems.filter(function(item) { return item.type === 'door'; })[0];
-    var windowItem = fpItems.filter(function(item) { return item.type === 'window'; })[0];
-    if (doorItem) frontWall = doorItem.wall;
-    else if (windowItem) frontWall = windowItem.wall;
+    // main opening is far more likely to actually appear in the shot. Aim at
+    // the item's own exact position along that wall (same nWallOffset/
+    // nWallLen-style math used when placing its opening mark), not just the
+    // wall's overall midpoint -- on an L/T/U/diag room the wall's own span
+    // can start partway into the room and/or be shorter than the room's
+    // full roomLen/roomWid, so a midpoint guess can point at open air past
+    // the actual wall segment (confirmed by a real user report on an L-
+    // shaped room: the capture faced an empty notch, missing the door
+    // entirely).
+    var chosenItem = fpItems.filter(function(item) { return item.type === 'door'; })[0]
+      || fpItems.filter(function(item) { return item.type === 'window'; })[0];
+    var frontWall = chosenItem ? chosenItem.wall : 'N';
+    var t = chosenItem ? chosenItem.t : 0.5;
 
     var pos, lookAt;
     if (frontWall === 'S') {
-      pos = fp3dClampToRoomShape(d3dRoomLen / 2, margin, margin, margin);
-      lookAt = { x: pos.x, z: d3dRoomWid };
+      var sX = t * d3dRoomLen;
+      pos = fp3dClampToRoomShape(sX, margin, margin, margin);
+      lookAt = { x: sX, z: d3dRoomWid };
     } else if (frontWall === 'W') {
-      pos = fp3dClampToRoomShape(d3dRoomLen - margin, d3dRoomWid / 2, margin, margin);
-      lookAt = { x: 0, z: pos.z };
+      var wZ = d3dWWallOffset + t * d3dWWallLen;
+      pos = fp3dClampToRoomShape(d3dRoomLen - margin, wZ, margin, margin);
+      lookAt = { x: 0, z: wZ };
     } else if (frontWall === 'E') {
-      pos = fp3dClampToRoomShape(margin, d3dRoomWid / 2, margin, margin);
-      lookAt = { x: d3dRoomLen, z: pos.z };
+      var eZ = d3dEWallOffset + t * d3dEWallLen;
+      pos = fp3dClampToRoomShape(margin, eZ, margin, margin);
+      lookAt = { x: d3dRoomLen, z: eZ };
     } else { // 'N' (default)
-      pos = fp3dClampToRoomShape(d3dRoomLen / 2, d3dRoomWid - margin, margin, margin);
-      lookAt = { x: pos.x, z: 0 };
+      var nX = d3dNWallOffset + t * d3dNWallLen;
+      pos = fp3dClampToRoomShape(nX, d3dRoomWid - margin, margin, margin);
+      lookAt = { x: nX, z: 0 };
     }
     frontalCamera.position.set(pos.x, eyeHeight, pos.z);
     frontalCamera.lookAt(lookAt.x, eyeHeight, lookAt.z);
