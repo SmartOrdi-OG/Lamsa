@@ -639,12 +639,20 @@
         <button type="button" class="fp-tool-btn" onclick="d3dClearPlaced()" data-en="Clear All" data-ar="حذف الكل">Clear All</button>
         <button type="button" class="fp-tool-btn" id="d3dWalkToggleBtn" onclick="d3dEnterWalkMode()" data-en="🚶 Walk Mode" data-ar="🚶 وضع المشي">🚶 Walk Mode</button>
         <button type="button" class="fp-tool-btn" onclick="d3dSaveImage()" data-en="📷 Save Image" data-ar="📷 حفظ الصورة">📷 Save Image</button>
-        <button type="button" class="fp-tool-btn" onclick="d3dGeneratePhotoReal()" data-en="✨ AI Photoreal Render" data-ar="✨ تصيير واقعي بالذكاء الاصطناعي">✨ AI Photoreal Render</button>
+        <!-- Hidden for now (not removed) -- depth_mode's generations kept the
+             right geometry/layout but came back with zero material/color
+             styling applied (a flat, unstyled "clay render" look), and
+             fixing that needs more model-side tuning than a quick patch.
+             d3dGeneratePhotoReal() and the whole pipeline behind it are
+             untouched, so this is a one-line revert once that's sorted. -->
+        <button type="button" class="fp-tool-btn" onclick="d3dGeneratePhotoReal()" data-en="✨ AI Photoreal Render" data-ar="✨ تصيير واقعي بالذكاء الاصطناعي" style="display:none;">✨ AI Photoreal Render</button>
       </div>
       <!-- Optional, paid (1 credit) step — the free real-time 3D view above
            is always available either way. Hidden until logged in: a guest
            would just hit the login redirect immediately on tapping it, and
-           a credit balance has no meaning before that anyway. -->
+           a credit balance has no meaning before that anyway. Also hidden
+           while the AI Photoreal Render button above it is hidden -- see the
+           comment there. -->
       <div class="d3d-palette-hint" id="d3dPhotoRealBalanceLine" style="display:none;"></div>
       <div class="d3d-viewport-wrap">
         <div id="d3dResultWrap"></div>
@@ -7111,7 +7119,10 @@
     checkAuth().then(function(user) {
       document.getElementById('navSignInBtn').style.display = user ? 'none' : '';
       document.getElementById('navLogoutBtn').style.display = user ? '' : 'none';
-      if (user) d3dRefreshCreditBalance();
+      // The AI Photoreal Render button is hidden for now (see its own
+      // comment above) -- no point showing its credit-balance line with no
+      // button to spend it from.
+      // if (user) d3dRefreshCreditBalance();
     });
     drawFloorPlan();
     d3dBuildPalette();
