@@ -6095,41 +6095,40 @@
   // ═══════════════════════════════════════════════
   // OPTIONAL AI PHOTOREAL RENDER (1 credit) — everything above this is the
   // free, real-time 3D view; this turns the current room+furniture into a
-  // photorealistic full-size room photo via a Flux Kontext (image-anchored)
-  // → Nano Banana Pro (polish) two-stage pipeline on the 3D canvas's own
+  // photorealistic full-size room photo via a depth-conditioned Flux →
+  // Nano Banana Pro (polish) two-stage pipeline on the 3D canvas's own
   // frontal screenshot.
   // ═══════════════════════════════════════════════
   var D3D_PR_POLL_INTERVAL_MS = 3000;
   var D3D_PR_POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
-  // Went through three approaches before this one: (1) plain Flux Kontext
-  // img2img with NO strength set at all edits the source pixels directly
-  // with essentially free rein, so results drifted (confirmed by two real
-  // user tests: the door moved to a different wall, and the furniture
-  // became generic/unrecognizable instead of the actual designed pieces);
-  // (2) depth-conditioned generation (depth_mode) anchors geometry via a
-  // depth map instead, but locks the output's camera angle to whatever the
-  // source screenshot's angle already is; (3) going straight to Nano Banana
-  // Pro with zero source-pixel anchoring (nano_only) gave full creative
-  // freedom but the same drift as (1) — unsurprising, since nothing was
-  // actually constraining it to the source image's content, only prompt
-  // wording, which repeatedly proved not enough on its own (same lesson the
-  // geometry note below and the Inspirations feature already had to learn).
-  // Settled on: Flux Kontext img2img WITH a moderate `strength` (previously
-  // shipped on Engineers' own photoreal feature at 0.45, before it too
-  // switched to depth_mode — see PhotoRealModal.jsx history) as the first
-  // stage, anchoring furniture/door/window positions to the actual source
-  // pixels while still allowing a full material/lighting reimagining, then
-  // a Nano Banana Pro refine pass to polish realism further. Camera angle
-  // stays controllable because this isn't depth-conditioned — it's still
-  // the frontal screenshot d3dCaptureFrontalFrame() produces, just edited
-  // rather than regenerated from a depth map.
-  var D3D_PHOTOREAL_STRENGTH = 0.45;
-
+  // Went through three approaches before settling back on this one: (1)
+  // plain Flux Kontext img2img with NO strength set at all edits the source
+  // pixels directly with essentially free rein, so results drifted; (2)
+  // going straight to Nano Banana Pro with zero source-pixel anchoring
+  // (nano_only) gave full creative freedom but the same drift — doors moved
+  // to a different wall, furniture came back generic/unrecognizable; (3) a
+  // moderate img2img `strength` (0.45) cut the drift down but a real test
+  // still came back "0% match" — the window vanished entirely and the
+  // furniture was still unrecognizable. None of these actually anchor
+  // furniture/opening POSITIONS the way a depth map does; they only ever
+  // had prompt wording to lean on, which repeatedly proved not enough.
+  // depth_mode (the pipeline this feature actually launched with) never
+  // had a furniture-position or room-shape complaint in any round of
+  // testing — its only real weaknesses were (a) locking the output's
+  // camera angle to the source screenshot's own angle, now solved by
+  // capturing a controllable frontal/door-aware shot instead via
+  // d3dCaptureFrontalFrame(), and (b) windows/doors flush with a wall
+  // having no real depth discontinuity to key off of, now addressed by the
+  // much-strengthened d3dFpItemsNote() ground-truth note below (explicitly
+  // stating which exact shapes in the photo are real openings, not just
+  // "don't invent extra ones"). Both of those fixes exist now but were
+  // never actually tested together with depth_mode itself — switching back
+  // to it combines the strongest parts of everything learned so far.
   var D3D_PHOTOREAL_PROMPT =
-    'This is a VIRTUAL STAGING task: turn this exact 3D room design into a real, photorealistic photograph of it, as if it were a real, full-size, newly built and freshly finished room — like a real estate listing photo. This is NOT a miniature, dollhouse, toy, or scale model of any kind.\n\n' +
-    'The room in your output — its shape, wall positions, camera angle, and the exact position, size and orientation of every piece of furniture — must stay pixel-identical to the attached image. Do not add, remove, resize, relocate, or restyle any piece of furniture, and do not add any windows, doors, skylights, or other openings beyond what is already there — every other wall surface must stay fully solid, even where a picture frame, decorative panel, or piece of furniture on that wall might look superficially window-like.\n\n' +
-    'There is no ceiling in the source at all. Naturally add a matching, believable ceiling — smooth, clean, freshly painted — so the final photo reads as one real, complete, fully enclosed room, never left open at the top or looking like a stage set.\n\n' +
+    'A professional, photorealistic interior photograph of this exact room, as if it were a real, full-size, newly built and freshly finished room — like a real estate listing photo. This is NOT a miniature, dollhouse, toy, or scale model of any kind.\n\n' +
+    'The depth map defines the exact room shape, wall positions, camera angle, and the exact position, size and orientation of every piece of furniture — follow it precisely. Do not add, remove, resize, relocate, or restyle any piece of furniture, and do not add any windows, doors, skylights, or other openings beyond what is already there — every other wall surface must stay fully solid, even where a picture frame, decorative panel, or piece of furniture on that wall might look superficially window-like.\n\n' +
+    'The depth map has no data at all for a ceiling (there is none in the source). Naturally add a matching, believable ceiling — smooth, clean, freshly painted — so the final photo reads as one real, complete, fully enclosed room, never left open at the top or looking like a stage set.\n\n' +
     'Fully reimagine every material as genuinely real and tactile: real wood grain, real woven fabric, real metal and glass reflections, real stone/tile texture with natural imperfections. Add realistic, professional interior-photography lighting with soft natural shadows and subtle ambient occlusion in corners and under furniture. Render the walls and ceiling as smooth, clean, freshly painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn.\n\n' +
     'The result must read as a real, full-size, livable room — never a miniature, dollhouse, toy, or scale model of any kind.';
 
@@ -6716,7 +6715,7 @@
 
         fetch('/api/generate', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-          body: JSON.stringify({ prompt: promptText, image_url: uploadResult.data.url, num_images: 1, guidance_scale: 6.5, strength: D3D_PHOTOREAL_STRENGTH })
+          body: JSON.stringify({ prompt: promptText, image_url: uploadResult.data.url, num_images: 1, guidance_scale: 6.5, depth_mode: true })
         })
         .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, status: res.status, data: data }; }); })
         .then(function(result) {
