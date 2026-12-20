@@ -218,9 +218,14 @@ const RedesignGeometryMatch = z.object({
 
 async function verifyRedesignGeometry(originalUrl, resultUrl) {
   const [orig, result] = await Promise.all([fetchImageAsBase64(originalUrl), fetchImageAsBase64(resultUrl)]);
-  const response = await anthropic.messages.parse({
+  const request = {
     model: 'claude-opus-5-5',
-    max_tokens: 512,
+    // Was 512 -- the lowest cap in this file. The admin error log showed one
+    // verdict cut off mid-JSON ("Unterminated string in JSON at position 74"),
+    // i.e. the response hit the token cap before the structured output was
+    // finished. max_tokens is only a ceiling (billing is per token actually
+    // generated), so raising it costs nothing on normal, short verdicts.
+    max_tokens: 2048,
     messages: [{
       role: 'user',
       content: [
@@ -235,8 +240,31 @@ async function verifyRedesignGeometry(originalUrl, resultUrl) {
       ]
     }],
     output_config: { format: zodOutputFormat(RedesignGeometryMatch) }
-  });
-  return response.parsed_output || null;
+  };
+
+  // A truncated response surfaces either as a parse error thrown by the SDK
+  // or as stop_reason 'max_tokens' with no parsed_output. Retry exactly once
+  // in either case -- any other error (network, auth, image download) is
+  // rethrown immediately and handled by the caller's fail-open path.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await anthropic.messages.parse(request);
+      if (response.parsed_output) return response.parsed_output;
+      if (response.stop_reason === 'max_tokens' && attempt === 1) {
+        console.warn('[api/generate] verify_redesign hit max_tokens, retrying once');
+        continue;
+      }
+      return null;
+    } catch (err) {
+      const truncated = /Failed to parse structured output/i.test(err && err.message || '');
+      if (truncated && attempt === 1) {
+        console.warn('[api/generate] verify_redesign returned unparseable output, retrying once:', err.message);
+        continue;
+      }
+      throw err;
+    }
+  }
+  return null;
 }
 
 async function handleVerifyRedesign(req, res) {
