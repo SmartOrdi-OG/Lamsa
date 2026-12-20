@@ -5164,6 +5164,7 @@
   var d3dNWallOffset = 0, d3dNWallLen = 4, d3dWWallOffset = 0, d3dWWallLen = 4;
   var d3dEWallOffset = 0, d3dEWallLen = 4;
   var d3dPendingPhotoRealDataUrl = null; // holds the captured frame between the free preview step and the paid generation call
+  var d3dPendingPhotoRealDepthDataUrl = null; // holds the matching real depth-map render for the same pending frame
   var d3dFpItems = []; // the room's door/window list ({wall, type, t}), for reference only so far
   var d3dFurnColor = 0x8C6D46, d3dFurnShapeText = '';
   var d3dPlacedGroup = null;
@@ -6622,15 +6623,18 @@
 
   function d3dCancelPhotoRealPreview() {
     d3dPendingPhotoRealDataUrl = null;
+    d3dPendingPhotoRealDepthDataUrl = null;
     d3dClosePhotoRealOverlay();
   }
 
   function d3dConfirmPhotoRealPreview() {
     var isAr = currentLang === 'ar';
     var dataUrl = d3dPendingPhotoRealDataUrl;
+    var depthDataUrl = d3dPendingPhotoRealDepthDataUrl;
     d3dPendingPhotoRealDataUrl = null;
-    if (!dataUrl) { d3dClosePhotoRealOverlay(); return; }
-    d3dRunPhotoRealGeneration(dataUrl, isAr);
+    d3dPendingPhotoRealDepthDataUrl = null;
+    if (!dataUrl || !depthDataUrl) { d3dClosePhotoRealOverlay(); return; }
+    d3dRunPhotoRealGeneration(dataUrl, depthDataUrl, isAr);
   }
 
   function d3dPhotoRealErrorHtml(message, isAr) {
@@ -6851,6 +6855,49 @@
     d3dRenderer.render(d3dScene, frontalCamera);
     var dataUrl = d3dRenderer.domElement.toDataURL('image/jpeg', 0.92);
 
+    // A real depth map rendered straight from this exact scene/camera --
+    // not a photo handed to a model's own depth estimator to guess at --
+    // confirmed necessary after discovering (via fal.ai's own docs) that the
+    // generation endpoint previously used here is deprecated, and that no
+    // current fal.ai depth-conditioned model estimates depth itself; they all
+    // expect a real depth map as input. Linear distance-from-camera, not the
+    // raw hardware depth buffer: a quick isolated test (two planes at z=-2
+    // and z=-8, read back with gl.readPixels) confirmed the hardware buffer
+    // compresses almost everything beyond ~2m into one near-black value --
+    // useless contrast for a room where most of what matters is 2-8m out.
+    // near/far are sized to the room's own diagonal (not a fixed guess) so
+    // the 0-1 range actually spans this room's real depth, confirmed on a
+    // real room+furniture scene to show clear, distinct silhouettes. Encoded
+    // bright-is-near (confirmed against fal.ai's "disparity" format
+    // definition via the same isolated test) since that gave far better
+    // contrast for near furniture than the opposite convention.
+    var depthNear = 0.3;
+    var depthFar = Math.sqrt(d3dRoomLen * d3dRoomLen + d3dRoomWid * d3dRoomWid) + 4;
+    var depthMat = new THREE.ShaderMaterial({
+      uniforms: { uNear: { value: depthNear }, uFar: { value: depthFar } },
+      vertexShader: [
+        'varying float vDist;',
+        'void main() {',
+        '  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);',
+        '  vDist = -mvPosition.z;',
+        '  gl_Position = projectionMatrix * mvPosition;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform float uNear;',
+        'uniform float uFar;',
+        'varying float vDist;',
+        'void main() {',
+        '  float d = 1.0 - clamp((vDist - uNear) / (uFar - uNear), 0.0, 1.0);',
+        '  gl_FragColor = vec4(vec3(d), 1.0);',
+        '}'
+      ].join('\n')
+    });
+    d3dScene.overrideMaterial = depthMat;
+    d3dRenderer.render(d3dScene, frontalCamera);
+    var depthDataUrl = d3dRenderer.domElement.toDataURL('image/png');
+    d3dScene.overrideMaterial = null;
+
     if (d3dSWallMesh && savedSVisible !== null) d3dSWallMesh.visible = savedSVisible;
     if (d3dEWallMesh && savedEVisible !== null) d3dEWallMesh.visible = savedEVisible;
     d3dRenderer.render(d3dScene, d3dCamera); // restore the live view exactly as it was
@@ -6870,7 +6917,7 @@
       furniture: placedCenters
     };
 
-    return { dataUrl: dataUrl, debug: debug };
+    return { dataUrl: dataUrl, depthDataUrl: depthDataUrl, debug: debug };
   }
 
   function d3dGeneratePhotoReal() {
@@ -6887,24 +6934,38 @@
       // or a generation problem is to see this frame on its own.
       var captured = d3dCaptureFrontalFrame();
       d3dPendingPhotoRealDataUrl = captured.dataUrl;
+      d3dPendingPhotoRealDepthDataUrl = captured.depthDataUrl;
       d3dShowPhotoRealOverlay(d3dPhotoRealPreviewHtml(captured.dataUrl, isAr, captured.debug));
     });
   }
 
-  function d3dRunPhotoRealGeneration(dataUrl, isAr) {
+  function d3dRunPhotoRealGeneration(dataUrl, depthDataUrl, isAr) {
       d3dShowPhotoRealOverlay(d3dPhotoRealLoadingHtml(isAr));
 
       function onError(message) {
         d3dShowPhotoRealOverlay(d3dPhotoRealErrorHtml(message, isAr));
       }
 
-      fetch('/api/upload', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image_data: dataUrl, mime_type: 'image/jpeg' })
-      })
-      .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, data: data }; }); })
-      .then(function(uploadResult) {
-        if (!uploadResult.ok || !uploadResult.data || !uploadResult.data.url) {
+      // Two uploads: the color frame (still used for the vision-based
+      // geometry checklist and the post-generation geometry verification --
+      // see describeRoomGeometry/verifyRedesignGeometry in api/generate.js)
+      // and the real depth-map render (the actual control image the
+      // generation model conditions on).
+      Promise.all([
+        fetch('/api/upload', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_data: dataUrl, mime_type: 'image/jpeg' })
+        }).then(function(res) { return res.json().then(function(data) { return { ok: res.ok, data: data }; }); }),
+        fetch('/api/upload', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_data: depthDataUrl, mime_type: 'image/png' })
+        }).then(function(res) { return res.json().then(function(data) { return { ok: res.ok, data: data }; }); })
+      ])
+      .then(function(uploads) {
+        var uploadResult = uploads[0];
+        var depthUploadResult = uploads[1];
+        if (!uploadResult.ok || !uploadResult.data || !uploadResult.data.url ||
+            !depthUploadResult.ok || !depthUploadResult.data || !depthUploadResult.data.url) {
           onError(isAr ? 'تعذّر رفع الصورة، حاول مرة أخرى' : 'Image upload failed. Please try again.');
           return;
         }
@@ -6913,7 +6974,7 @@
 
         fetch('/api/generate', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-          body: JSON.stringify({ prompt: promptText, image_url: uploadResult.data.url, num_images: 1, guidance_scale: 6.5, depth_mode: true })
+          body: JSON.stringify({ prompt: promptText, image_url: uploadResult.data.url, depth_image_url: depthUploadResult.data.url, num_images: 1, guidance_scale: 6.5, depth_mode: true })
         })
         .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, status: res.status, data: data }; }); })
         .then(function(result) {

@@ -20,14 +20,26 @@ const NANO_SUBMIT_URL = 'https://queue.fal.run/fal-ai/nano-banana-pro/edit';
 // only (design3d's depth_mode flag below) — unlike Kontext's img2img, which
 // edits the source pixels directly (so a low `strength` is the only thing
 // stopping it from redrawing the actual flat-shaded 3D screenshot into the
-// final look, capping how photoreal it can get), this model runs its own
-// depth estimation on the source image and generates a brand new image
-// conditioned on that depth map. Geometry/layout/furniture placement is
-// locked by the depth map, not by pixel similarity, so the prompt is free to
-// ask for fully reimagined materials/lighting without any drift risk to the
-// room layout itself. Same fal.ai "flux-pro" app as Kontext, so it polls
-// through the same APP_BASES.flux entry in api/status.js unchanged.
-const FLUX_DEPTH_SUBMIT_URL = 'https://queue.fal.run/fal-ai/flux-pro/v1/depth';
+// final look, capping how photoreal it can get), this locks geometry/layout/
+// furniture placement to a depth map instead of pixel similarity, so the
+// prompt is free to ask for fully reimagined materials/lighting without any
+// drift risk to the room layout itself.
+//
+// This used to go through fal-ai/flux-pro/v1/depth, which ran its own depth
+// estimation on the source photo. That endpoint is now deprecated by fal.ai
+// itself (confirmed on its own docs page: "This model is no longer
+// supported") — a very plausible explanation, on top of whatever else, for
+// why real generations kept coming back missing furniture/windows/doors that
+// the sent frame and prompt both clearly had. Switched to speridlabs/iris-z,
+// a currently-supported depth-to-image model, and — rather than handing it a
+// color photo to estimate depth from, same as before — design3d now renders
+// a REAL depth map directly from the Three.js scene itself (see
+// d3dCaptureFrontalFrame's depth pass in design-3d.html), which is far more
+// reliable than any photo-based estimator for a flat-shaded CG screenshot.
+// This app's own "app base" includes its sub-route (unlike flux-pro/
+// nano-banana-pro below), confirmed from its OpenAPI spec — see the matching
+// `iris` entry in api/status.js's APP_BASES.
+const IRIS_DEPTH_SUBMIT_URL = 'https://queue.fal.run/speridlabs/iris-z/depth-to-image';
 
 function refineTokenKey(token) {
   return 'lamsa:refine:' + token;
@@ -55,14 +67,20 @@ function buildFluxBody({ prompt, image_url, count, guidance_scale, aspect_ratio,
   return body;
 }
 
-function buildDepthBody({ prompt, control_image_url, count, guidance_scale }) {
+// depth_format: 'disparity' (fal.ai: "bright = near") matches exactly how
+// design3d's depth pass encodes its render — confirmed with an isolated
+// Three.js test (two planes at known distances, read back with
+// gl.readPixels) before wiring this up, specifically because the opposite
+// convention ('depth': "bright = far") was the first, wrong guess.
+function buildIrisBody({ prompt, depth_image_url, count, guidance_scale }) {
   return {
     prompt,
-    control_image_url,
+    depth_image_url,
+    depth_format: 'disparity',
+    resolution: '1024',
     num_images: count,
     guidance_scale,
-    output_format: 'jpeg',
-    safety_tolerance: '2'
+    output_format: 'jpeg'
   };
 }
 
@@ -442,7 +460,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'FAL_API_KEY not configured' });
   }
 
-  const { prompt, image_url, num_images = 1, guidance_scale = 3.5, aspect_ratio, strength, refine_token, reference_image_url, depth_mode } = req.body;
+  const { prompt, image_url, depth_image_url, num_images = 1, guidance_scale = 3.5, aspect_ratio, strength, refine_token, reference_image_url, depth_mode } = req.body;
   // '16:9' only makes sense as a default for the photo-less (planner-only)
   // path — forcing it onto an actual image edit was making Flux Kontext Pro
   // reframe the source photo into a different aspect ratio than it was
@@ -454,7 +472,12 @@ export default async function handler(req, res) {
   const effectiveAspectRatio = aspect_ratio || (image_url ? undefined : '16:9');
 
   if (!prompt) return res.status(400).json({ error: 'prompt is required' });
-  if (depth_mode && !image_url) return res.status(400).json({ error: 'image_url is required for depth_mode' });
+  // image_url (the color frame) still feeds describeRoomGeometry/
+  // verifyRedesignGeometry below; depth_image_url is the actual generation
+  // control image.
+  if (depth_mode && (!image_url || !depth_image_url)) {
+    return res.status(400).json({ error: 'image_url and depth_image_url are required for depth_mode' });
+  }
 
   if (!redis) {
     console.error('[api/generate] Upstash Redis not configured');
@@ -577,20 +600,22 @@ export default async function handler(req, res) {
   // /api/status for completion, then calls back in here with a
   // refine_token once Flux's result is ready.
   const count = Math.max(1, Number(num_images) || 1);
-  // depth_mode (design3d's AI Photoreal Render only — see FLUX_DEPTH_SUBMIT_URL
+  // depth_mode (design3d's AI Photoreal Render only — see IRIS_DEPTH_SUBMIT_URL
   // above) swaps the submit target/body shape; every other tool's call keeps
   // going through Kontext exactly as before.
-  const submitUrl = depth_mode ? FLUX_DEPTH_SUBMIT_URL : FLUX_SUBMIT_URL;
+  const submitUrl = depth_mode ? IRIS_DEPTH_SUBMIT_URL : FLUX_SUBMIT_URL;
 
-  // The depth map locks room shape and solid-object volumes (walls,
-  // furniture) well, but a window or door drawn flush with its wall in a
-  // flat-shaded 3D screenshot has no real depth discontinuity from the wall
-  // around it — the depth map simply doesn't "see" it, so depth_mode alone
-  // can still come back with windows/doors dropped and new furniture
-  // invented in their place (confirmed by a real user report). Same fix as
-  // the style-reference stage above: have Claude describe the screenshot's
-  // actual window/door count and position in words, and fold that into the
-  // prompt as an explicit checklist the depth map can't provide on its own.
+  // Even with a real depth map (not an estimated one) rendered straight from
+  // the 3D scene, a window/door's glass or opening can still sit essentially
+  // flush with the wall plane around it in this app's models — no strong
+  // depth discontinuity for the model to pick up on its own — so it can
+  // still come back with windows/doors dropped and new furniture invented in
+  // their place (confirmed by a real user report, against the old estimated-
+  // depth model; this residual gap is about the 3D models' own geometry, not
+  // which depth-conditioned model is used, so the same fix still applies).
+  // Have Claude describe the screenshot's actual window/door count and
+  // position in words, and fold that into the prompt as an explicit
+  // checklist the depth map can't provide on its own.
   let effectivePrompt = prompt;
   if (depth_mode) {
     try {
@@ -601,9 +626,9 @@ export default async function handler(req, res) {
   }
 
   const fluxBody = depth_mode
-    ? buildDepthBody({ prompt: effectivePrompt, control_image_url: image_url, count, guidance_scale })
+    ? buildIrisBody({ prompt: effectivePrompt, depth_image_url, count, guidance_scale })
     : buildFluxBody({ prompt, image_url, count, guidance_scale, aspect_ratio: effectiveAspectRatio, strength });
-  console.log('[api/generate] submitting to', depth_mode ? 'flux-depth' : 'flux', ':', JSON.stringify(fluxBody));
+  console.log('[api/generate] submitting to', depth_mode ? 'iris-depth' : 'flux', ':', JSON.stringify(fluxBody));
 
   let request_id;
   try {
@@ -628,5 +653,5 @@ export default async function handler(req, res) {
   // partial fal.ai response could return fewer).
   await redis.set(refineTokenKey(refineToken), { email: normalizedEmail, remaining: count }, { ex: 600 });
 
-  return res.status(200).json({ requests: [{ model: 'flux', request_id }], refineToken });
+  return res.status(200).json({ requests: [{ model: depth_mode ? 'iris' : 'flux', request_id }], refineToken });
 }
