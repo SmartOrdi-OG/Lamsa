@@ -36,9 +36,10 @@ const NANO_SUBMIT_URL = 'https://queue.fal.run/fal-ai/nano-banana-pro/edit';
 // a REAL depth map directly from the Three.js scene itself (see
 // d3dCaptureFrontalFrame's depth pass in design-3d.html), which is far more
 // reliable than any photo-based estimator for a flat-shaded CG screenshot.
-// This app's own "app base" includes its sub-route (unlike flux-pro/
-// nano-banana-pro below), confirmed from its OpenAPI spec — see the matching
-// `iris` entry in api/status.js's APP_BASES.
+// Its status/result polling uses the same bare-app-base convention as
+// flux-pro/nano-banana-pro below (not the sub-route-keeping path its own
+// OpenAPI spec describes, which 405'd in production) — see the `iris` entry
+// in api/status.js's APP_BASES.
 const IRIS_DEPTH_SUBMIT_URL = 'https://queue.fal.run/speridlabs/iris-z/depth-to-image';
 
 function refineTokenKey(token) {
