@@ -1,6 +1,7 @@
 import {
   redis, deductCredit, addCredits, ensureWelcomeCredit, incrementGenerationCount, logError,
-  getShopSuggestionsCache, setShopSuggestionsCache, getProductsByCategoryAndCountry, trackProductClick
+  getShopSuggestionsCache, setShopSuggestionsCache, getProductsByCategoryAndCountry, trackProductClick,
+  markChargedRequest
 } from './_db.js';
 import { requireSessionEmail } from './_auth.js';
 import { randomUUID } from 'crypto';
@@ -528,6 +529,7 @@ export default async function handler(req, res) {
     try {
       const request_id = await submitToFal(FAL_API_KEY, NANO_SUBMIT_URL, nanoBody);
       await incrementGenerationCount();
+      await markChargedRequest(request_id, normalizedEmail);
       return res.status(200).json({ requests: [{ model: 'nano', request_id }] });
     } catch (err) {
       console.error('[api/generate] style-reference submit failed:', err.message);
@@ -635,6 +637,7 @@ export default async function handler(req, res) {
   try {
     request_id = await submitToFal(FAL_API_KEY, submitUrl, fluxBody);
     await incrementGenerationCount(count);
+    await markChargedRequest(request_id, normalizedEmail);
   } catch (err) {
     console.error('[api/generate] flux submit failed:', err.message);
     await logError('generate:flux', err.message, err.stack);

@@ -48,6 +48,41 @@ export async function addCredits(email, amount) {
   return redis.incrby(creditsKey(email), amount);
 }
 
+function chargedRequestKey(requestId) {
+  return 'lamsa:charged-request:' + requestId;
+}
+
+// Tags a fal.ai request_id as "this is the one submission a credit was
+// actually charged for" right after a successful deductCredit+submitToFal,
+// so api/status.js can refund it exactly once if the generation never
+// completes. The refine/verify-retry stages that follow a successful first
+// stage are uncharged (see the "no credit deducted here" comments in
+// api/generate.js) and must never call this, so their own failures can't
+// trigger a refund that was never owed. 30 min is generous past the
+// client's own ~2-minute poll timeout, in case fal.ai's queue is just slow
+// rather than actually stuck.
+export async function markChargedRequest(requestId, email) {
+  await redis.set(chargedRequestKey(requestId), email, { ex: 30 * 60 });
+}
+
+// Refunds the credit charged for requestId at most once. Two callers can
+// race to refund the same dead request (the client's own give-up timeout
+// firing at the same moment api/status independently sees FAILED/ERROR) --
+// the SETNX claim marker, same pattern as ensureWelcomeCredit's "only once"
+// guard above, makes sure only the first one actually credits the account.
+// Returns null if this request_id was never charged, or was already
+// refunded/claimed.
+export async function refundChargedRequest(requestId) {
+  const chargeKey = chargedRequestKey(requestId);
+  const email = await redis.get(chargeKey);
+  if (!email) return null;
+  const claimed = await redis.set('lamsa:refund-claimed:' + requestId, '1', { nx: true, ex: 30 * 60 });
+  if (claimed !== 'OK' && claimed !== true) return null;
+  await redis.del(chargeKey);
+  const newBalance = await addCredits(email, 1);
+  return { email, newBalance };
+}
+
 // In-app rating (1-5 stars, shown once per device after a successful
 // generation). Appended to a single list rather than keyed per-user —
 // there's no need to look one up by email, only to read them all back for
