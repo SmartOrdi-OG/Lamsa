@@ -85,7 +85,15 @@ function buildFluxBody({ prompt, image_url, count, guidance_scale, aspect_ratio,
 // HTTP response had already accepted it and returned a request_id.
 function buildIrisBody({ prompt, depth_image_url, guidance_scale }) {
   return {
-    prompt,
+    // iris-z's own schema hard-caps this at 4096 chars (confirmed by the
+    // exact 422 this caused in production: {"type":"string_too_long",
+    // "loc":["body","prompt"],"msg":"String should have at most 4096
+    // characters"}) -- design3d's own prompt already runs long before even
+    // adding the per-generation geometryLockNote on top of it (see caller),
+    // so this can genuinely overflow. Truncating only affects the tail of
+    // the extra geometry/color notes, never the core instruction at the
+    // front of D3D_PHOTOREAL_PROMPT.
+    prompt: (prompt || '').slice(0, 4096),
     depth_image_url,
     depth_format: 'disparity',
     resolution: '1024',
