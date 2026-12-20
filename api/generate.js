@@ -74,13 +74,21 @@ function buildFluxBody({ prompt, image_url, count, guidance_scale, aspect_ratio,
 // Three.js test (two planes at known distances, read back with
 // gl.readPixels) before wiring this up, specifically because the opposite
 // convention ('depth': "bright = far") was the first, wrong guess.
-function buildIrisBody({ prompt, depth_image_url, count, guidance_scale }) {
+// iris-z's own input schema (confirmed directly against its API docs, not
+// assumed from flux's shape) has no num_images/num_outputs/batch_size field
+// at all -- it always returns exactly one image per request. Sending an
+// extra, unrecognized num_images field here is exactly the kind of thing
+// that gets rejected by a strict (pydantic-style) schema -- and matches a
+// real production failure: the status/result poll for a submitted request
+// came back 422 (Unprocessable Entity), which only a worker-side validation
+// error on the submitted body would explain, since the submission's own
+// HTTP response had already accepted it and returned a request_id.
+function buildIrisBody({ prompt, depth_image_url, guidance_scale }) {
   return {
     prompt,
     depth_image_url,
     depth_format: 'disparity',
     resolution: '1024',
-    num_images: count,
     guidance_scale,
     output_format: 'jpeg'
   };
@@ -629,7 +637,7 @@ export default async function handler(req, res) {
   }
 
   const fluxBody = depth_mode
-    ? buildIrisBody({ prompt: effectivePrompt, depth_image_url, count, guidance_scale })
+    ? buildIrisBody({ prompt: effectivePrompt, depth_image_url, guidance_scale })
     : buildFluxBody({ prompt, image_url, count, guidance_scale, aspect_ratio: effectiveAspectRatio, strength });
   console.log('[api/generate] submitting to', depth_mode ? 'iris-depth' : 'flux', ':', JSON.stringify(fluxBody));
 
