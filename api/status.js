@@ -55,7 +55,12 @@ export default async function handler(req, res) {
   // any caller that predates the two-model comparison feature.
   const APP_BASES = {
     flux: 'https://queue.fal.run/fal-ai/flux-pro/requests/',
-    nano: 'https://queue.fal.run/fal-ai/nano-banana-pro/requests/'
+    nano: 'https://queue.fal.run/fal-ai/nano-banana-pro/requests/',
+    // Unlike flux-pro/nano-banana-pro above, this app's status/result paths
+    // keep their submit sub-route (speridlabs/iris-z/depth-to-image, not the
+    // bare speridlabs/iris-z) — confirmed from its OpenAPI spec, not assumed
+    // from the other two apps' pattern.
+    iris: 'https://queue.fal.run/speridlabs/iris-z/depth-to-image/requests/'
   };
   const base = (APP_BASES[model] || APP_BASES.flux) + request_id;
   const url = mode === 'result' ? base : (base + '/status');
