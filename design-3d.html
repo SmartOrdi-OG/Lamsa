@@ -6592,10 +6592,27 @@
       '<style>@keyframes d3dSpin { to { transform: rotate(360deg); } }</style>';
   }
 
-  function d3dPhotoRealPreviewHtml(dataUrl, isAr) {
+  function d3dPhotoRealPreviewHtml(dataUrl, isAr, debug) {
+    var debugHtml = '';
+    if (debug) {
+      var furnitureLine = debug.furniture.length
+        ? debug.furniture.map(function(f) { return f.key + '(' + f.x + ',' + f.z + ')'; }).join(', ')
+        : (isAr ? '(ولا قطعة أثاث)' : '(none)');
+      var itemsLine = debug.fpItems.length
+        ? debug.fpItems.map(function(i) { return i.type + '@' + i.wall + ' t=' + i.t; }).join(', ')
+        : (isAr ? '(ولا باب/شباك)' : '(none)');
+      debugHtml = '<div style="font-size:10.5px;color:#767d86;background:#f7f8f9;border-radius:8px;padding:10px;margin-bottom:14px;text-align:' + (isAr ? 'right' : 'left') + ';direction:ltr;unicode-bidi:plain-text;line-height:1.6;">' +
+        'shape=' + debug.roomShape + ' ' + debug.roomLen + 'x' + debug.roomWid + '<br>' +
+        'items: ' + itemsLine + '<br>' +
+        'facing: ' + debug.frontWall + ' t=' + debug.t + '<br>' +
+        'camera: pos(' + debug.cameraPos.x + ',' + debug.cameraPos.z + ') look(' + debug.lookAt.x + ',' + debug.lookAt.z + ')<br>' +
+        'furniture: ' + furnitureLine +
+        '</div>';
+    }
     return '<div style="position:relative;background:#fff;border-radius:20px;padding:20px;max-width:420px;width:100%;box-shadow:0 30px 70px -25px rgba(0,0,0,0.5);">' +
       '<div style="font-size:14px;font-weight:800;color:#1b1e22;margin-bottom:10px;text-align:center;">' + (isAr ? 'هاي اللقطة يلي رح نرسلها للذكاء الاصطناعي -- تأكد إنها صحيحة (فيها الباب/الشباك والأثاث) قبل ما تكمّل، حتى ما تخسر رصيد عالفاضي' : 'This is the exact frame we\'ll send to the AI -- check it includes the door/window and furniture before continuing, so you don\'t spend a credit for nothing') + '</div>' +
-      '<img src="' + dataUrl + '" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;border:1px solid #eef0f2;" />' +
+      '<img src="' + dataUrl + '" style="width:100%;border-radius:12px;display:block;margin-bottom:12px;border:1px solid #eef0f2;" />' +
+      debugHtml +
       '<div style="display:flex;gap:10px;">' +
         '<button type="button" onclick="d3dCancelPhotoRealPreview()" style="flex:1;background:transparent;border:1px solid #dfe2e6;color:#767d86;padding:12px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Tajawal,sans-serif;">' + (isAr ? 'إلغاء' : 'Cancel') + '</button>' +
         '<button type="button" onclick="d3dConfirmPhotoRealPreview()" style="flex:1;background:var(--gold);border:none;color:#1b1e22;padding:12px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:Tajawal,sans-serif;">' + (isAr ? 'متابعة وتوليد الصورة' : 'Continue & Generate') + '</button>' +
@@ -6770,6 +6787,10 @@
       || fpItems.filter(function(item) { return item.type === 'window'; })[0];
     var frontWall = chosenItem ? chosenItem.wall : 'N';
     var t = chosenItem ? chosenItem.t : 0.5;
+    var furnitureItems = (d3dPlacedItems || []).filter(function(p) { return !p.isWall && typeof p.x === 'number' && typeof p.z === 'number'; });
+    var placedCenters = furnitureItems.map(function(p) {
+      return { key: p.key, x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100 };
+    });
 
     var pos, lookAt;
     if (frontWall === 'S') {
@@ -6789,16 +6810,35 @@
       pos = fp3dClampToRoomShape(nX, d3dRoomWid - standDistance, sideMargin, standDistance);
       lookAt = { x: nX, z: 0 };
     }
+
+    // The targeting above only ever aims at the door/window's own position,
+    // never at where the furniture actually sits -- confirmed by a real
+    // user report and reproduced directly: the camera correctly faced the
+    // door's wall, but the bed and other furniture sat far enough to the
+    // side of that straight-ahead line that they fell completely outside
+    // the ~70deg view cone, so the frame came back with nothing but a bare
+    // wall even though the targeting math itself was "correct". A real
+    // photographer standing at the door points the camera at the room's
+    // actual furniture, not rigidly straight across at the opposite wall --
+    // so once there's furniture to show, look at its center instead.
+    if (furnitureItems.length) {
+      var furnSumX = 0, furnSumZ = 0;
+      furnitureItems.forEach(function(p) { furnSumX += p.x; furnSumZ += p.z; });
+      lookAt = { x: furnSumX / furnitureItems.length, z: furnSumZ / furnitureItems.length };
+    }
+
     // On an L/T/U/diag room the clamp above can slide the camera sideways
     // to just beside the cut-out block instead of out of its row, so the
-    // line of sight to the door runs straight into the cut-out's own wall
-    // (confirmed by a real user report: the preview frame was one brown
-    // wall filling the shot, with only a sliver of floor and rug at the
-    // bottom edge, and moving the live camera changed nothing because this
-    // capture never uses it). Check the straight line from the camera to
-    // its aim point against the cut-out and, if it is blocked, step the
-    // camera out of the cut-out's row instead, then fall back to the
-    // middle of the room's open part.
+    // line of sight to the aim point above (now possibly the furniture
+    // centroid, not just the door) runs straight into the cut-out's own
+    // wall (confirmed by a real user report: the preview frame was one
+    // brown wall filling the shot, with only a sliver of floor and rug at
+    // the bottom edge, and moving the live camera changed nothing because
+    // this capture never uses it). Check the straight line from the camera
+    // to its (final) aim point against the cut-out and, if it is blocked,
+    // step the camera out of the cut-out's row instead, then fall back to
+    // the middle of the room's open part. Must run after the furniture
+    // override above, not before, so it checks against the real target.
     pos = d3dPickClearCapturePos(pos, lookAt, standDistance);
     frontalCamera.position.set(pos.x, eyeHeight, pos.z);
     frontalCamera.lookAt(lookAt.x, lookAtHeight, lookAt.z);
@@ -6815,7 +6855,22 @@
     if (d3dEWallMesh && savedEVisible !== null) d3dEWallMesh.visible = savedEVisible;
     d3dRenderer.render(d3dScene, d3dCamera); // restore the live view exactly as it was
 
-    return dataUrl;
+    // Carried alongside the image (never sent to the AI) purely so the free
+    // preview step can show exactly what the targeting math decided --
+    // confirmed useful after a real user report where the preview itself
+    // (not yet touched by any AI) already showed a near-blank wall, which
+    // means whatever's wrong is in this targeting, not the generation step,
+    // and seeing these numbers beats guessing from a photo.
+    var debug = {
+      roomShape: d3dRoomShape, roomLen: d3dRoomLen, roomWid: d3dRoomWid,
+      fpItems: fpItems.map(function(i) { return { type: i.type, wall: i.wall, t: Math.round(i.t * 100) / 100 }; }),
+      frontWall: frontWall, t: Math.round(t * 100) / 100,
+      cameraPos: { x: Math.round(pos.x * 100) / 100, z: Math.round(pos.z * 100) / 100 },
+      lookAt: { x: Math.round(lookAt.x * 100) / 100, z: Math.round(lookAt.z * 100) / 100 },
+      furniture: placedCenters
+    };
+
+    return { dataUrl: dataUrl, debug: debug };
   }
 
   function d3dGeneratePhotoReal() {
@@ -6830,9 +6885,9 @@
       // the paid render can come back missing the door/window/furniture
       // entirely, and the only way to tell whether that's a capture problem
       // or a generation problem is to see this frame on its own.
-      var dataUrl = d3dCaptureFrontalFrame();
-      d3dPendingPhotoRealDataUrl = dataUrl;
-      d3dShowPhotoRealOverlay(d3dPhotoRealPreviewHtml(dataUrl, isAr));
+      var captured = d3dCaptureFrontalFrame();
+      d3dPendingPhotoRealDataUrl = captured.dataUrl;
+      d3dShowPhotoRealOverlay(d3dPhotoRealPreviewHtml(captured.dataUrl, isAr, captured.debug));
     });
   }
 
