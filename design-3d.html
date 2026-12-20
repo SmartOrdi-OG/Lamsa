@@ -6195,7 +6195,7 @@
     var windowStyleText = d3dSelectedText('d3dWindowStyleChips');
     return '\n\nGround truth from the room\'s actual design data: this room has exactly ' + windowCount + ' window(s)' +
       (windowCount && windowStyleText ? ' (style: ' + windowStyleText + ')' : '') +
-      ' and exactly ' + doorCount + ' door(s) -- these are the ONLY openings that exist, nothing more. Any other round or rectangular wall-mounted shape (a mirror, clock, picture, or decorative panel) is solid décor, not glass or an opening, and must be rendered as such -- do not mistake it for a window, and do not add any further windows or doors beyond this exact count.';
+      ' and exactly ' + doorCount + ' door(s) -- these are the ONLY openings that exist, nothing more. In the attached photo, the flat 3D render draws each of these real windows/doors as a plain, muted rectangular or round panel set into the wall -- whichever shapes those actually are, they must stay real openings in your output (a window keeps its glass and shows daylight through it; a door stays a real door), never get reinterpreted as a picture frame, mirror, or decorative panel. Any OTHER round or rectangular wall-mounted shape beyond this exact count is solid décor, not glass or an opening, and must be rendered as such -- do not add any further windows or doors beyond this exact count.';
   }
 
   function d3dBuildPhotoRealPrompt() {
@@ -6250,6 +6250,29 @@
       }
       tick();
     });
+  }
+
+  // One bounded, free geometry check-and-retry on the nano_only result —
+  // same safety net the Inspirations style-transfer feature already relies
+  // on (see handleVerifyRedesign in api/generate.js): without depth_mode's
+  // structural lock, prompt wording + the fpItems note alone aren't always
+  // enough (confirmed by a real user report — a window came back rendered
+  // as a picture frame with an extra invented window beside it). Never more
+  // than this one retry, and it fails open (returns the original result) on
+  // any error — never blocks the user from seeing their (paid-for) result.
+  function d3dVerifyAndRetry(originalUrl, resultImage, promptText, onError) {
+    return fetch('/api/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+      body: JSON.stringify({ action: 'verify_redesign', original_image_url: originalUrl, result_image_url: resultImage.url, prompt: promptText })
+    })
+    .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, data: data }; }); })
+    .then(function(result) {
+      if (!result.ok || !result.data || !result.data.retry || !result.data.retry.request_id) return resultImage;
+      return d3dPollForResult(result.data.retry.request_id, result.data.retry.model || 'nano', Date.now(), onError).then(function(retryImage) {
+        return retryImage || resultImage;
+      });
+    })
+    .catch(function() { return resultImage; });
   }
 
   function d3dCreateDownloadBtn(url, filename) {
@@ -6569,10 +6592,36 @@
     var aspect = d3dRenderer.domElement.clientWidth / d3dRenderer.domElement.clientHeight;
     var frontalCamera = new THREE.PerspectiveCamera(70, aspect, 0.05, 60);
     var margin = 0.35;
-    var pos = fp3dClampToRoomShape(d3dRoomLen / 2, d3dRoomWid - margin, margin, margin);
     var eyeHeight = 1.6;
+
+    // A single frontal shot can only ever face one wall, so always facing N
+    // regardless of the design meant the door/window often ended up on a
+    // wall behind or beside the camera, missing from the photo entirely
+    // (confirmed by a real user report). Face whichever wall actually holds
+    // the door instead (falling back to a window, then to N) so the room's
+    // main opening is far more likely to actually appear in the shot.
+    var frontWall = 'N';
+    var doorItem = fpItems.filter(function(item) { return item.type === 'door'; })[0];
+    var windowItem = fpItems.filter(function(item) { return item.type === 'window'; })[0];
+    if (doorItem) frontWall = doorItem.wall;
+    else if (windowItem) frontWall = windowItem.wall;
+
+    var pos, lookAt;
+    if (frontWall === 'S') {
+      pos = fp3dClampToRoomShape(d3dRoomLen / 2, margin, margin, margin);
+      lookAt = { x: pos.x, z: d3dRoomWid };
+    } else if (frontWall === 'W') {
+      pos = fp3dClampToRoomShape(d3dRoomLen - margin, d3dRoomWid / 2, margin, margin);
+      lookAt = { x: 0, z: pos.z };
+    } else if (frontWall === 'E') {
+      pos = fp3dClampToRoomShape(margin, d3dRoomWid / 2, margin, margin);
+      lookAt = { x: d3dRoomLen, z: pos.z };
+    } else { // 'N' (default)
+      pos = fp3dClampToRoomShape(d3dRoomLen / 2, d3dRoomWid - margin, margin, margin);
+      lookAt = { x: pos.x, z: 0 };
+    }
     frontalCamera.position.set(pos.x, eyeHeight, pos.z);
-    frontalCamera.lookAt(pos.x, eyeHeight, 0);
+    frontalCamera.lookAt(lookAt.x, eyeHeight, lookAt.z);
 
     var savedSVisible = d3dSWallMesh ? d3dSWallMesh.visible : null;
     var savedEVisible = d3dEWallMesh ? d3dEWallMesh.visible : null;
@@ -6615,9 +6664,11 @@
           return;
         }
 
+        var promptText = d3dBuildPhotoRealPrompt();
+
         fetch('/api/generate', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-          body: JSON.stringify({ prompt: d3dBuildPhotoRealPrompt(), image_url: uploadResult.data.url, nano_only: true })
+          body: JSON.stringify({ prompt: promptText, image_url: uploadResult.data.url, nano_only: true })
         })
         .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, status: res.status, data: data }; }); })
         .then(function(result) {
@@ -6634,26 +6685,28 @@
           }
 
           var nanoReq = result.data.requests[0];
-          d3dPollForResult(nanoReq.request_id, nanoReq.model, Date.now(), onError).then(function(finalImage) {
-            if (!finalImage) return;
-            d3dShowPhotoRealOverlay(d3dPhotoRealResultHtml(finalImage.url, isAr));
-            var saveWrap = document.getElementById('d3dPhotoRealSaveWrap');
-            if (saveWrap) saveWrap.appendChild(d3dCreateDownloadBtn(finalImage.url, 'lamsa-3d-photoreal.jpg'));
-            d3dRefreshCreditBalance();
-            if (window.NearbyStores) {
-              var nearbyCountryCode = NearbyStores.countryFromLocale(currentLang);
-              NearbyStores.render('nearbyStoresContainer', {
-                countryCode: nearbyCountryCode,
-                lang: currentLang
-              });
-              NearbyStores.renderShopSuggestions('shopSuggestContainer', {
-                imageUrl: finalImage.url,
-                countryCode: nearbyCountryCode,
-                lang: currentLang
-              });
-            } else {
-              console.error('[nearby-stores] window.NearbyStores is undefined — js/nearby-stores.js failed to load');
-            }
+          d3dPollForResult(nanoReq.request_id, nanoReq.model, Date.now(), onError).then(function(firstImage) {
+            if (!firstImage) return;
+            d3dVerifyAndRetry(uploadResult.data.url, firstImage, promptText, onError).then(function(finalImage) {
+              d3dShowPhotoRealOverlay(d3dPhotoRealResultHtml(finalImage.url, isAr));
+              var saveWrap = document.getElementById('d3dPhotoRealSaveWrap');
+              if (saveWrap) saveWrap.appendChild(d3dCreateDownloadBtn(finalImage.url, 'lamsa-3d-photoreal.jpg'));
+              d3dRefreshCreditBalance();
+              if (window.NearbyStores) {
+                var nearbyCountryCode = NearbyStores.countryFromLocale(currentLang);
+                NearbyStores.render('nearbyStoresContainer', {
+                  countryCode: nearbyCountryCode,
+                  lang: currentLang
+                });
+                NearbyStores.renderShopSuggestions('shopSuggestContainer', {
+                  imageUrl: finalImage.url,
+                  countryCode: nearbyCountryCode,
+                  lang: currentLang
+                });
+              } else {
+                console.error('[nearby-stores] window.NearbyStores is undefined — js/nearby-stores.js failed to load');
+              }
+            });
           });
         })
         .catch(function() { onError(isAr ? 'خطأ في الاتصال' : 'Connection error. Please try again.'); });
