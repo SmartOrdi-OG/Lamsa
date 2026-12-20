@@ -6627,8 +6627,15 @@
   function d3dCaptureFrontalFrame() {
     var aspect = d3dRenderer.domElement.clientWidth / d3dRenderer.domElement.clientHeight;
     var frontalCamera = new THREE.PerspectiveCamera(70, aspect, 0.05, 60);
-    var margin = 0.35;
+    // A 0.35m margin stood the camera almost in the corner (confirmed by a
+    // real user report: the shot came out nearly all wall/ceiling, with the
+    // furniture squeezed into a sliver at the very bottom edge). Pull it
+    // back further so it reads like someone actually standing in the room,
+    // and look slightly below eye level instead of dead level, so more
+    // floor and furniture actually lands inside the frame.
+    var margin = 1.1;
     var eyeHeight = 1.6;
+    var lookAtHeight = 1.0;
 
     // A single frontal shot can only ever face one wall, so always facing N
     // regardless of the design meant the door/window often ended up on a
@@ -6668,7 +6675,7 @@
       lookAt = { x: nX, z: 0 };
     }
     frontalCamera.position.set(pos.x, eyeHeight, pos.z);
-    frontalCamera.lookAt(lookAt.x, eyeHeight, lookAt.z);
+    frontalCamera.lookAt(lookAt.x, lookAtHeight, lookAt.z);
 
     var savedSVisible = d3dSWallMesh ? d3dSWallMesh.visible : null;
     var savedEVisible = d3dEWallMesh ? d3dEWallMesh.visible : null;
