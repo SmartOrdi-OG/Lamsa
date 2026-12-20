@@ -56,11 +56,16 @@ export default async function handler(req, res) {
   const APP_BASES = {
     flux: 'https://queue.fal.run/fal-ai/flux-pro/requests/',
     nano: 'https://queue.fal.run/fal-ai/nano-banana-pro/requests/',
-    // Unlike flux-pro/nano-banana-pro above, this app's status/result paths
-    // keep their submit sub-route (speridlabs/iris-z/depth-to-image, not the
-    // bare speridlabs/iris-z) — confirmed from its OpenAPI spec, not assumed
-    // from the other two apps' pattern.
-    iris: 'https://queue.fal.run/speridlabs/iris-z/depth-to-image/requests/'
+    // iris-z's own OpenAPI spec documents its status/result paths as keeping
+    // the submit sub-route (speridlabs/iris-z/depth-to-image/requests/...),
+    // but that turned out wrong in production: a real GET there came back
+    // 405 Method Not Allowed (allow: POST), while the bare app base below
+    // (same convention as flux-pro/nano-banana-pro above) came back 401
+    // "Authentication is required" with a dummy key -- i.e. a real, routable
+    // GET endpoint, just needing the real key this handler already sends.
+    // Confirmed with a live, unauthenticated curl against fal.ai directly
+    // rather than trusting the spec a second time.
+    iris: 'https://queue.fal.run/speridlabs/iris-z/requests/'
   };
   const base = (APP_BASES[model] || APP_BASES.flux) + request_id;
   const url = mode === 'result' ? base : (base + '/status');
