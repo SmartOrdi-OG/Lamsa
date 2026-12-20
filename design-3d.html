@@ -5163,6 +5163,7 @@
   // the actual wall segments instead of the room's full bounding box.
   var d3dNWallOffset = 0, d3dNWallLen = 4, d3dWWallOffset = 0, d3dWWallLen = 4;
   var d3dEWallOffset = 0, d3dEWallLen = 4;
+  var d3dPendingPhotoRealDataUrl = null; // holds the captured frame between the free preview step and the paid generation call
   var d3dFpItems = []; // the room's door/window list ({wall, type, t}), for reference only so far
   var d3dFurnColor = 0x8C6D46, d3dFurnShapeText = '';
   var d3dPlacedGroup = null;
@@ -6591,6 +6592,30 @@
       '<style>@keyframes d3dSpin { to { transform: rotate(360deg); } }</style>';
   }
 
+  function d3dPhotoRealPreviewHtml(dataUrl, isAr) {
+    return '<div style="position:relative;background:#fff;border-radius:20px;padding:20px;max-width:420px;width:100%;box-shadow:0 30px 70px -25px rgba(0,0,0,0.5);">' +
+      '<div style="font-size:14px;font-weight:800;color:#1b1e22;margin-bottom:10px;text-align:center;">' + (isAr ? 'هاي اللقطة يلي رح نرسلها للذكاء الاصطناعي -- تأكد إنها صحيحة (فيها الباب/الشباك والأثاث) قبل ما تكمّل، حتى ما تخسر رصيد عالفاضي' : 'This is the exact frame we\'ll send to the AI -- check it includes the door/window and furniture before continuing, so you don\'t spend a credit for nothing') + '</div>' +
+      '<img src="' + dataUrl + '" style="width:100%;border-radius:12px;display:block;margin-bottom:16px;border:1px solid #eef0f2;" />' +
+      '<div style="display:flex;gap:10px;">' +
+        '<button type="button" onclick="d3dCancelPhotoRealPreview()" style="flex:1;background:transparent;border:1px solid #dfe2e6;color:#767d86;padding:12px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:Tajawal,sans-serif;">' + (isAr ? 'إلغاء' : 'Cancel') + '</button>' +
+        '<button type="button" onclick="d3dConfirmPhotoRealPreview()" style="flex:1;background:var(--gold);border:none;color:#1b1e22;padding:12px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:Tajawal,sans-serif;">' + (isAr ? 'متابعة وتوليد الصورة' : 'Continue & Generate') + '</button>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function d3dCancelPhotoRealPreview() {
+    d3dPendingPhotoRealDataUrl = null;
+    d3dClosePhotoRealOverlay();
+  }
+
+  function d3dConfirmPhotoRealPreview() {
+    var isAr = currentLang === 'ar';
+    var dataUrl = d3dPendingPhotoRealDataUrl;
+    d3dPendingPhotoRealDataUrl = null;
+    if (!dataUrl) { d3dClosePhotoRealOverlay(); return; }
+    d3dRunPhotoRealGeneration(dataUrl, isAr);
+  }
+
   function d3dPhotoRealErrorHtml(message, isAr) {
     return '<div style="position:relative;background:#fff;border-radius:20px;padding:30px 24px;max-width:380px;width:100%;text-align:center;box-shadow:0 30px 70px -25px rgba(0,0,0,0.5);">' +
       '<div style="color:#e05555;font-size:14px;font-weight:700;margin-bottom:18px;">' + message + '</div>' +
@@ -6709,9 +6734,19 @@
     checkAuth().then(function(user) {
       if (!user) { window.location.href = 'lamsa-auth.html'; return; }
 
-      d3dShowPhotoRealOverlay(d3dPhotoRealLoadingHtml(isAr));
-
+      // Show the exact frame that would be sent to the AI first, for free,
+      // before any credit is spent -- confirmed by real user reports that
+      // the paid render can come back missing the door/window/furniture
+      // entirely, and the only way to tell whether that's a capture problem
+      // or a generation problem is to see this frame on its own.
       var dataUrl = d3dCaptureFrontalFrame();
+      d3dPendingPhotoRealDataUrl = dataUrl;
+      d3dShowPhotoRealOverlay(d3dPhotoRealPreviewHtml(dataUrl, isAr));
+    });
+  }
+
+  function d3dRunPhotoRealGeneration(dataUrl, isAr) {
+      d3dShowPhotoRealOverlay(d3dPhotoRealLoadingHtml(isAr));
 
       function onError(message) {
         d3dShowPhotoRealOverlay(d3dPhotoRealErrorHtml(message, isAr));
@@ -6779,7 +6814,6 @@
         .catch(function() { onError(isAr ? 'خطأ في الاتصال' : 'Connection error. Please try again.'); });
       })
       .catch(function() { onError(isAr ? 'خطأ في الاتصال' : 'Connection error. Please try again.'); });
-    });
   }
 
   // Injects a shared icon (from js/icons.js) in front of each chip's label
