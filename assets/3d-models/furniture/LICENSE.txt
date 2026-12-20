@@ -272,3 +272,24 @@ one of those (kitchen sink, corner/drawer/filing cabinets, fridge,
 stove/oven, and the room's Pendant/Flush Mount/Chandelier/Recessed/
 Track/Skylight ceiling-fixture choices) — so none of them were added,
 per "don't duplicate what we already have."
+
+---
+
+Modern-style furniture types (Frame Chair, Rounded Chair, TV Cabinet,
+Slim Cabinet, Low Shelf, Square Coffee Table, Square Glass Coffee
+Table, Cross-Leg Coffee Table, Draped Coffee Table, Compact
+Nightstand, Wide Nightstand, Low Bench)
+
+Same Kenney Furniture Kit (2.0) pack and CC0 license as above
+(chairModernFrameCushion.glb, chairRounded.glb,
+cabinetTelevisionDoors.glb, bookcaseClosed.glb, bookcaseOpenLow.glb,
+tableCoffeeSquare.glb, tableCoffeeGlassSquare.glb, tableCross.glb,
+tableCrossCloth.glb, cabinetBed.glb, cabinetBedDrawerTable.glb,
+benchCushionLow.glb) — these files were already present in this
+folder from the original pack import but not yet wired to a
+furniture type. Added now as a batch of modern-style pieces across
+the bedroom, living, dining and office categories, each as a distinct
+variant alongside its existing non-"modern" counterpart (e.g. "TV
+Cabinet" next to "TV Unit", "Compact Nightstand"/"Wide Nightstand"
+next to "Nightstand") rather than replacing it. No new downloads were
+needed for this batch.

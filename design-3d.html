@@ -849,7 +849,13 @@
     'My Room Design': 'تصميم غرفتي',
     '✕ Close': '✕ إغلاق',
     'Long-press the image and save it': 'اضغط مطوّلاً على الصورة واحفظها',
-    'e.g. 20': 'مثلاً 20'
+    'e.g. 20': 'مثلاً 20',
+    'Frame Chair': 'كرسي بإطار معدني', 'Rounded Chair': 'كرسي منحني', 'TV Cabinet': 'خزانة تلفاز',
+    'Slim Cabinet': 'خزانة ضيقة', 'Low Shelf': 'رف منخفض',
+    'Square Coffee Table': 'طاولة قهوة مربعة', 'Square Glass Coffee Table': 'طاولة قهوة زجاجية مربعة',
+    'Cross-Leg Coffee Table': 'طاولة قهوة بأرجل متصالبة', 'Draped Coffee Table': 'طاولة قهوة مغطاة',
+    'Compact Nightstand': 'طاولة جانبية صغيرة', 'Wide Nightstand': 'طاولة جانبية عريضة',
+    'Low Bench': 'مقعد منخفض'
   };
 
   // de/es/tr/fr/it/ru translations for every data-en/d3dTr() string on this
@@ -4181,6 +4187,22 @@
     // list (e.g. "round rug" vs plain "rug"), which must be checked
     // before that generic entry or it would always win instead.
     { keys: ['stacked washer', 'washer dryer combo', 'laundry center'], w: 0.6, d: 0.65, h: 1.75, build: fp3dBuildWashingMachine, model: 'washerDryerStacked.glb' },
+    // Modern-style pieces, all from .glb files already in this folder
+    // (same Kenney Furniture Kit CC0 pack, just previously unwired) —
+    // placed here, before the generic single-word entries further down,
+    // for the same reason as the comment above.
+    { keys: ['frame chair', 'modern frame chair'], w: 0.5, d: 0.52, h: 0.82, build: fp3dBuildChair, model: 'chairModernFrameCushion.glb' },
+    { keys: ['rounded chair', 'curved back chair'], w: 0.48, d: 0.5, h: 0.8, build: fp3dBuildChair, model: 'chairRounded.glb' },
+    { keys: ['tv cabinet', 'tv unit with doors'], w: 1.4, d: 0.42, h: 0.55, build: fp3dBuildTVUnit, model: 'cabinetTelevisionDoors.glb' },
+    { keys: ['slim cabinet', 'narrow cabinet'], w: 0.5, d: 0.35, h: 0.9, build: fp3dBuildCabinet, model: 'bookcaseClosed.glb' },
+    { keys: ['low shelf', 'low shelf unit'], w: 0.9, d: 0.3, h: 0.5, build: fp3dBuildOpenShelf, model: 'bookcaseOpenLow.glb' },
+    { keys: ['square glass coffee table'], w: 0.8, d: 0.8, h: 0.42, build: fp3dBuildTable, model: 'tableCoffeeGlassSquare.glb' },
+    { keys: ['square coffee table'], w: 0.8, d: 0.8, h: 0.42, build: fp3dBuildTable, model: 'tableCoffeeSquare.glb' },
+    { keys: ['cross leg coffee table', 'cross-leg coffee table'], w: 1.0, d: 0.5, h: 0.42, build: fp3dBuildTable, model: 'tableCross.glb' },
+    { keys: ['draped coffee table', 'tablecloth coffee table'], w: 1.0, d: 0.5, h: 0.42, build: fp3dBuildTable, model: 'tableCrossCloth.glb' },
+    { keys: ['compact nightstand', 'small modern nightstand'], w: 0.4, d: 0.35, h: 0.45, build: fp3dBuildNightstand, model: 'cabinetBed.glb' },
+    { keys: ['wide nightstand', 'nightstand with table top'], w: 0.5, d: 0.4, h: 0.5, build: fp3dBuildNightstand, model: 'cabinetBedDrawerTable.glb' },
+    { keys: ['low bench', 'low cushioned bench', 'low padded bench'], w: 0.9, d: 0.4, h: 0.38, build: fp3dBuildBench, model: 'benchCushionLow.glb' },
     { keys: ['dryer', 'clothes dryer', 'tumble dryer'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildWashingMachine, model: 'dryer.glb' },
     { keys: ['round shower'], w: 0.9, d: 0.9, h: 1.9, build: fp3dBuildShower, model: 'showerRound.glb' },
     { keys: ['square toilet', 'modern toilet'], w: 0.4, d: 0.6, h: 0.4, build: fp3dBuildToilet, model: 'toiletSquare.glb' },
@@ -5009,6 +5031,8 @@
       { key: 'Sleigh Bed', icon: 'bed' },
       { key: 'Bunk Bed', icon: 'bed' },
       { key: 'Nightstand', icon: 'cabinet' },
+      { key: 'Compact Nightstand', icon: 'cabinet' },
+      { key: 'Wide Nightstand', icon: 'cabinet' },
       { key: 'Wardrobe', icon: 'cabinet' },
       { key: 'Dresser', icon: 'cabinet' },
       { key: 'Dressing Table', icon: 'cabinet' },
@@ -5017,6 +5041,7 @@
       { key: 'Shoe Cabinet', icon: 'cabinet' },
       { key: 'Ottoman', icon: 'chair' },
       { key: 'Bench', icon: 'chair' },
+      { key: 'Low Bench', icon: 'chair' },
       { key: 'Wingback Chair', icon: 'chair' },
       { key: 'Recliner', icon: 'chair' },
       { key: 'Side Table', icon: 'table' },
@@ -5038,14 +5063,23 @@
       { key: 'Swivel Chair', icon: 'chair' },
       { key: 'Ottoman', icon: 'chair' },
       { key: 'Rocking Chair', icon: 'chair' },
+      { key: 'Frame Chair', icon: 'chair' },
+      { key: 'Rounded Chair', icon: 'chair' },
       { key: 'Coffee Table', icon: 'table' },
       { key: 'Round Coffee Table', icon: 'table' },
+      { key: 'Square Coffee Table', icon: 'table' },
+      { key: 'Square Glass Coffee Table', icon: 'table' },
+      { key: 'Cross-Leg Coffee Table', icon: 'table' },
+      { key: 'Draped Coffee Table', icon: 'table' },
       { key: 'Console Table', icon: 'table' },
       { key: 'Side Table', icon: 'table' },
       { key: 'TV Unit', icon: 'tv' },
+      { key: 'TV Cabinet', icon: 'tv' },
       { key: 'TV', icon: 'tv' },
       { key: 'Bookshelf', icon: 'books' },
+      { key: 'Low Shelf', icon: 'books' },
       { key: 'Display Cabinet', icon: 'cabinet' },
+      { key: 'Slim Cabinet', icon: 'cabinet' },
       { key: 'Mirror', icon: 'mirror' },
       { key: 'Floor Lamp', icon: 'sparkle' },
       { key: 'Table Lamp', icon: 'bulb' },
@@ -5060,6 +5094,7 @@
       { key: 'Oval Table', icon: 'table' },
       { key: 'Chair', icon: 'chair' },
       { key: 'Dining Chair', icon: 'chair' },
+      { key: 'Rounded Chair', icon: 'chair' },
       { key: 'Bar Stool', icon: 'chair' },
       { key: 'Sideboard', icon: 'cabinet' }
     ] },
@@ -5068,8 +5103,10 @@
       { key: 'L-Shaped Desk', icon: 'table' },
       { key: 'Chair', icon: 'chair' },
       { key: 'Task Chair', icon: 'chair' },
+      { key: 'Frame Chair', icon: 'chair' },
       { key: 'Bookshelf', icon: 'books' },
       { key: 'Cabinet', icon: 'cabinet' },
+      { key: 'Slim Cabinet', icon: 'cabinet' },
       { key: 'Floor Lamp', icon: 'sparkle' }
     ] },
     { key: 'kitchen', label: 'Kitchen', icon: 'table', items: [
