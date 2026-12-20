@@ -255,11 +255,12 @@ async function handleVerifyRedesign(req, res) {
       return res.status(200).json({ matches: true });
     }
 
-    // Only the style-reference flow has a reference_image_url/prompt to
-    // retry with -- anything else just reports the mismatch as final
-    // rather than guessing at a retry.
+    // Needs a prompt to retry with either way. The style-reference flow also
+    // needs its reference_image_url back (a second image the retry must keep
+    // blending in) -- any other caller (e.g. design3d's single-image
+    // nano_only path) retries against just the one original image.
     const FAL_API_KEY = (process.env.FAL_API_KEY || '').trim().replace(/\s+/g, '');
-    if (!reference_image_url || !prompt || !FAL_API_KEY) {
+    if (!prompt || !FAL_API_KEY) {
       return res.status(200).json({ matches: false, final: true, reason: verdict.reason });
     }
 
@@ -267,7 +268,7 @@ async function handleVerifyRedesign(req, res) {
       '\n\nIMPORTANT CORRECTION: a previous attempt at this exact task failed to preserve the FIRST image\'s real room geometry -- it drifted toward a different room (reason noted: "' + verdict.reason + '"). This time you MUST keep the FIRST image\'s exact window count/position, door position, and room shape/proportions unchanged. Re-examine the FIRST image carefully before generating.';
 
     const nanoBody = buildNanoBody({ prompt: strongerPrompt, image_url: original_image_url, count: 1 });
-    nanoBody.image_urls = [original_image_url, reference_image_url];
+    if (reference_image_url) nanoBody.image_urls = [original_image_url, reference_image_url];
 
     const request_id = await submitToFal(FAL_API_KEY, NANO_SUBMIT_URL, nanoBody);
     await incrementGenerationCount();
