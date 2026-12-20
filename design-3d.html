@@ -6828,7 +6828,28 @@
     if (furnitureItems.length) {
       var furnSumX = 0, furnSumZ = 0;
       furnitureItems.forEach(function(p) { furnSumX += p.x; furnSumZ += p.z; });
-      lookAt = { x: furnSumX / furnitureItems.length, z: furnSumZ / furnitureItems.length };
+      var furnLookAt = { x: furnSumX / furnitureItems.length, z: furnSumZ / furnitureItems.length };
+      // The centroid can land very close to the camera's own standing spot
+      // when furniture is scattered across the room (confirmed by a real
+      // user report: a huge, blown-up, near-edge-on wall/floor filled the
+      // frame, and the debug numbers showed why -- camera and look-at were
+      // barely 0.3m apart, a near-zero-length look vector that points the
+      // camera almost sideways along its own wall instead of into the room,
+      // producing extreme close-up foreshortening of whatever it grazes).
+      // Keep the centroid's direction (still panning toward where the
+      // furniture actually is, which is the point of this override) but
+      // extend it out to a sane minimum viewing distance instead of using it
+      // as-is whenever it's this close.
+      var lookDist = Math.hypot(furnLookAt.x - pos.x, furnLookAt.z - pos.z);
+      var minLookDist = 1.0;
+      if (lookDist >= minLookDist) {
+        lookAt = furnLookAt;
+      } else if (lookDist > 0.05) {
+        var lookScale = minLookDist / lookDist;
+        lookAt = { x: pos.x + (furnLookAt.x - pos.x) * lookScale, z: pos.z + (furnLookAt.z - pos.z) * lookScale };
+      }
+      // else: the centroid is essentially on top of the camera itself --
+      // direction undefined, so keep the door/window-facing aim from above.
     }
 
     // On an L/T/U/diag room the clamp above can slide the camera sideways
