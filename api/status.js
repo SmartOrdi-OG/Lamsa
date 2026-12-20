@@ -1,6 +1,18 @@
-import { redis, getAllRatings, getRecentErrors, clearErrors, getGenerationCount, getTotalUserCount, saveDesignToHistory, addCredits, setEngineerEntitlement, getEngineerEntitlement, clearDesignHistory, listAllProductIds, getProduct, updateProductLinkStatus, saveProduct, deleteProduct } from './_db.js';
+import { redis, getAllRatings, getRecentErrors, clearErrors, getGenerationCount, getTotalUserCount, saveDesignToHistory, addCredits, setEngineerEntitlement, getEngineerEntitlement, clearDesignHistory, listAllProductIds, getProduct, updateProductLinkStatus, saveProduct, deleteProduct, refundChargedRequest } from './_db.js';
 import { requireSessionEmail, EMAIL_RE } from './_auth.js';
 import { stripe } from './_stripe.js';
+
+// Best-effort, idempotent (see refundChargedRequest's own claim guard) --
+// never let a refund-path error shadow the real error response already
+// being sent back to the client for the dead request.
+async function refundOnDeadRequest(requestId, reason) {
+  try {
+    const refund = await refundChargedRequest(requestId);
+    if (refund) console.log('[api/status] refunded 1 credit to', refund.email, 'for request', requestId, '-', reason, '- new balance:', refund.newBalance);
+  } catch (err) {
+    console.error('[api/status] refund failed for', requestId, '-', err.message);
+  }
+}
 
 // Same shape-sniffing the client already does in extractResultImages() —
 // duplicated here (not imported, this is a serverless function with no
@@ -36,14 +48,33 @@ export default async function handler(req, res) {
 
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
+  const { request_id, mode, model, tool } = req.query;
+  if (!request_id) return res.status(400).json({ error: 'request_id is required' });
+
+  // The client gives up waiting after its own poll timeout, independent of
+  // whether fal.ai itself ever reports FAILED/ERROR -- credit was already
+  // deducted up front at submission (api/generate.js), and until now
+  // nothing ever gave it back for a generation the user never got to see.
+  // Refund it right here rather than leave it stuck forever; no fal.ai call
+  // needed for this, and refundChargedRequest's own claim guard means a
+  // later poll that DOES independently see FAILED/ERROR for the same
+  // request_id (see below) can't double-refund it.
+  if (mode === 'abandon') {
+    try {
+      const refund = await refundChargedRequest(request_id);
+      if (refund) console.log('[api/status] refunded 1 credit to', refund.email, 'for abandoned request', request_id, '- new balance:', refund.newBalance);
+      return res.status(200).json({ ok: true, refunded: !!refund });
+    } catch (err) {
+      console.error('[api/status] abandon refund failed for', request_id, '-', err.message);
+      return res.status(500).json({ error: err.message });
+    }
+  }
+
   const FAL_API_KEY = (process.env.FAL_API_KEY || '').trim().replace(/\s+/g, '');
   if (!FAL_API_KEY) {
     console.error('[api/status] FAL_API_KEY not configured');
     return res.status(500).json({ error: 'FAL_API_KEY not configured' });
   }
-
-  const { request_id, mode, model, tool } = req.query;
-  if (!request_id) return res.status(400).json({ error: 'request_id is required' });
 
   // NOTE: the queue's status/result endpoints live under each model's base
   // app path, NOT under the specific sub-route used to submit the job (e.g.
@@ -85,15 +116,26 @@ export default async function handler(req, res) {
       data = rawText ? JSON.parse(rawText) : {};
     } catch (parseErr) {
       console.error('[api/status] non-JSON response from fal.ai:', rawText);
+      await refundOnDeadRequest(request_id, 'non-JSON fal.ai response');
       return res.status(502).json({ error: 'Unexpected response from fal.ai', raw: rawText });
     }
 
     if (!falRes.ok) {
       console.error('[api/status] fal.ai status/result error:', falRes.status, JSON.stringify(data));
+      await refundOnDeadRequest(request_id, 'fal.ai status/result ' + falRes.status);
       return res.status(falRes.status).json({ error: 'Status check failed', details: data });
     }
 
     console.log('[api/status] fal.ai response:', mode === 'result' ? '(result payload, images: ' + (data.images ? data.images.length : 0) + ')' : JSON.stringify(data));
+
+    // A confirmed FAILED/ERROR from fal.ai itself is just as dead-on-arrival
+    // as the plumbing failures above -- same refund, same once-only guard.
+    if (mode !== 'result') {
+      const jobStatus = (data.status || '').toString().toUpperCase();
+      if (jobStatus === 'FAILED' || jobStatus === 'ERROR') {
+        await refundOnDeadRequest(request_id, 'fal.ai job status ' + jobStatus);
+      }
+    }
 
     // Nano is always the LAST stage of every generation pipeline (the main
     // wizard and Quick Rearrange both poll Flux's own result first, purely
