@@ -6633,7 +6633,17 @@
     // back further so it reads like someone actually standing in the room,
     // and look slightly below eye level instead of dead level, so more
     // floor and furniture actually lands inside the frame.
-    var margin = 1.1;
+    //
+    // standDistance controls only how far back the camera stands from the
+    // wall it's facing away from. sideMargin is a separate, small safety
+    // clamp on the coordinate that must stay aligned with the door/window's
+    // own exact position along its wall -- reusing standDistance there was
+    // a bug (confirmed by a real user report showing a near-blank wall,
+    // door and furniture missing entirely): any opening within 1.1m of a
+    // side wall got its aim point yanked sideways by up to that same
+    // distance, pointing the camera at a bare stretch of wall instead.
+    var standDistance = 1.1;
+    var sideMargin = 0.35;
     var eyeHeight = 1.6;
     var lookAtHeight = 1.0;
 
@@ -6659,19 +6669,19 @@
     var pos, lookAt;
     if (frontWall === 'S') {
       var sX = t * d3dRoomLen;
-      pos = fp3dClampToRoomShape(sX, margin, margin, margin);
+      pos = fp3dClampToRoomShape(sX, standDistance, sideMargin, standDistance);
       lookAt = { x: sX, z: d3dRoomWid };
     } else if (frontWall === 'W') {
       var wZ = d3dWWallOffset + t * d3dWWallLen;
-      pos = fp3dClampToRoomShape(d3dRoomLen - margin, wZ, margin, margin);
+      pos = fp3dClampToRoomShape(d3dRoomLen - standDistance, wZ, standDistance, sideMargin);
       lookAt = { x: 0, z: wZ };
     } else if (frontWall === 'E') {
       var eZ = d3dEWallOffset + t * d3dEWallLen;
-      pos = fp3dClampToRoomShape(margin, eZ, margin, margin);
+      pos = fp3dClampToRoomShape(standDistance, eZ, standDistance, sideMargin);
       lookAt = { x: d3dRoomLen, z: eZ };
     } else { // 'N' (default)
       var nX = d3dNWallOffset + t * d3dNWallLen;
-      pos = fp3dClampToRoomShape(nX, d3dRoomWid - margin, margin, margin);
+      pos = fp3dClampToRoomShape(nX, d3dRoomWid - standDistance, sideMargin, standDistance);
       lookAt = { x: nX, z: 0 };
     }
     frontalCamera.position.set(pos.x, eyeHeight, pos.z);
