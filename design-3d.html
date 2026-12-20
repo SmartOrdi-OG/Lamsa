@@ -6095,34 +6095,46 @@
   // ═══════════════════════════════════════════════
   // OPTIONAL AI PHOTOREAL RENDER (1 credit) — everything above this is the
   // free, real-time 3D view; this turns the current room+furniture into a
-  // photorealistic full-size room photo via a single Nano Banana Pro call
-  // (nano_only: true below) on the 3D canvas's own frontal screenshot.
+  // photorealistic full-size room photo via a Flux Kontext (image-anchored)
+  // → Nano Banana Pro (polish) two-stage pipeline on the 3D canvas's own
+  // frontal screenshot.
   // ═══════════════════════════════════════════════
   var D3D_PR_POLL_INTERVAL_MS = 3000;
   var D3D_PR_POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
-  // Went through two earlier approaches before this one: (1) plain Flux
-  // Kontext img2img edits the source pixels directly, so a conservative
-  // `strength` was the only thing stopping it from redrawing the flat-shaded
-  // screenshot — capping how photoreal the result could ever look; (2)
-  // depth-conditioned generation (depth_mode) fixed that by generating from
-  // scratch against a depth map, but locks the output's camera angle to
-  // whatever the source screenshot's angle already is — a user explicitly
-  // compared the result to a real estate photo and asked for that same
-  // unconstrained realism and framing, which neither approach alone gives.
-  // Now going straight to Nano Banana Pro (the same single-call, no-strength-
-  // cap path the Inspirations style-reference feature already uses for its
-  // own realism) on just the one frontal screenshot d3dCaptureFrontalFrame()
-  // produces, with the room's geometry locked by prompt wording and the
-  // fpItems ground-truth note below instead of a depth map or pixel
-  // similarity — full creative freedom on materials/lighting/camera-angle
-  // rendering, same as Inspirations gets.
+  // Went through three approaches before this one: (1) plain Flux Kontext
+  // img2img with NO strength set at all edits the source pixels directly
+  // with essentially free rein, so results drifted (confirmed by two real
+  // user tests: the door moved to a different wall, and the furniture
+  // became generic/unrecognizable instead of the actual designed pieces);
+  // (2) depth-conditioned generation (depth_mode) anchors geometry via a
+  // depth map instead, but locks the output's camera angle to whatever the
+  // source screenshot's angle already is; (3) going straight to Nano Banana
+  // Pro with zero source-pixel anchoring (nano_only) gave full creative
+  // freedom but the same drift as (1) — unsurprising, since nothing was
+  // actually constraining it to the source image's content, only prompt
+  // wording, which repeatedly proved not enough on its own (same lesson the
+  // geometry note below and the Inspirations feature already had to learn).
+  // Settled on: Flux Kontext img2img WITH a moderate `strength` (previously
+  // shipped on Engineers' own photoreal feature at 0.45, before it too
+  // switched to depth_mode — see PhotoRealModal.jsx history) as the first
+  // stage, anchoring furniture/door/window positions to the actual source
+  // pixels while still allowing a full material/lighting reimagining, then
+  // a Nano Banana Pro refine pass to polish realism further. Camera angle
+  // stays controllable because this isn't depth-conditioned — it's still
+  // the frontal screenshot d3dCaptureFrontalFrame() produces, just edited
+  // rather than regenerated from a depth map.
+  var D3D_PHOTOREAL_STRENGTH = 0.45;
+
   var D3D_PHOTOREAL_PROMPT =
     'This is a VIRTUAL STAGING task: turn this exact 3D room design into a real, photorealistic photograph of it, as if it were a real, full-size, newly built and freshly finished room — like a real estate listing photo. This is NOT a miniature, dollhouse, toy, or scale model of any kind.\n\n' +
     'The room in your output — its shape, wall positions, camera angle, and the exact position, size and orientation of every piece of furniture — must stay pixel-identical to the attached image. Do not add, remove, resize, relocate, or restyle any piece of furniture, and do not add any windows, doors, skylights, or other openings beyond what is already there — every other wall surface must stay fully solid, even where a picture frame, decorative panel, or piece of furniture on that wall might look superficially window-like.\n\n' +
     'There is no ceiling in the source at all. Naturally add a matching, believable ceiling — smooth, clean, freshly painted — so the final photo reads as one real, complete, fully enclosed room, never left open at the top or looking like a stage set.\n\n' +
     'Fully reimagine every material as genuinely real and tactile: real wood grain, real woven fabric, real metal and glass reflections, real stone/tile texture with natural imperfections. Add realistic, professional interior-photography lighting with soft natural shadows and subtle ambient occlusion in corners and under furniture. Render the walls and ceiling as smooth, clean, freshly painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn.\n\n' +
     'The result must read as a real, full-size, livable room — never a miniature, dollhouse, toy, or scale model of any kind.';
+
+  var D3D_PHOTOREAL_REFINE_PROMPT =
+    'This photo already shows a photorealistic full-size room render — a real, complete, livable room, never a miniature, dollhouse, toy, or scale model. Your ONLY task is to further enhance photorealism, material detail, and lighting quality. The walls and ceiling must look like smooth, clean, polished painted gypsum/plaster — never cardboard, cardstock, or any paper-like material, and never worn, stained, dirty, or torn. Do NOT change the room layout, camera angle, door/window count or position, or furniture identity/positions in any way — this is a quality-enhancement pass only.';
 
   // The flat 3D floor texture doesn't always read clearly enough as the
   // user's chosen material for the image model to infer it on its own, so
@@ -6205,6 +6217,10 @@
     return D3D_PHOTOREAL_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote() + d3dFpItemsNote();
   }
 
+  function d3dBuildPhotoRealRefinePrompt() {
+    return D3D_PHOTOREAL_REFINE_PROMPT + d3dWallColorNote() + d3dFloorMaterialNote() + d3dFurnitureColorNote() + d3dFpItemsNote();
+  }
+
   function d3dFetchJson(url, options) {
     return fetch(url, options).then(function(res) {
       return res.json().then(function(data) { return { ok: res.ok, status: res.status, data: data }; });
@@ -6255,14 +6271,13 @@
     });
   }
 
-  // One bounded, free geometry check-and-retry on the nano_only result —
-  // same safety net the Inspirations style-transfer feature already relies
-  // on (see handleVerifyRedesign in api/generate.js): without depth_mode's
-  // structural lock, prompt wording + the fpItems note alone aren't always
-  // enough (confirmed by a real user report — a window came back rendered
-  // as a picture frame with an extra invented window beside it). Never more
-  // than this one retry, and it fails open (returns the original result) on
-  // any error — never blocks the user from seeing their (paid-for) result.
+  // One bounded, free geometry check-and-retry on the final result — same
+  // safety net the Inspirations style-transfer feature already relies on
+  // (see handleVerifyRedesign in api/generate.js): a moderate img2img
+  // strength and prompt wording cut down drift a lot, but aren't a hard
+  // guarantee by themselves. Never more than this one retry, and it fails
+  // open (returns the original result) on any error — never blocks the user
+  // from seeing their (paid-for) result.
   function d3dVerifyAndRetry(originalUrl, resultImage, promptText, onError) {
     return fetch('/api/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
@@ -6276,6 +6291,25 @@
       });
     })
     .catch(function() { return resultImage; });
+  }
+
+  // Stage 2 of the pipeline: Nano Banana Pro polishes Flux Kontext's output
+  // (stage 1) instead of starting over from the original screenshot — one
+  // coherent final image instead of two independent opinions. No extra
+  // credit charge; the refine_token minted by stage 1 covers this call.
+  function d3dRefineWithNano(fluxImage, refineToken, onError) {
+    if (!refineToken) return Promise.resolve(fluxImage);
+    return fetch('/api/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+      body: JSON.stringify({ prompt: d3dBuildPhotoRealRefinePrompt(), image_url: fluxImage.url, refine_token: refineToken })
+    })
+    .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, data: data }; }); })
+    .then(function(result) {
+      if (!result.ok || !result.data || !Array.isArray(result.data.requests) || !result.data.requests.length) return fluxImage;
+      var req = result.data.requests[0];
+      return d3dPollForResult(req.request_id, req.model, Date.now(), onError).then(function(image) { return image || fluxImage; });
+    })
+    .catch(function() { return fluxImage; });
   }
 
   function d3dCreateDownloadBtn(url, filename) {
@@ -6682,7 +6716,7 @@
 
         fetch('/api/generate', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-          body: JSON.stringify({ prompt: promptText, image_url: uploadResult.data.url, nano_only: true })
+          body: JSON.stringify({ prompt: promptText, image_url: uploadResult.data.url, num_images: 1, guidance_scale: 6.5, strength: D3D_PHOTOREAL_STRENGTH })
         })
         .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, status: res.status, data: data }; }); })
         .then(function(result) {
@@ -6698,28 +6732,31 @@
             return;
           }
 
-          var nanoReq = result.data.requests[0];
-          d3dPollForResult(nanoReq.request_id, nanoReq.model, Date.now(), onError).then(function(firstImage) {
-            if (!firstImage) return;
-            d3dVerifyAndRetry(uploadResult.data.url, firstImage, promptText, onError).then(function(finalImage) {
-              d3dShowPhotoRealOverlay(d3dPhotoRealResultHtml(finalImage.url, isAr));
-              var saveWrap = document.getElementById('d3dPhotoRealSaveWrap');
-              if (saveWrap) saveWrap.appendChild(d3dCreateDownloadBtn(finalImage.url, 'lamsa-3d-photoreal.jpg'));
-              d3dRefreshCreditBalance();
-              if (window.NearbyStores) {
-                var nearbyCountryCode = NearbyStores.countryFromLocale(currentLang);
-                NearbyStores.render('nearbyStoresContainer', {
-                  countryCode: nearbyCountryCode,
-                  lang: currentLang
-                });
-                NearbyStores.renderShopSuggestions('shopSuggestContainer', {
-                  imageUrl: finalImage.url,
-                  countryCode: nearbyCountryCode,
-                  lang: currentLang
-                });
-              } else {
-                console.error('[nearby-stores] window.NearbyStores is undefined — js/nearby-stores.js failed to load');
-              }
+          var fluxReq = result.data.requests[0];
+          var refineToken = result.data.refineToken;
+          d3dPollForResult(fluxReq.request_id, fluxReq.model, Date.now(), onError).then(function(fluxImage) {
+            if (!fluxImage) return;
+            d3dRefineWithNano(fluxImage, refineToken, onError).then(function(refinedImage) {
+              d3dVerifyAndRetry(uploadResult.data.url, refinedImage, promptText, onError).then(function(finalImage) {
+                d3dShowPhotoRealOverlay(d3dPhotoRealResultHtml(finalImage.url, isAr));
+                var saveWrap = document.getElementById('d3dPhotoRealSaveWrap');
+                if (saveWrap) saveWrap.appendChild(d3dCreateDownloadBtn(finalImage.url, 'lamsa-3d-photoreal.jpg'));
+                d3dRefreshCreditBalance();
+                if (window.NearbyStores) {
+                  var nearbyCountryCode = NearbyStores.countryFromLocale(currentLang);
+                  NearbyStores.render('nearbyStoresContainer', {
+                    countryCode: nearbyCountryCode,
+                    lang: currentLang
+                  });
+                  NearbyStores.renderShopSuggestions('shopSuggestContainer', {
+                    imageUrl: finalImage.url,
+                    countryCode: nearbyCountryCode,
+                    lang: currentLang
+                  });
+                } else {
+                  console.error('[nearby-stores] window.NearbyStores is undefined — js/nearby-stores.js failed to load');
+                }
+              });
             });
           });
         })
