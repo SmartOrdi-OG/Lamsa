@@ -136,7 +136,10 @@ export default async function handler(req, res) {
 
     if (!falRes.ok) {
       console.error('[api/status] fal.ai status/result error:', falRes.status, JSON.stringify(data));
-      await refundOnDeadRequest(request_id, 'fal.ai status/result ' + falRes.status);
+      // Include fal.ai's own error body (usually the actual validation
+      // message) -- a bare status code sent us chasing a routing bug twice
+      // already when the real cause was a body validation error instead.
+      await refundOnDeadRequest(request_id, 'fal.ai status/result ' + falRes.status + ' ' + JSON.stringify(data).slice(0, 500));
       return res.status(falRes.status).json({ error: 'Status check failed', details: data });
     }
 
