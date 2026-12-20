@@ -6649,6 +6649,86 @@
   // walls are real geometry in the depth map instead of two invented ones.
   // The live view's own camera is never touched, so nothing visibly
   // changes for the user other than the brief render-and-restore.
+  // Rectangles (in the floor plan's x/z) that the room's shape cuts out of
+  // its bounding box. 'diag' is treated as its full notch rectangle, which
+  // is conservative: it can only reject a clear view, never accept a
+  // blocked one.
+  function d3dCutRects() {
+    var rects = [];
+    if (d3dRoomShape === 'L' || d3dRoomShape === 'diag') {
+      rects.push({ x0: d3dRoomLen - d3dCutW, x1: d3dRoomLen, z0: 0, z1: d3dCutD });
+    } else if (d3dRoomShape === 'T') {
+      var stemLo = (d3dRoomLen - d3dStemW) / 2, stemHi = (d3dRoomLen + d3dStemW) / 2;
+      rects.push({ x0: 0, x1: stemLo, z0: 0, z1: d3dCutD });
+      rects.push({ x0: stemHi, x1: d3dRoomLen, z0: 0, z1: d3dCutD });
+    } else if (d3dRoomShape === 'U') {
+      var gapLo = (d3dRoomLen - d3dGapW) / 2, gapHi = (d3dRoomLen + d3dGapW) / 2;
+      rects.push({ x0: gapLo, x1: gapHi, z0: 0, z1: d3dCutD });
+    }
+    return rects.filter(function(r) { return r.x1 - r.x0 > 0.01 && r.z1 - r.z0 > 0.01; });
+  }
+
+  // True when the straight floor-plan line from a to b passes through any
+  // cut-out (i.e. through the walls around it). The last 5% next to the
+  // aim point is skipped: the aim point itself sits on a wall line.
+  function d3dLineHitsCut(a, b) {
+    var rects = d3dCutRects();
+    if (!rects.length) return false;
+    var steps = 80, pad = 0.02;
+    for (var i = 1; i < steps * 0.95; i++) {
+      var f = i / steps;
+      var x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f;
+      for (var k = 0; k < rects.length; k++) {
+        var r = rects[k];
+        if (x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad) return true;
+      }
+    }
+    return false;
+  }
+
+  // Shortest floor-plan distance from p to any cut-out block.
+  function d3dDistToCuts(p) {
+    var best = Infinity;
+    d3dCutRects().forEach(function(r) {
+      var dx = Math.max(r.x0 - p.x, 0, p.x - r.x1);
+      var dz = Math.max(r.z0 - p.z, 0, p.z - r.z1);
+      best = Math.min(best, Math.hypot(dx, dz));
+    });
+    return best;
+  }
+
+  // A capture spot is only usable when the straight view to the aim point
+  // stays clear of every cut-out AND the camera isn't standing right next
+  // to a cut-out's wall: at 0.35m away (what the clamp leaves) that wall
+  // fills most of the frame even when the centre of the view is clear.
+  function d3dCaptureSpotOk(c, lookAt) {
+    return Math.hypot(lookAt.x - c.x, lookAt.z - c.z) > 0.8
+      && d3dDistToCuts(c) >= 0.9
+      && !d3dLineHitsCut(c, lookAt);
+  }
+
+  function d3dPickClearCapturePos(pos, lookAt, standDistance) {
+    if (!d3dCutRects().length || d3dCaptureSpotOk(pos, lookAt)) return pos;
+    var rowZ = d3dCutD + standDistance;
+    var candidates = [
+      // Straight in front of the aim point, out of the cut-out's row.
+      fp3dClampToRoomShape(lookAt.x, Math.max(pos.z, rowZ), 0.35, 0.35),
+      // Same spot as before, stepped out of the cut-out's row along z.
+      fp3dClampToRoomShape(pos.x, Math.max(pos.z, rowZ), 0.35, 0.35),
+      // Centre of the open part below the cut-out row.
+      fp3dClampToRoomShape(d3dRoomLen / 2, (d3dCutD + d3dRoomWid) / 2, 0.35, 0.35),
+      // Centre of the whole room as a last resort.
+      fp3dClampToRoomShape(d3dRoomLen / 2, d3dRoomWid / 2, 0.35, 0.35)
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+      if (d3dCaptureSpotOk(candidates[i], lookAt)) return candidates[i];
+    }
+    // Nothing fully clear: take the candidate farthest from any cut-out.
+    var best = pos, bestD = d3dDistToCuts(pos);
+    candidates.forEach(function(c) { var d = d3dDistToCuts(c); if (d > bestD) { best = c; bestD = d; } });
+    return best;
+  }
+
   function d3dCaptureFrontalFrame() {
     var aspect = d3dRenderer.domElement.clientWidth / d3dRenderer.domElement.clientHeight;
     var frontalCamera = new THREE.PerspectiveCamera(70, aspect, 0.05, 60);
@@ -6709,6 +6789,17 @@
       pos = fp3dClampToRoomShape(nX, d3dRoomWid - standDistance, sideMargin, standDistance);
       lookAt = { x: nX, z: 0 };
     }
+    // On an L/T/U/diag room the clamp above can slide the camera sideways
+    // to just beside the cut-out block instead of out of its row, so the
+    // line of sight to the door runs straight into the cut-out's own wall
+    // (confirmed by a real user report: the preview frame was one brown
+    // wall filling the shot, with only a sliver of floor and rug at the
+    // bottom edge, and moving the live camera changed nothing because this
+    // capture never uses it). Check the straight line from the camera to
+    // its aim point against the cut-out and, if it is blocked, step the
+    // camera out of the cut-out's row instead, then fall back to the
+    // middle of the room's open part.
+    pos = d3dPickClearCapturePos(pos, lookAt, standDistance);
     frontalCamera.position.set(pos.x, eyeHeight, pos.z);
     frontalCamera.lookAt(lookAt.x, lookAtHeight, lookAt.z);
 
