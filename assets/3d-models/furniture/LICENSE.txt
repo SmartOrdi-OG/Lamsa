@@ -326,6 +326,16 @@ use) instead of on the floor.
 
 ---
 
+Wall Mirror
+
+Same Kenney Furniture Kit (2.0) pack and CC0 license (bathroomMirror.glb)
+as the existing floor-standing "Mirror" item -- no new download. Added
+a "Wall Mirror" entry that places the same model on a wall via the
+app's existing wall-click mechanism, since a mirror is typically hung
+rather than stood on the floor.
+
+---
+
 Modern Wardrobe / Modern Sideboard / Modern Shelf
 
 Created/distributed by Poly Haven (polyhaven.com)
