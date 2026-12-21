@@ -308,6 +308,11 @@ first for other free/CC0 modern bathroom fixtures (sinks, showers,
 tubs, toilets) and found nothing usable beyond what's already in this
 pack, so these two were the only new addition for this round.
 
+A wall-mounted variant, "Bathroom Wall Cabinet", was added afterwards
+reusing this same bathroomCabinetDrawer.glb file (no new download) —
+it's placed via the app's existing wall-click mechanism (the same one
+"Wall Cabinet", "Wall Clock", etc. use) instead of on the floor.
+
 ---
 
 Modern Wardrobe / Modern Sideboard / Modern Shelf

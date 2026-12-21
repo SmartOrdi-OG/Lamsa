@@ -857,7 +857,8 @@
     'Compact Nightstand': 'طاولة جانبية صغيرة', 'Wide Nightstand': 'طاولة جانبية عريضة',
     'Low Bench': 'مقعد منخفض', 'Bathroom Cabinet': 'خزانة حمام', 'Bathroom Drawer Cabinet': 'خزانة حمام بدرج',
     'Modern Wardrobe': 'خزانة ملابس مودرن', 'Modern Sideboard': 'خزانة تقديم مودرن',
-    'Modern Cabinet': 'خزانة مودرن', 'Modern Shelf': 'رف مودرن'
+    'Modern Cabinet': 'خزانة مودرن', 'Modern Shelf': 'رف مودرن',
+    'Bathroom Wall Cabinet': 'خزانة حمام معلقة'
   };
 
   // de/es/tr/fr/it/ru translations for every data-en/d3dTr() string on this
@@ -3635,6 +3636,44 @@
     return g;
   }
 
+  // Same convention as fp3dBuildWallCabinet above, just smaller and using
+  // the bathroomCabinetDrawer.glb model (already in this folder, wired as
+  // a floor item under the "Bathroom Drawer Cabinet" key) for a
+  // wall-mounted bathroom cabinet.
+  function fp3dBuildBathroomWallCabinet(color) {
+    var g = new THREE.Group();
+    g.userData.isModelBased = true;
+    var w = 0.5, h = 0.6, d = 0.2;
+    var placeholder = fp3dPolish(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: 0xDCC9A3, metalness: 0.05, roughness: 0.6 })));
+    g.add(placeholder);
+    fp3dLoadModelTemplate('bathroomCabinetDrawer.glb').then(function (template) {
+      var instance = template.clone(true);
+      var size = new THREE.Box3().setFromObject(instance).getSize(new THREE.Vector3());
+      instance.scale.set(
+        size.x > 0.0001 ? w / size.x : 1,
+        size.y > 0.0001 ? h / size.y : 1,
+        size.z > 0.0001 ? d / size.z : 1
+      );
+      var box = new THREE.Box3().setFromObject(instance);
+      var center = box.getCenter(new THREE.Vector3());
+      instance.position.x -= center.x;
+      instance.position.y -= center.y;
+      instance.position.z -= box.min.z;
+      instance.traverse(function (node) {
+        if (!node.isMesh) return;
+        fp3dTintModelMaterial(node, color);
+        node.castShadow = true;
+        node.receiveShadow = true;
+      });
+      g.remove(placeholder);
+      g.add(instance);
+      if (d3dRenderer && d3dScene && d3dCamera) d3dRenderer.render(d3dScene, d3dCamera);
+    }).catch(function (err) {
+      console.error('[design-3d] bathroom wall cabinet model failed to load, keeping box placeholder:', err);
+    });
+    return g;
+  }
+
   // Wall-mounted range hood — same convention, meant to be tapped into
   // place directly above a built-in stove the user already placed on the
   // floor (the wall-item click-to-place flow lets them pick that exact
@@ -5161,6 +5200,7 @@
       { key: 'Medicine Cabinet', icon: 'cabinet' },
       { key: 'Bathroom Cabinet', icon: 'cabinet' },
       { key: 'Bathroom Drawer Cabinet', icon: 'cabinet' },
+      { key: 'Bathroom Wall Cabinet', icon: 'cabinet' },
       { key: 'Shelf', icon: 'books' },
       { key: 'Towel Rail', icon: 'books' },
       { key: 'Bench', icon: 'chair' },
@@ -5489,7 +5529,7 @@
     return 'N';
   }
 
-  var D3D_WALL_ITEM_KEYS = ['switch', 'Wall Clock', 'AC Unit', 'Water Heater', 'Wall Light', 'Wall Art', 'Night Light', 'Wall Cabinet', 'Range Hood'];
+  var D3D_WALL_ITEM_KEYS = ['switch', 'Wall Clock', 'AC Unit', 'Water Heater', 'Wall Light', 'Wall Art', 'Night Light', 'Wall Cabinet', 'Bathroom Wall Cabinet', 'Range Hood'];
   var D3D_WALL_ITEM_DIMS = {
     switch: { w: 0.3, d: 0.2, h: 0.4 },
     'Wall Clock': { w: 0.32, d: 0.1, h: 0.32 },
@@ -5502,6 +5542,7 @@
     // light actually is — reuses fp3dBuildWallLight rather than a new build.
     'Night Light': { w: 0.1, d: 0.1, h: 0.1 },
     'Wall Cabinet': { w: 0.6, d: 0.32, h: 0.7 },
+    'Bathroom Wall Cabinet': { w: 0.5, d: 0.2, h: 0.6 },
     'Range Hood': { w: 0.6, d: 0.35, h: 0.4 }
   };
   function d3dBuildWallItemMesh(key) {
@@ -5512,6 +5553,7 @@
     if (key === 'Wall Light' || key === 'Night Light') return fp3dBuildWallLight(d3dFurnColor);
     if (key === 'Wall Art') return fp3dBuildWallArt(d3dFurnColor);
     if (key === 'Wall Cabinet') return fp3dBuildWallCabinet(d3dFurnColor);
+    if (key === 'Bathroom Wall Cabinet') return fp3dBuildBathroomWallCabinet(d3dFurnColor);
     if (key === 'Range Hood') return fp3dBuildRangeHood(d3dFurnColor);
     return d3dBuildSwitchMesh();
   }
