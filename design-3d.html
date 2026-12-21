@@ -855,7 +855,7 @@
     'Square Coffee Table': 'طاولة قهوة مربعة', 'Square Glass Coffee Table': 'طاولة قهوة زجاجية مربعة',
     'Cross-Leg Coffee Table': 'طاولة قهوة بأرجل متصالبة', 'Draped Coffee Table': 'طاولة قهوة مغطاة',
     'Compact Nightstand': 'طاولة جانبية صغيرة', 'Wide Nightstand': 'طاولة جانبية عريضة',
-    'Low Bench': 'مقعد منخفض', 'Bathroom Cabinet': 'خزانة حمام', 'Bathroom Drawer Cabinet': 'خزانة حمام بدرج',
+    'Low Bench': 'مقعد منخفض', 'Bathroom Cabinet': 'خزانة حمام', 'Compact Vanity': 'مغسلة صغيرة',
     'Modern Wardrobe': 'خزانة ملابس مودرن', 'Modern Sideboard': 'خزانة تقديم مودرن',
     'Modern Cabinet': 'خزانة مودرن', 'Modern Shelf': 'رف مودرن',
     'Bathroom Wall Cabinet': 'خزانة حمام معلقة'
@@ -3637,16 +3637,17 @@
   }
 
   // Same convention as fp3dBuildWallCabinet above, just smaller and using
-  // the bathroomCabinetDrawer.glb model (already in this folder, wired as
-  // a floor item under the "Bathroom Drawer Cabinet" key) for a
-  // wall-mounted bathroom cabinet.
+  // the bathroomCabinet.glb model (already in this folder, wired as a
+  // floor item under the "Bathroom Cabinet" key) for a wall-mounted
+  // bathroom cabinet. Not bathroomCabinetDrawer.glb -- that one turned
+  // out to be a small sink/vanity unit, not a plain cabinet.
   function fp3dBuildBathroomWallCabinet(color) {
     var g = new THREE.Group();
     g.userData.isModelBased = true;
     var w = 0.5, h = 0.6, d = 0.2;
     var placeholder = fp3dPolish(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: 0xDCC9A3, metalness: 0.05, roughness: 0.6 })));
     g.add(placeholder);
-    fp3dLoadModelTemplate('bathroomCabinetDrawer.glb').then(function (template) {
+    fp3dLoadModelTemplate('bathroomCabinet.glb').then(function (template) {
       var instance = template.clone(true);
       var size = new THREE.Box3().setFromObject(instance).getSize(new THREE.Vector3());
       instance.scale.set(
@@ -4245,7 +4246,11 @@
     { keys: ['wide nightstand', 'nightstand with table top'], w: 0.5, d: 0.4, h: 0.5, build: fp3dBuildNightstand, model: 'cabinetBedDrawerTable.glb' },
     { keys: ['low bench', 'low cushioned bench', 'low padded bench'], w: 0.9, d: 0.4, h: 0.38, build: fp3dBuildBench, model: 'benchCushionLow.glb' },
     { keys: ['bathroom cabinet'], w: 0.3, d: 0.18, h: 0.5, build: fp3dBuildCabinet, model: 'bathroomCabinet.glb' },
-    { keys: ['bathroom drawer cabinet', 'drawer bathroom cabinet'], w: 0.45, d: 0.35, h: 0.5, build: fp3dBuildCabinet, model: 'bathroomCabinetDrawer.glb' },
+    // bathroomCabinetDrawer.glb is actually a small sink basin on two
+    // drawers (a compact vanity), not a plain cabinet -- confirmed by
+    // screenshotting the model after a user report. Sized and built like
+    // the other vanities, just narrower.
+    { keys: ['compact vanity', 'small vanity'], w: 0.7, d: 0.5, h: 0.85, build: fp3dBuildVanity, model: 'bathroomCabinetDrawer.glb' },
     // Poly Haven CC0 downloads (converted from loose gltf+bin+textures to
     // single .glb with gltf-pipeline) — a genuinely different, more
     // contemporary-looking source than the Kenney Furniture Kit pack used
@@ -5199,7 +5204,7 @@
       { key: 'Bidet', icon: 'toilet' },
       { key: 'Medicine Cabinet', icon: 'cabinet' },
       { key: 'Bathroom Cabinet', icon: 'cabinet' },
-      { key: 'Bathroom Drawer Cabinet', icon: 'cabinet' },
+      { key: 'Compact Vanity', icon: 'sink' },
       { key: 'Bathroom Wall Cabinet', icon: 'cabinet' },
       { key: 'Shelf', icon: 'books' },
       { key: 'Towel Rail', icon: 'books' },

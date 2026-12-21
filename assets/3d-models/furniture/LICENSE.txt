@@ -296,7 +296,7 @@ needed for this batch.
 
 ---
 
-Bathroom Cabinet / Bathroom Drawer Cabinet
+Bathroom Cabinet / Compact Vanity
 
 Same Kenney Furniture Kit (2.0) pack and CC0 license as above
 (bathroomCabinet.glb, bathroomCabinetDrawer.glb) — both were already
@@ -308,10 +308,21 @@ first for other free/CC0 modern bathroom fixtures (sinks, showers,
 tubs, toilets) and found nothing usable beyond what's already in this
 pack, so these two were the only new addition for this round.
 
-A wall-mounted variant, "Bathroom Wall Cabinet", was added afterwards
-reusing this same bathroomCabinetDrawer.glb file (no new download) —
-it's placed via the app's existing wall-click mechanism (the same one
-"Wall Cabinet", "Wall Clock", etc. use) instead of on the floor.
+bathroomCabinetDrawer.glb was initially wired as a plain "Bathroom
+Drawer Cabinet", but a user report (with a screenshot of the model in
+the room view) and a follow-up render of the file in isolation showed
+it's actually a small sink basin with a faucet sitting on a two-drawer
+base, not a cabinet. Renamed to "Compact Vanity" and resized from
+cabinet-scale (w:0.45, d:0.35, h:0.5) to vanity-scale (w:0.7, d:0.5,
+h:0.85), matching the proportions of the existing "Vanity" item.
+
+A wall-mounted variant, "Bathroom Wall Cabinet", was added afterwards.
+It originally reused bathroomCabinetDrawer.glb too, which made no
+sense once that file was identified as a sink (a floating sink on a
+wall) — switched it to bathroomCabinet.glb, the genuine plain cabinet
+already described above, instead. It's placed via the app's existing
+wall-click mechanism (the same one "Wall Cabinet", "Wall Clock", etc.
+use) instead of on the floor.
 
 ---
 
