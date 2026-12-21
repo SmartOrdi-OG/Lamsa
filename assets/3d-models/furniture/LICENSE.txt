@@ -307,3 +307,34 @@ Checked Poly Haven, Kenney's own site, Quaternius and OpenGameArt
 first for other free/CC0 modern bathroom fixtures (sinks, showers,
 tubs, toilets) and found nothing usable beyond what's already in this
 pack, so these two were the only new addition for this round.
+
+---
+
+Modern Wardrobe / Modern Sideboard / Modern Shelf
+
+Created/distributed by Poly Haven (polyhaven.com)
+"Drawer Cabinet", "Modern Wooden Cabinet", "Steel Frame Shelves 01"
+
+License: Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Downloaded as loose 1k gltf+bin+textures via Poly Haven's public API,
+then packed into a single .glb each with gltf-pipeline (same
+conversion approach as the other *PolyHaven.glb files in this folder).
+
+Requested specifically as a more contemporary-looking alternative to
+the existing wardrobe/cabinet/shelf entries, all of which reuse the
+same few plain Kenney Furniture Kit models across every room category
+(bedroom "Wardrobe", living/office/kitchen "Cabinet", living/office/
+kitchen "Bookshelf"/"Shelf", dining "Sideboard"). Added as new,
+distinct items — "Modern Wardrobe" (bedroom), "Modern Sideboard"
+(living, dining), "Modern Cabinet" (office, kitchen — same model file
+as "Modern Sideboard", just a different display label per room), and
+"Modern Shelf" (living, office) — alongside each existing counterpart,
+not replacing it.
+
+IKEA, Möbelix and XXLutz were requested by name as a style reference
+(the clean-lined, light-wood/metal look their own product photos
+have), but their actual product models are commercial and
+copyrighted, so nothing was sourced from their sites — these three
+Poly Haven CC0 models were picked for a similar look instead.

@@ -855,7 +855,9 @@
     'Square Coffee Table': 'طاولة قهوة مربعة', 'Square Glass Coffee Table': 'طاولة قهوة زجاجية مربعة',
     'Cross-Leg Coffee Table': 'طاولة قهوة بأرجل متصالبة', 'Draped Coffee Table': 'طاولة قهوة مغطاة',
     'Compact Nightstand': 'طاولة جانبية صغيرة', 'Wide Nightstand': 'طاولة جانبية عريضة',
-    'Low Bench': 'مقعد منخفض', 'Bathroom Cabinet': 'خزانة حمام', 'Bathroom Drawer Cabinet': 'خزانة حمام بدرج'
+    'Low Bench': 'مقعد منخفض', 'Bathroom Cabinet': 'خزانة حمام', 'Bathroom Drawer Cabinet': 'خزانة حمام بدرج',
+    'Modern Wardrobe': 'خزانة ملابس مودرن', 'Modern Sideboard': 'خزانة تقديم مودرن',
+    'Modern Cabinet': 'خزانة مودرن', 'Modern Shelf': 'رف مودرن'
   };
 
   // de/es/tr/fr/it/ru translations for every data-en/d3dTr() string on this
@@ -4205,6 +4207,14 @@
     { keys: ['low bench', 'low cushioned bench', 'low padded bench'], w: 0.9, d: 0.4, h: 0.38, build: fp3dBuildBench, model: 'benchCushionLow.glb' },
     { keys: ['bathroom cabinet'], w: 0.3, d: 0.18, h: 0.5, build: fp3dBuildCabinet, model: 'bathroomCabinet.glb' },
     { keys: ['bathroom drawer cabinet', 'drawer bathroom cabinet'], w: 0.45, d: 0.35, h: 0.5, build: fp3dBuildCabinet, model: 'bathroomCabinetDrawer.glb' },
+    // Poly Haven CC0 downloads (converted from loose gltf+bin+textures to
+    // single .glb with gltf-pipeline) — a genuinely different, more
+    // contemporary-looking source than the Kenney Furniture Kit pack used
+    // for the plain "wardrobe"/"cabinet"/"shelf" entries elsewhere in this
+    // list, requested specifically for a more modern storage look.
+    { keys: ['modern wardrobe'], w: 1.15, d: 0.5, h: 1.9, build: fp3dBuildWardrobe, model: 'modernWardrobePolyHaven.glb' },
+    { keys: ['modern sideboard', 'modern cabinet'], w: 1.6, d: 0.45, h: 0.6, build: fp3dBuildCabinet, model: 'modernSideboardPolyHaven.glb' },
+    { keys: ['modern shelf', 'modern bookshelf'], w: 1.0, d: 0.35, h: 1.9, build: fp3dBuildBookshelf, model: 'modernShelfPolyHaven.glb' },
     { keys: ['dryer', 'clothes dryer', 'tumble dryer'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildWashingMachine, model: 'dryer.glb' },
     { keys: ['round shower'], w: 0.9, d: 0.9, h: 1.9, build: fp3dBuildShower, model: 'showerRound.glb' },
     { keys: ['square toilet', 'modern toilet'], w: 0.4, d: 0.6, h: 0.4, build: fp3dBuildToilet, model: 'toiletSquare.glb' },
@@ -5036,6 +5046,7 @@
       { key: 'Compact Nightstand', icon: 'cabinet' },
       { key: 'Wide Nightstand', icon: 'cabinet' },
       { key: 'Wardrobe', icon: 'cabinet' },
+      { key: 'Modern Wardrobe', icon: 'cabinet' },
       { key: 'Dresser', icon: 'cabinet' },
       { key: 'Dressing Table', icon: 'cabinet' },
       { key: 'Round Bed', icon: 'bed' },
@@ -5080,8 +5091,10 @@
       { key: 'TV', icon: 'tv' },
       { key: 'Bookshelf', icon: 'books' },
       { key: 'Low Shelf', icon: 'books' },
+      { key: 'Modern Shelf', icon: 'books' },
       { key: 'Display Cabinet', icon: 'cabinet' },
       { key: 'Slim Cabinet', icon: 'cabinet' },
+      { key: 'Modern Sideboard', icon: 'cabinet' },
       { key: 'Mirror', icon: 'mirror' },
       { key: 'Floor Lamp', icon: 'sparkle' },
       { key: 'Table Lamp', icon: 'bulb' },
@@ -5098,7 +5111,8 @@
       { key: 'Dining Chair', icon: 'chair' },
       { key: 'Rounded Chair', icon: 'chair' },
       { key: 'Bar Stool', icon: 'chair' },
-      { key: 'Sideboard', icon: 'cabinet' }
+      { key: 'Sideboard', icon: 'cabinet' },
+      { key: 'Modern Sideboard', icon: 'cabinet' }
     ] },
     { key: 'office', label: 'Office', icon: 'books', items: [
       { key: 'Desk', icon: 'table' },
@@ -5107,8 +5121,10 @@
       { key: 'Task Chair', icon: 'chair' },
       { key: 'Frame Chair', icon: 'chair' },
       { key: 'Bookshelf', icon: 'books' },
+      { key: 'Modern Shelf', icon: 'books' },
       { key: 'Cabinet', icon: 'cabinet' },
       { key: 'Slim Cabinet', icon: 'cabinet' },
+      { key: 'Modern Cabinet', icon: 'cabinet' },
       { key: 'Floor Lamp', icon: 'sparkle' }
     ] },
     { key: 'kitchen', label: 'Kitchen', icon: 'table', items: [
@@ -5125,6 +5141,7 @@
       { key: 'Wall Cabinet', icon: 'cabinet' },
       { key: 'Corner Cabinet', icon: 'cabinet' },
       { key: 'Drawer Cabinet', icon: 'cabinet' },
+      { key: 'Modern Cabinet', icon: 'cabinet' },
       { key: 'Fridge', icon: 'cabinet' },
       { key: 'Freezer', icon: 'cabinet' },
       { key: 'Dishwasher', icon: 'cabinet' },
