@@ -293,3 +293,17 @@ variant alongside its existing non-"modern" counterpart (e.g. "TV
 Cabinet" next to "TV Unit", "Compact Nightstand"/"Wide Nightstand"
 next to "Nightstand") rather than replacing it. No new downloads were
 needed for this batch.
+
+---
+
+Bathroom Cabinet / Bathroom Drawer Cabinet
+
+Same Kenney Furniture Kit (2.0) pack and CC0 license as above
+(bathroomCabinet.glb, bathroomCabinetDrawer.glb) — both were already
+present in this folder from the original pack import but not yet
+wired to a furniture type. Added as two new bathroom storage items,
+alongside the existing "Medicine Cabinet" (which is left as-is).
+Checked Poly Haven, Kenney's own site, Quaternius and OpenGameArt
+first for other free/CC0 modern bathroom fixtures (sinks, showers,
+tubs, toilets) and found nothing usable beyond what's already in this
+pack, so these two were the only new addition for this round.

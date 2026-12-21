@@ -820,7 +820,7 @@
     'Desk': 'مكتب', 'L-Shaped Desk': 'مكتب L', 'Task Chair': 'كرسي مكتب', 'Cabinet': 'خزانة',
     'Kitchen Island': 'جزيرة مطبخ', 'Kitchen Sink': 'مغسلة مطبخ', 'Stove': 'موقد', 'Microwave': 'مايكروويف',
     'Pantry Cabinet': 'خزانة مؤن', 'Fridge': 'ثلاجة',
-    'Vanity': 'طاولة زينة', 'Mirror': 'مرآة', 'Bathtub': 'حوض استحمام', 'Shower': 'دش',
+    'Vanity': 'مغسلة', 'Mirror': 'مرآة', 'Bathtub': 'حوض استحمام', 'Shower': 'دش',
     'Toilet': 'مرحاض', 'Shelf': 'رف', 'Towel Rail': 'حامل مناشف', 'Laundry Hamper': 'سلة غسيل',
     'Rocking Chair': 'كرسي هزاز', 'Toy Shelf': 'رف ألعاب', 'Play Tent': 'خيمة لعب',
     'Play Area': 'منطقة لعب', 'Toy Box': 'صندوق ألعاب', 'Switch': 'مفتاح كهرباء', 'switch': 'مفتاح كهرباء',
@@ -855,7 +855,7 @@
     'Square Coffee Table': 'طاولة قهوة مربعة', 'Square Glass Coffee Table': 'طاولة قهوة زجاجية مربعة',
     'Cross-Leg Coffee Table': 'طاولة قهوة بأرجل متصالبة', 'Draped Coffee Table': 'طاولة قهوة مغطاة',
     'Compact Nightstand': 'طاولة جانبية صغيرة', 'Wide Nightstand': 'طاولة جانبية عريضة',
-    'Low Bench': 'مقعد منخفض'
+    'Low Bench': 'مقعد منخفض', 'Bathroom Cabinet': 'خزانة حمام', 'Bathroom Drawer Cabinet': 'خزانة حمام بدرج'
   };
 
   // de/es/tr/fr/it/ru translations for every data-en/d3dTr() string on this
@@ -4203,6 +4203,8 @@
     { keys: ['compact nightstand', 'small modern nightstand'], w: 0.4, d: 0.35, h: 0.45, build: fp3dBuildNightstand, model: 'cabinetBed.glb' },
     { keys: ['wide nightstand', 'nightstand with table top'], w: 0.5, d: 0.4, h: 0.5, build: fp3dBuildNightstand, model: 'cabinetBedDrawerTable.glb' },
     { keys: ['low bench', 'low cushioned bench', 'low padded bench'], w: 0.9, d: 0.4, h: 0.38, build: fp3dBuildBench, model: 'benchCushionLow.glb' },
+    { keys: ['bathroom cabinet'], w: 0.3, d: 0.18, h: 0.5, build: fp3dBuildCabinet, model: 'bathroomCabinet.glb' },
+    { keys: ['bathroom drawer cabinet', 'drawer bathroom cabinet'], w: 0.45, d: 0.35, h: 0.5, build: fp3dBuildCabinet, model: 'bathroomCabinetDrawer.glb' },
     { keys: ['dryer', 'clothes dryer', 'tumble dryer'], w: 0.6, d: 0.6, h: 0.85, build: fp3dBuildWashingMachine, model: 'dryer.glb' },
     { keys: ['round shower'], w: 0.9, d: 0.9, h: 1.9, build: fp3dBuildShower, model: 'showerRound.glb' },
     { keys: ['square toilet', 'modern toilet'], w: 0.4, d: 0.6, h: 0.4, build: fp3dBuildToilet, model: 'toiletSquare.glb' },
@@ -5140,6 +5142,8 @@
       { key: 'Toilet', icon: 'toilet' },
       { key: 'Bidet', icon: 'toilet' },
       { key: 'Medicine Cabinet', icon: 'cabinet' },
+      { key: 'Bathroom Cabinet', icon: 'cabinet' },
+      { key: 'Bathroom Drawer Cabinet', icon: 'cabinet' },
       { key: 'Shelf', icon: 'books' },
       { key: 'Towel Rail', icon: 'books' },
       { key: 'Bench', icon: 'chair' },
