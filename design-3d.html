@@ -4598,6 +4598,37 @@
     }
   }
 
+  // Builds one fabric panel as real pleated geometry instead of a flat
+  // decal: a subdivided plane whose vertices are pushed forward along Z in
+  // a repeating wave, so the folds are actual 3D form that catches the
+  // scene's light (hence MeshStandardMaterial, not the flat MeshBasicMaterial
+  // flat panels used before). The wave is shifted to [0, foldDepth] rather
+  // than centered on 0 so every fold bulges toward the room and nothing
+  // dips behind the panel's own base plane (which would poke into the
+  // wall). foldAlongHeight swaps which axis the wave runs along: false for
+  // vertical pleats (hanging drapes), true for horizontal pleats (a rolled
+  // shade).
+  function fp3dBuildPleatedPanel(width, height, color, opacity, foldCount, foldDepth, foldAlongHeight) {
+    var waveSegs = Math.max(8, foldCount * 6);
+    var segX = foldAlongHeight ? 2 : waveSegs;
+    var segY = foldAlongHeight ? waveSegs : 2;
+    var geo = new THREE.PlaneGeometry(width, height, segX, segY);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var coord = foldAlongHeight ? (pos.getY(i) / height + 0.5) : (pos.getX(i) / width + 0.5);
+      var wave = (Math.sin(coord * foldCount * Math.PI * 2) + 1) / 2;
+      pos.setZ(i, wave * foldDepth);
+    }
+    geo.computeVertexNormals();
+    var mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      color: color, roughness: 0.88, metalness: 0,
+      transparent: opacity < 1, opacity: opacity, side: THREE.DoubleSide
+    }));
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
   // Curtains hung at a window opening. Built in the opening's own local
   // frame (y measured from the floor) so the caller can position/rotate
   // it exactly like fp3dBuildOpeningMark.
@@ -4611,34 +4642,35 @@
 
     if (s.indexOf('roman') !== -1 || s.indexOf('shade') !== -1) {
       var bandH = 0.4, bandY = 1.9;
-      var shade = new THREE.Mesh(new THREE.PlaneGeometry(windowW * 0.92, bandH), new THREE.MeshBasicMaterial({ color: 0xD9CBB0, side: THREE.DoubleSide }));
+      var shade = fp3dBuildPleatedPanel(windowW * 0.92, bandH, 0xD9CBB0, 1, 4, 0.035, true);
       shade.position.set(0, bandY, 0.006);
       g.add(shade);
-      for (var i = 1; i <= 3; i++) {
-        var fold = new THREE.Mesh(new THREE.PlaneGeometry(windowW * 0.92, 0.018), new THREE.MeshBasicMaterial({ color: 0xBBA988, side: THREE.DoubleSide }));
-        fold.position.set(0, bandY - bandH / 2 + i * (bandH / 4), 0.007);
-        g.add(fold);
-      }
       return g;
     }
 
     if (s.indexOf('blind') !== -1) {
       var slatCount = 12, slatH = panelH / slatCount;
       for (var bi = 0; bi < slatCount; bi++) {
-        var slat = new THREE.Mesh(new THREE.PlaneGeometry(windowW * 0.94, slatH * 0.82), new THREE.MeshBasicMaterial({ color: 0xDCD6C4, side: THREE.DoubleSide }));
-        slat.position.set(0, topY - slatH / 2 - bi * slatH, 0.006);
+        // A thin box, not a flat plane, so each slat has real depth, plus a
+        // slight tilt -- the angled-louvre look of actual closed blinds,
+        // which only reads as 3D once the material responds to light.
+        var slat = new THREE.Mesh(new THREE.BoxGeometry(windowW * 0.94, slatH * 0.82, 0.012), new THREE.MeshStandardMaterial({ color: 0xDCD6C4, roughness: 0.6, metalness: 0.05 }));
+        slat.position.set(0, topY - slatH / 2 - bi * slatH, 0.012);
+        slat.rotation.x = 0.35;
+        slat.castShadow = true;
+        slat.receiveShadow = true;
         g.add(slat);
       }
       return g;
     }
 
-    var color = 0xB08968, opacity = 1, panelFrac = 0.24;
-    if (s.indexOf('sheer') !== -1) { color = 0xF2EFE6; opacity = 0.5; panelFrac = 0.18; }
-    else if (s.indexOf('blackout') !== -1) { color = 0x2B2B2E; opacity = 1; panelFrac = 0.26; }
+    var color = 0xB08968, opacity = 1, panelFrac = 0.24, foldDepth = 0.05;
+    if (s.indexOf('sheer') !== -1) { color = 0xF2EFE6; opacity = 0.5; panelFrac = 0.18; foldDepth = 0.035; }
+    else if (s.indexOf('blackout') !== -1) { color = 0x2B2B2E; opacity = 1; panelFrac = 0.26; foldDepth = 0.06; }
 
     var panelW = windowW * panelFrac;
     [-1, 1].forEach(function(side) {
-      var panel = new THREE.Mesh(new THREE.PlaneGeometry(panelW, panelH), new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide, transparent: opacity < 1, opacity: opacity }));
+      var panel = fp3dBuildPleatedPanel(panelW, panelH, color, opacity, 5, foldDepth, false);
       panel.position.set(side * (windowW / 2 + panelW / 2 - panelW * 0.15), midY, 0.005);
       g.add(panel);
     });
