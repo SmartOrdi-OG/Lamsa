@@ -59,9 +59,17 @@ export function computeLintelSchedule(rooms, walls, defaultWallHeight, t = (s) =
 
   (rooms || []).forEach((room) => {
     const wallHeight = room.wall_height ?? defaultWallHeight;
-    const { wallLoadKnPerM } = computeWallLoadKnPerM(room, wallHeight);
+    const { wallLoadKnPerM, bySide } = computeWallLoadKnPerM(room, wallHeight);
     (room.openings || []).forEach((o) => {
-      entries.push({ o, floor: room.floor ?? 0, location: room.name || t('Room'), wallLoadKnPerM, selfWeightOnly: false });
+      // Use this opening's own wall's tributary load when we have a
+      // per-side breakdown (a rectangular room) -- a short wall carries
+      // less than the room's governing (worst-case) wall, so sizing its
+      // lintel off that instead of the room-wide max avoids
+      // over-building it. A free-form room's edge doesn't map to
+      // top/bottom/left/right, so it falls back to the room's single
+      // wallLoadKnPerM, same as before.
+      const loadForThisWall = (bySide && o.wall && bySide[o.wall] != null) ? bySide[o.wall] : wallLoadKnPerM;
+      entries.push({ o, floor: room.floor ?? 0, location: room.name || t('Room'), wallLoadKnPerM: loadForThisWall, selfWeightOnly: false });
     });
   });
 

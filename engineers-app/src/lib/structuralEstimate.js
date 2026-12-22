@@ -50,18 +50,68 @@ export function roomPerimeter(room) {
   return 2 * (room.gw + room.gh);
 }
 
-// One room's approximate per-linear-meter wall load (slab reaction +
-// wall self-weight) — the shared core of the footing estimate below AND
-// of lintelEstimate.js's beam/lintel sizing over that room's own
-// openings, so both use the exact same number rather than two subtly
-// different formulas. Deliberately simplified: the room's own slab load
-// is spread EVENLY across its whole perimeter (not a one-way/two-way
-// span analysis, which would need the exact wall graph including
-// shared/merged walls between rooms) — an honest coarse approximation
-// appropriate for a preliminary estimate, not a substitute for a real
-// one-way/two-way load-path analysis. Does not accumulate load from
-// floors above/below — each room's walls carry only that room's own
-// slab + their own self-weight.
+// Splits a rectangular slab's load between its short walls (length
+// shortSpanM) and long walls (length longSpanM) using the standard
+// 45-degree tributary-area ("yield line") method taught for RC slabs
+// supported on 4 sides: corner lines at 45 degrees divide the slab into
+// 2 triangles bearing on the short walls and 2 trapezoids bearing on the
+// long ones. Past a 2:1 long/short ratio, common RC design practice
+// treats the slab as spanning one-way only — essentially none of the
+// load reaches the short walls, and the two long walls each carry half
+// the total slab load directly. slabKpa is dead+live combined (kPa);
+// the returned values are kN/m, the slab's contribution only (wall
+// self-weight is uniform per linear meter regardless of span direction,
+// so callers add it afterward).
+export function computeTributaryWallLoads(shortSpanM, longSpanM, slabKpa) {
+  if (!(shortSpanM > 0) || !(longSpanM > 0)) return { shortWallKnPerM: 0, longWallKnPerM: 0, isOneWay: false };
+  if (longSpanM / shortSpanM >= 2) {
+    return { shortWallKnPerM: 0, longWallKnPerM: slabKpa * shortSpanM / 2, isOneWay: true };
+  }
+  return {
+    shortWallKnPerM: slabKpa * shortSpanM / 4,
+    longWallKnPerM: slabKpa * shortSpanM / 2 - slabKpa * shortSpanM * shortSpanM / (4 * longSpanM),
+    isOneWay: false,
+  };
+}
+
+// Per-side (top/bottom/left/right) wall load for a RECTANGULAR room —
+// top/bottom run along gw, left/right run along gh, matching the
+// Opening.wall side labels in types.js. Returns null for a free-form
+// (points-based) room: an arbitrary polygon has no unambiguous "short
+// wall / long wall" pairing, so those keep the older area-averaged
+// fallback in computeWallLoadKnPerM below instead.
+export function computeWallLoadsBySide(room, wallHeight) {
+  if (room.points && room.points.length >= 3) return null;
+  const w = room.gw, h = room.gh;
+  if (!(w > 0) || !(h > 0)) return null;
+
+  const isRoof = room.has_roof !== false;
+  const deadKpa = isRoof ? ROOF_DEAD_LOAD_KPA : FLOOR_DEAD_LOAD_KPA;
+  const liveKpa = isRoof ? ROOF_LIVE_LOAD_KPA : LIVE_LOAD_RESIDENTIAL_KPA;
+  const slabKpa = deadKpa + liveKpa;
+  const wallSelfWeightKnPerM = (wallHeight || 2.7) * WALL_T * WALL_UNIT_WEIGHT_KN_M3;
+
+  const shortSpan = Math.min(w, h), longSpan = Math.max(w, h);
+  const { shortWallKnPerM, longWallKnPerM, isOneWay } = computeTributaryWallLoads(shortSpan, longSpan, slabKpa);
+  const wIsShort = w <= h;
+  const topBottom = (wIsShort ? shortWallKnPerM : longWallKnPerM) + wallSelfWeightKnPerM;
+  const leftRight = (wIsShort ? longWallKnPerM : shortWallKnPerM) + wallSelfWeightKnPerM;
+  return { isOneWay, top: topBottom, bottom: topBottom, left: leftRight, right: leftRight };
+}
+
+// One room's per-linear-meter wall load (slab reaction + wall
+// self-weight) — the shared core of the footing estimate below AND of
+// lintelEstimate.js's beam/lintel sizing over that room's own openings,
+// so both use the exact same numbers rather than two subtly different
+// formulas. For a rectangular room, wallLoadKnPerM is now the GOVERNING
+// (highest-loaded) side from computeWallLoadsBySide above — the one
+// that actually decides whether the footing is adequate — with the full
+// per-side breakdown also returned for the report/lintel schedule to
+// use. A free-form (points-based) room has no such breakdown (bySide is
+// null) and keeps the previous area-averaged-across-the-whole-perimeter
+// approximation. Neither path accumulates load from floors above/below
+// — each room's walls carry only that room's own slab + their own
+// self-weight.
 export function computeWallLoadKnPerM(room, wallHeight) {
   const areaM2 = roomArea(room);
   const perimeterM = roomPerimeter(room);
@@ -70,12 +120,17 @@ export function computeWallLoadKnPerM(room, wallHeight) {
   const liveKpa = isRoof ? ROOF_LIVE_LOAD_KPA : LIVE_LOAD_RESIDENTIAL_KPA;
   const slabLoadKn = areaM2 * (deadKpa + liveKpa);
   const wallSelfWeightKnPerM = (wallHeight || 2.7) * WALL_T * WALL_UNIT_WEIGHT_KN_M3;
-  const wallLoadKnPerM = perimeterM > 0 ? slabLoadKn / perimeterM + wallSelfWeightKnPerM : wallSelfWeightKnPerM;
-  return { areaM2, perimeterM, isRoof, slabLoadKn, wallSelfWeightKnPerM, wallLoadKnPerM };
+
+  const bySide = computeWallLoadsBySide(room, wallHeight);
+  const wallLoadKnPerM = bySide
+    ? Math.max(bySide.top, bySide.bottom, bySide.left, bySide.right)
+    : (perimeterM > 0 ? slabLoadKn / perimeterM + wallSelfWeightKnPerM : wallSelfWeightKnPerM);
+
+  return { areaM2, perimeterM, isRoof, slabLoadKn, wallSelfWeightKnPerM, wallLoadKnPerM, bySide };
 }
 
 export function computeRoomLoad(room, wallHeight, soilBearingKpa) {
-  const { areaM2, isRoof, slabLoadKn, wallLoadKnPerM } = computeWallLoadKnPerM(room, wallHeight);
+  const { areaM2, isRoof, slabLoadKn, wallLoadKnPerM, bySide } = computeWallLoadKnPerM(room, wallHeight);
   const requiredFootingWidthM = wallLoadKnPerM / soilBearingKpa;
   return {
     roomId: room.id,
@@ -84,6 +139,7 @@ export function computeRoomLoad(room, wallHeight, soilBearingKpa) {
     isRoof,
     slabLoadKn,
     wallLoadKnPerM,
+    bySide,
     requiredFootingWidthM,
     exceedsDrawnFooting: requiredFootingWidthM > DRAWN_FOOTING_WIDTH_M,
   };
