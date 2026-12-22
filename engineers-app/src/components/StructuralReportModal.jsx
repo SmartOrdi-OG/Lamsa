@@ -64,7 +64,14 @@ export default function StructuralReportModal({ rooms, walls, wallHeight, t, onC
                   <tr key={r.roomId} style={{ borderBottom: '1px solid #f3f4f6' }}>
                     <td style={{ padding: '6px 8px' }}>{r.name}</td>
                     <td style={{ padding: '6px 8px' }}>{fmt(r.areaM2)}</td>
-                    <td style={{ padding: '6px 8px' }}>{fmt(r.slabLoadKn)}</td>
+                    <td style={{ padding: '6px 8px' }}>
+                      {fmt(r.slabLoadKn)}
+                      {r.accumulatedAboveKn > 0.05 && (
+                        <div style={{ fontSize: 10.5, color: '#9ca3af', fontWeight: 400, marginTop: 2 }}>
+                          {t('+ {v} kN from floor(s) above').replace('{v}', fmt(r.accumulatedAboveKn))}
+                        </div>
+                      )}
+                    </td>
                     <td style={{ padding: '6px 8px' }}>
                       {fmt(r.wallLoadKnPerM, 2)}
                       {r.bySide && (

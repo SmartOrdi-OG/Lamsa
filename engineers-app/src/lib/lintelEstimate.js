@@ -1,5 +1,5 @@
 import { resolveOpeningWidth, WALL_T } from './build3d.js';
-import { computeWallLoadKnPerM, WALL_UNIT_WEIGHT_KN_M3 } from './structuralEstimate.js';
+import { computeWallLoadKnPerM, computeAccumulatedLoads, WALL_UNIT_WEIGHT_KN_M3 } from './structuralEstimate.js';
 
 // Preliminary lintel/beam sizing over door and window openings — the
 // natural follow-up to structuralEstimate.js's footing estimate, same
@@ -8,8 +8,10 @@ import { computeWallLoadKnPerM, WALL_UNIT_WEIGHT_KN_M3 } from './structuralEstim
 //
 // Load model: a room's opening is treated as carrying the SAME
 // per-linear-meter wall load already computed for that room
-// (computeWallLoadKnPerM — slab reaction + full wall self-weight),
-// applied as a uniform load across the opening's span. Real lintel
+// (computeWallLoadKnPerM — slab reaction + full wall self-weight +,
+// for a lower floor, whatever load computeAccumulatedLoads worked out
+// is coming down from the floor(s) above it), applied as a uniform load
+// across the opening's span. Real lintel
 // design usually credits a masonry "relieving arch" that lets load
 // disperse around the opening instead of bearing on it directly — this
 // tool doesn't model that, so treating the full per-meter wall load as
@@ -56,10 +58,11 @@ function lintelFromSpan(o, wallLoadKnPerM) {
 // that adds/removes/reorders openings can renumber both the same way).
 export function computeLintelSchedule(rooms, walls, defaultWallHeight, t = (s) => s) {
   const entries = [];
+  const accumulatedAbove = computeAccumulatedLoads(rooms || [], defaultWallHeight);
 
   (rooms || []).forEach((room) => {
     const wallHeight = room.wall_height ?? defaultWallHeight;
-    const { wallLoadKnPerM, bySide } = computeWallLoadKnPerM(room, wallHeight);
+    const { wallLoadKnPerM, bySide } = computeWallLoadKnPerM(room, wallHeight, accumulatedAbove.get(room.id) ?? 0);
     (room.openings || []).forEach((o) => {
       // Use this opening's own wall's tributary load when we have a
       // per-side breakdown (a rectangular room) -- a short wall carries
