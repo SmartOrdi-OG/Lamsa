@@ -65,7 +65,16 @@ export default function StructuralReportModal({ rooms, walls, wallHeight, t, onC
                     <td style={{ padding: '6px 8px' }}>{r.name}</td>
                     <td style={{ padding: '6px 8px' }}>{fmt(r.areaM2)}</td>
                     <td style={{ padding: '6px 8px' }}>{fmt(r.slabLoadKn)}</td>
-                    <td style={{ padding: '6px 8px' }}>{fmt(r.wallLoadKnPerM, 2)}</td>
+                    <td style={{ padding: '6px 8px' }}>
+                      {fmt(r.wallLoadKnPerM, 2)}
+                      {r.bySide && (
+                        <div style={{ fontSize: 10.5, color: '#9ca3af', fontWeight: 400, marginTop: 2 }}>
+                          {r.bySide.isOneWay
+                            ? t('one-way span — long walls {v}, short walls ~0').replace('{v}', fmt(r.wallLoadKnPerM, 2))
+                            : t('top/bottom {tb} · left/right {lr}').replace('{tb}', fmt(r.bySide.top, 2)).replace('{lr}', fmt(r.bySide.left, 2))}
+                        </div>
+                      )}
+                    </td>
                     <td style={{ padding: '6px 8px', color: r.exceedsDrawnFooting ? '#b45309' : 'inherit', fontWeight: r.exceedsDrawnFooting ? 700 : 400 }}>
                       {fmt(r.requiredFootingWidthM, 2)}
                       {r.exceedsDrawnFooting ? ' ⚠' : ''}

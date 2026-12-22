@@ -179,6 +179,8 @@ export const AR = {
   'Area (m²)': 'المساحة (م²)',
   'Slab load (kN)': 'حمل البلاطة (kN)',
   'Wall load (kN/m)': 'حمل الجدار (kN/م)',
+  'one-way span — long walls {v}, short walls ~0': 'امتداد باتجاه واحد — الجدران الطويلة {v}، الجدران القصيرة ~0',
+  'top/bottom {tb} · left/right {lr}': 'أعلى/أسفل {tb} · يمين/يسار {lr}',
   'Required footing width (m)': 'عرض القاعدة المطلوب (م)',
   'Total load: {load} kN over {area} m² footprint': 'الحمل الإجمالي: {load} kN على مساحة بصمة {area} م²',
   '⚠ marks a room whose estimated required footing width exceeds the {width} m footing this app currently draws.':
