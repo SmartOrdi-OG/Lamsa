@@ -18,10 +18,15 @@
 // - A sloped roof is exported as a flat slab at wall-top height (same
 //   footprint as the room) — the actual slope needs a more involved
 //   IfcShapeRepresentation this v1 doesn't build.
-// - Doors/windows are simplified boxes at the opening (real width/height)
-//   — without the full IfcRelVoidsElement/IfcOpeningElement relationship
-//   some strict BIM checkers look for specifically; visually/volumetrically
-//   correct, just not that full semantic relationship.
+// - Doors/windows carry the full IfcOpeningElement/IfcRelVoidsElement/
+//   IfcRelFillsElement relationship set (see addWallEdge below), so a BIM
+//   tool recognizes each one as hosted in its wall's opening, not
+//   just a box that happens to overlap it — but the host wall itself is
+//   still this file's own pre-segmented pillar geometry (no boolean solid
+//   actually gets cut), so a strict boolean-void checker specifically
+//   verifying the host wall's own solid against the opening's would still
+//   flag a mismatch; the semantic relationship a schedule/host-wall query
+//   needs is there, the CSG geometry isn't.
 // - Furniture isn't exported (this is a model of the building itself, not
 //   its contents) — matches the DXF/3D exports' own scope.
 // - The foundation/footing footprint is the same bounding-box
@@ -161,11 +166,14 @@ function addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, pla
   const resolved = edgeOpenings.map((o) => ({ ...openingRowToShape(o, length, wallHeight), id: o.id }));
   const { pillars, openings } = wallSegments(resolved, length);
 
+  const pillarWalls = [];
   pillars.forEach(([a, b]) => {
     const corners = rectPoints(p1.x, p1.y, ux, uy, nx, ny, a, b, half);
     const solidId = extrudedSolid(w, corners, wallHeight, 0, ctx.zAxis, ctx.xAxis, ctx.zAxis);
     const shapeId = productShape(w, ctx.context, solidId);
-    elementIds.push(addBuildingElement(w, "IFCWALL", ".SOLIDWALL.", ownerHistory, "Wall", placementId, shapeId));
+    const id = addBuildingElement(w, "IFCWALL", ".SOLIDWALL.", ownerHistory, "Wall", placementId, shapeId);
+    elementIds.push(id);
+    pillarWalls.push({ a, b, id });
   });
 
   openings.forEach((o) => {
@@ -185,10 +193,34 @@ function addWallEdge(w, ctx, p1, p2, edgeOpenings, wallHeight, ownerHistory, pla
     const fixtureSolid = extrudedSolid(w, corners, o.openH, o.sill, ctx.zAxis, ctx.xAxis, ctx.zAxis);
     const fixtureShape = productShape(w, ctx.context, fixtureSolid);
     const tag = tagMap && tagMap.get(o.id);
-    if (o.isDoor) {
-      elementIds.push(addFixtureElement(w, "IFCDOOR", ".DOOR.", ownerHistory, tag ? `Door ${tag}` : "Door", placementId, fixtureShape, o.openH, o.width));
-    } else {
-      elementIds.push(addFixtureElement(w, "IFCWINDOW", ".WINDOW.", ownerHistory, tag ? `Window ${tag}` : "Window", placementId, fixtureShape, o.openH, o.width));
+    const fixtureId = o.isDoor
+      ? addFixtureElement(w, "IFCDOOR", ".DOOR.", ownerHistory, tag ? `Door ${tag}` : "Door", placementId, fixtureShape, o.openH, o.width)
+      : addFixtureElement(w, "IFCWINDOW", ".WINDOW.", ownerHistory, tag ? `Window ${tag}` : "Window", placementId, fixtureShape, o.openH, o.width);
+    elementIds.push(fixtureId);
+
+    // IfcOpeningElement + IfcRelVoidsElement/IfcRelFillsElement: the formal
+    // IFC4 relationship a real BIM tool (Revit, ArchiCAD) looks for to
+    // recognize this door/window as actually HOSTED in a specific wall's
+    // opening -- for its own door/window schedules and "find host wall"
+    // queries -- rather than just a box that happens to sit where the wall
+    // is. Reuses the fixture's own box (full wall thickness, sill-to-
+    // header) as the opening's void shape. This doesn't change this
+    // file's existing pillar-based wall geometry (the pillars already stop
+    // short of the opening on their own, geometrically) -- so this adds the
+    // semantic relationship data a schedule/host query needs, not a full
+    // boolean-subtraction solid-modeling pipeline. The void is related to
+    // whichever adjacent pillar actually borders it; an opening with no
+    // bordering pillar on either side (two openings separated by zero wall)
+    // still gets IfcRelFillsElement, just no host-wall relation -- a real
+    // but rare edge case, left as-is rather than inventing a host.
+    const openingSolid = extrudedSolid(w, corners, o.openH, o.sill, ctx.zAxis, ctx.xAxis, ctx.zAxis);
+    const openingShape = productShape(w, ctx.context, openingSolid);
+    const openingId = addBuildingElement(w, "IFCOPENINGELEMENT", ".OPENING.", ownerHistory, o.isDoor ? "Door Opening" : "Window Opening", placementId, openingShape);
+    w.add(`IFCRELFILLSELEMENT('${randomIfcGuid()}',#${ownerHistory},$,$,#${openingId},#${fixtureId})`);
+
+    const hostWall = pillarWalls.find((p) => Math.abs(p.b - o.start) < 0.05) || pillarWalls.find((p) => Math.abs(p.a - (o.start + o.width)) < 0.05);
+    if (hostWall) {
+      w.add(`IFCRELVOIDSELEMENT('${randomIfcGuid()}',#${ownerHistory},$,$,#${hostWall.id},#${openingId})`);
     }
   });
 }
