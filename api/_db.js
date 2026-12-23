@@ -526,6 +526,10 @@ function referralCountKey(email) {
   return 'lamsa:referrals:' + email.trim().toLowerCase();
 }
 
+function referralIpKey(referrerEmail, ip) {
+  return 'lamsa:referral-ip:' + referrerEmail.trim().toLowerCase() + ':' + ip;
+}
+
 // Every user gets one stable short code the first time it's asked for
 // (shown on their own invite link), generated lazily rather than at
 // account creation so it also backfills accounts created before this
@@ -558,10 +562,30 @@ export async function getReferralCount(email) {
 // new-user email is recorded as referred — the NX guard makes this safe to
 // call from a retried request (Telegram login re-runs on every open) without
 // paying out more than once for the same signup.
-export async function recordReferral(referrerEmail, newUserEmail) {
+//
+// `ip` (optional — callers that can't determine one pass undefined, and
+// fail open) adds a second gate: a given referrer only ever gets credited
+// once per IP. Without it, a referrer signing up unlimited disposable
+// emails from their own device and referring each one to themselves was a
+// trivial way to mint unlimited credit — for both halves of the bonus,
+// since they also control the "new" account collecting its own +1.
+// Scoped to (referrer, ip) rather than IP alone, so two different real
+// people sharing one network can still each refer their own friends —
+// only the same referrer repeatedly cashing in from the same IP is
+// blocked, and the whole payout (both credits, the referral count) is
+// withheld rather than just the referrer's half, since a blocked referral
+// here is presumed to not be a genuine new signup either. Not a perfect
+// fingerprint (a determined abuser can still cycle IPs) — it raises the
+// cost of this without claiming to eliminate it.
+export async function recordReferral(referrerEmail, newUserEmail, ip) {
   const guardKey = 'lamsa:referred_recorded:' + newUserEmail.trim().toLowerCase();
   const first = await redis.set(guardKey, referrerEmail.trim().toLowerCase(), { nx: true });
   if (first !== 'OK' && first !== true) return false;
+
+  if (ip) {
+    const claimed = await redis.set(referralIpKey(referrerEmail, ip), newUserEmail, { nx: true });
+    if (claimed !== 'OK' && claimed !== true) return false;
+  }
 
   await redis.incr(referralCountKey(referrerEmail));
   await addCredits(referrerEmail, 1);
