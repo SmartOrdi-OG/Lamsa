@@ -271,6 +271,34 @@ export default function EditorView({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  // 2D/3D split was a fixed 50/50 — fine as a default, but a plan-heavy
+  // session wants more room for the 2D canvas while a materials/lighting
+  // pass wants more room for the 3D viewport, and there was no way to ask
+  // for either. panesRef measures the row (or, stacked on narrow, column)
+  // the two panes share; splitRatio is the 2D pane's share of it (0.2-0.8,
+  // same clamp both orientations) and the divider below drags it via
+  // pointer capture rather than separate mouse/touch listeners, so it
+  // tracks correctly through a touch-drag too.
+  const panesRef = useRef(null);
+  const [splitRatio, setSplitRatio] = useState(0.5);
+  const [draggingSplit, setDraggingSplit] = useState(false);
+  function handleSplitPointerDown(e) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDraggingSplit(true);
+  }
+  function handleSplitPointerMove(e) {
+    if (!draggingSplit || !panesRef.current) return;
+    const rect = panesRef.current.getBoundingClientRect();
+    const ratio = isNarrow
+      ? (e.clientY - rect.top) / rect.height
+      : (e.clientX - rect.left) / rect.width;
+    setSplitRatio(Math.min(0.8, Math.max(0.2, ratio)));
+  }
+  function handleSplitPointerUp() {
+    setDraggingSplit(false);
+  }
+
   // Cmd/Ctrl+Z to undo, Cmd/Ctrl+Shift+Z (or Cmd/Ctrl+Y) to redo — ignored
   // while typing in a text field/select so it doesn't fight the browser's
   // own undo inside the room-name input, etc.
@@ -708,7 +736,13 @@ export default function EditorView({
             </div>
           </div>
         )}
-        <div style={isNarrow ? { flex: '0 0 auto', maxHeight: '50%', overflow: 'auto' } : { flex: 1, overflow: 'auto' }}>
+        <div
+          ref={panesRef}
+          onPointerMove={handleSplitPointerMove}
+          onPointerUp={handleSplitPointerUp}
+          style={{ display: 'flex', flexDirection: isNarrow ? 'column' : 'row', flex: 1, minHeight: 0, minWidth: 0 }}
+        >
+        <div style={isNarrow ? { flex: `0 0 ${splitRatio * 100}%`, overflow: 'auto', minHeight: 0 } : { flex: `0 0 ${splitRatio * 100}%`, overflow: 'auto', minWidth: 0 }}>
           <PlanEditor2D
             rooms={buildingRooms}
             stairs={buildingStairs}
@@ -769,7 +803,25 @@ export default function EditorView({
             onAddWallOpening={actions.addWallOpening}
           />
         </div>
-        <div style={{ flex: 1, minHeight: 0 }}>
+
+        {/* Drag to resize the 2D/3D split — onPointerMove/Up live on
+            panesRef above (not this handle) so a fast drag that outruns
+            the pointer isn't lost the moment it leaves this thin strip;
+            setPointerCapture on pointerdown below is what keeps delivering
+            those events to it/its ancestor regardless of what's under the
+            cursor. touch-action: none stops mobile Safari/Chrome from
+            also trying to scroll the page while dragging. */}
+        <div
+          onPointerDown={handleSplitPointerDown}
+          title={t('Drag to resize')}
+          style={
+            isNarrow
+              ? { flex: '0 0 auto', height: 8, cursor: 'row-resize', touchAction: 'none', background: draggingSplit ? '#c9a96e' : '#e5e7eb' }
+              : { flex: '0 0 auto', width: 8, cursor: 'col-resize', touchAction: 'none', background: draggingSplit ? '#c9a96e' : '#e5e7eb' }
+          }
+        />
+
+        <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
           <Viewport3D
             ref={viewportRef}
             rooms={worldRooms}
@@ -785,6 +837,7 @@ export default function EditorView({
             renderView={renderView}
             showFoundation={showFoundation}
           />
+        </div>
         </div>
       </div>
 

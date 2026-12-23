@@ -40,6 +40,7 @@ export const AR = {
   'Projects': 'المشاريع',
   'Saved': 'تم الحفظ',
   'Save failed': 'فشل الحفظ',
+  'Drag to resize': 'اسحب لتغيير الحجم',
   'Export': 'تصدير',
   'Reports': 'التقارير',
   'AI Tools': 'أدوات الذكاء الاصطناعي',
