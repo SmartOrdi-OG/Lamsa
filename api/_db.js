@@ -13,8 +13,17 @@ function creditsKey(email) {
   return 'lamsa:credits:' + email.trim().toLowerCase();
 }
 
-function welcomeIpKey(ip) {
-  return 'lamsa:welcome-ip:' + ip;
+function freeCreditIpKey(ip) {
+  return 'lamsa:free-credit-ip:' + ip;
+}
+function freeCreditEligibleKey(email) {
+  return 'lamsa:free-credit-eligible:' + email.trim().toLowerCase();
+}
+function freeCreditMonthKey(email) {
+  return 'lamsa:free-credit-month:' + email.trim().toLowerCase();
+}
+function currentMonthStamp() {
+  return new Date().toISOString().slice(0, 7); // "YYYY-MM", UTC
 }
 
 // Vercel puts the original client address first in X-Forwarded-For (a
@@ -47,33 +56,51 @@ export async function getCredits(email) {
   return typeof val === 'number' ? val : parseInt(val, 10) || 0;
 }
 
-// New emails get 3 free credits the first time their balance is checked,
-// mirroring the "3 free designs included" promise already in the UI copy.
-// Returns the current (possibly newly-granted) balance.
+// Replaces the old one-time "3 free credits at signup" with a recurring
+// "1 free credit every calendar month" allowance — called on every balance
+// check/generation (same call sites the one-time version had), so it's
+// naturally idempotent within a month rather than needing its own cron.
+//
+// Eligibility is decided once, the first time an account is ever seen
+// (freeCreditEligibleKey), and then never re-derived — an account that's
+// eligible stays eligible every month after; one that isn't stays blocked
+// forever, not just for its first grant. That first-time decision is the
+// same IP gate the one-time version used: the first brand-new account
+// from a given IP is eligible, every other brand-new account from that
+// same IP never gets this allowance at all — otherwise "sign up again
+// with another email" would just re-mint a free credit every month
+// instead of only once. Not a perfect fingerprint (carrier-grade NAT
+// means several real phones can legitimately share one public IP) — it
+// raises the cost of multi-accounting without claiming to eliminate it.
 // `ip` is optional (callers that can't determine one pass undefined) and
-// gates the bonus on this IP not having already claimed it for a
-// different email — otherwise "sign up again with another email" was a
-// trivial way to re-mint free credits, since nothing tied the bonus to
-// the person behind the email. Only checked/consumed on an actual new
-// account (the per-email SETNX below), never on an existing account's
-// ordinary visit from a new IP — otherwise a household sharing one
-// network could burn through the slot before anyone in it ever got the
-// bonus themselves. Not a perfect fingerprint (carrier-grade NAT means
-// several real phones can legitimately share one public IP) — it raises
-// the cost of multi-accounting without claiming to eliminate it.
-export async function ensureWelcomeCredit(email, ip) {
-  const key = creditsKey(email);
-  const wasNew = await redis.set(key, 3, { nx: true });
-  if (wasNew !== 'OK' && wasNew !== true) return getCredits(email);
-
-  if (ip) {
-    const claimed = await redis.set(welcomeIpKey(ip), email, { nx: true });
-    if (claimed !== 'OK' && claimed !== true) {
-      await redis.set(key, 0);
-      return 0;
+// fails open — a brand-new account with no IP available is eligible.
+//
+// Once eligibility is settled, freeCreditMonthKey tracks the last month
+// this account was actually topped up, so a repeat call later the same
+// month is a no-op and the 1 credit is only ever added once per month.
+// Returns the current (possibly newly-topped-up) balance.
+export async function ensureMonthlyCredit(email, ip) {
+  const eligKey = freeCreditEligibleKey(email);
+  let eligible = await redis.get(eligKey);
+  if (eligible === null || eligible === undefined) {
+    if (ip) {
+      const claimed = await redis.set(freeCreditIpKey(ip), email, { nx: true });
+      eligible = (claimed === 'OK' || claimed === true) ? '1' : '0';
+    } else {
+      eligible = '1';
     }
+    await redis.set(eligKey, eligible);
   }
-  return 3;
+  if (eligible !== '1') return getCredits(email);
+
+  const monthKey = freeCreditMonthKey(email);
+  const month = currentMonthStamp();
+  const grantedMonth = await redis.get(monthKey);
+  if (grantedMonth !== month) {
+    await addCredits(email, 1);
+    await redis.set(monthKey, month);
+  }
+  return getCredits(email);
 }
 
 export async function addCredits(email, amount) {
@@ -100,7 +127,7 @@ export async function markChargedRequest(requestId, email) {
 // Refunds the credit charged for requestId at most once. Two callers can
 // race to refund the same dead request (the client's own give-up timeout
 // firing at the same moment api/status independently sees FAILED/ERROR) --
-// the SETNX claim marker, same pattern as ensureWelcomeCredit's "only once"
+// the SETNX claim marker, same pattern as ensureMonthlyCredit's "only once"
 // guard above, makes sure only the first one actually credits the account.
 // Returns null if this request_id was never charged, or was already
 // refunded/claimed.

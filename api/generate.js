@@ -1,5 +1,5 @@
 import {
-  redis, deductCredit, addCredits, ensureWelcomeCredit, getClientIp, incrementGenerationCount, logError,
+  redis, deductCredit, addCredits, ensureMonthlyCredit, getClientIp, incrementGenerationCount, logError,
   getShopSuggestionsCache, setShopSuggestionsCache, getProductsByCategoryAndCountry, trackProductClick,
   markChargedRequest
 } from './_db.js';
@@ -519,7 +519,7 @@ export default async function handler(req, res) {
   if (reference_image_url) {
     if (!image_url) return res.status(400).json({ error: 'image_url is required' });
 
-    await ensureWelcomeCredit(normalizedEmail, getClientIp(req));
+    await ensureMonthlyCredit(normalizedEmail, getClientIp(req));
 
     const newBalance = await deductCredit(normalizedEmail);
     if (newBalance === null) {
@@ -599,10 +599,10 @@ export default async function handler(req, res) {
   }
 
   // === INITIAL STAGE ===
-  // Defensive fallback — the welcome credit is normally granted right at
-  // registration, but this covers any account that predates that or was
-  // created some other way. A no-op if the balance already exists.
-  await ensureWelcomeCredit(normalizedEmail, getClientIp(req));
+  // Also doubles as the monthly top-up for accounts that never hit
+  // credits.js this month (e.g. they went straight to generating) — a
+  // no-op if this month's credit was already granted.
+  await ensureMonthlyCredit(normalizedEmail, getClientIp(req));
 
   const newBalance = await deductCredit(normalizedEmail);
   if (newBalance === null) {

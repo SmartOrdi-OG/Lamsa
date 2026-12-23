@@ -1,4 +1,4 @@
-import { redis, ensureWelcomeCredit, getClientIp, resolveReferralCode, recordReferral, logError } from './_db.js';
+import { redis, ensureMonthlyCredit, getClientIp, resolveReferralCode, recordReferral, logError } from './_db.js';
 import { getOrCreateTelegramUser, createSession, setSessionCookie } from './_auth.js';
 import { verifyTelegramInitData, telegramConfigured } from './_telegram.js';
 
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
     const { user, isNew } = await getOrCreateTelegramUser(tgUser);
     const token = await createSession(user.email);
     setSessionCookie(res, req, token);
-    await ensureWelcomeCredit(user.email, getClientIp(req));
+    await ensureMonthlyCredit(user.email, getClientIp(req));
 
     // Only ever pays out on the account's actual first sign-up — isNew
     // already came from the same DB read that decided whether to create
