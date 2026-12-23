@@ -73,6 +73,8 @@ export const AR = {
   'Building name': 'اسم المبنى',
   'Site X': 'الإزاحة الأفقية',
   'Site Z': 'إزاحة العمق',
+  'Project Settings': 'إعدادات المشروع',
+  'View': 'العرض',
   'Dollhouse view': 'عرض مقطعي',
   'Render view': 'عرض فني',
   'Show Foundation': 'إظهار القواعد',

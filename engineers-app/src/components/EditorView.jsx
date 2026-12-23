@@ -4,7 +4,8 @@ import PlanEditor2D from './PlanEditor2D.jsx';
 import Toolbar from './Toolbar.jsx';
 import {
   IconBack, IconEye, IconCamera, IconLayers, IconPalette, IconDownload, IconFileCode, IconBox,
-  IconClipboardList, IconShieldCheck, IconCalculator, IconSparkles, IconVideo, IconShare, IconHistory, IconSave
+  IconClipboardList, IconShieldCheck, IconCalculator, IconSparkles, IconVideo, IconShare, IconHistory, IconSave,
+  IconSettings
 } from './icons.jsx';
 // Lazy-loaded: each of these only mounts after a user opens it (every
 // one below is behind a `{showX && <Modal/>}` conditional, never
@@ -164,6 +165,15 @@ export default function EditorView({
   const [dollhouse, setDollhouse] = useState(true);
   const [renderView, setRenderView] = useState(false);
   const [showFoundation, setShowFoundation] = useState(true);
+  // These used to live as inline controls in the header's action row —
+  // moved into their own collapsible sidebar (below) since that row was
+  // already resorting to horizontal scrolling on narrow screens just to
+  // fit everything (see the flexBasis comment further down). Defaults to
+  // open on a wide screen (room for it beside the canvas) and closed on
+  // a narrow one (where it would otherwise eat into the already-tight
+  // 2D/3D stack) — same screen-width judgment call the rest of this file
+  // already makes via isNarrow.
+  const [showSettingsPanel, setShowSettingsPanel] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 900 : true));
   const [showPhotoReal, setShowPhotoReal] = useState(false);
   const [showSchedule, setShowSchedule] = useState(false);
   const [showClashReport, setShowClashReport] = useState(false);
@@ -404,47 +414,14 @@ export default function EditorView({
           )}
           <span style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap' }}>{saveMsg}</span>
 
-          {/* View settings group */}
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            <IconEye /> <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} /> {t('Dollhouse view')}
-          </label>
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            <IconCamera /> <input type="checkbox" checked={renderView} onChange={(e) => setRenderView(e.target.checked)} /> {t('Render view')}
-          </label>
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            <IconLayers /> <input type="checkbox" checked={showFoundation} onChange={(e) => setShowFoundation(e.target.checked)} /> {t('Show Foundation')}
-          </label>
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            {t('Code Standard')}
-            <select
-              value={standard}
-              onChange={(e) => actions.setMeta({ code_standard: e.target.value })}
-              style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }}
-            >
-              <option value="irc">{t('IRC (US)')}</option>
-              <option value="eu">{t('EU (DIN/EN)')}</option>
-              <option value="uae">{t('UAE (DBC)')}</option>
-            </select>
-          </label>
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-            <IconPalette /> {t('Wall Material')}
-            <select
-              value={project.wall_material}
-              onChange={(e) => actions.setMeta({ wall_material: e.target.value })}
-              style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }}
-            >
-              {Object.entries(MATERIALS).map(([key, m]) => (
-                <option key={key} value={key}>{t(m.label)}</option>
-              ))}
-            </select>
-            <input
-              type="color"
-              value={project.wall_color}
-              onChange={(e) => actions.setMeta({ wall_color: e.target.value })}
-              title={t('Wall color')}
-              style={{ width: 28, height: 24, padding: 0, border: '1px solid #d1d5db', borderRadius: 4, cursor: 'pointer' }}
-            />
-          </label>
+          <ActionButton
+            compact
+            icon={IconSettings}
+            onClick={() => setShowSettingsPanel((v) => !v)}
+            title={t('Project Settings')}
+          >
+            {t('Project Settings')}
+          </ActionButton>
 
           <div style={groupDividerStyle} />
 
@@ -572,6 +549,79 @@ export default function EditorView({
       />
 
       <div style={{ display: 'flex', flexDirection: isNarrow ? 'column' : 'row', flex: 1, minHeight: 0 }}>
+        {showSettingsPanel && (
+          <div
+            style={
+              isNarrow
+                ? { flex: '0 0 auto', maxHeight: '40%', overflow: 'auto', borderBottom: '1px solid #e5e7eb', background: '#fafafa', padding: '12px 14px' }
+                : { flex: '0 0 220px', overflow: 'auto', borderInlineEnd: '1px solid #e5e7eb', background: '#fafafa', padding: '14px 16px' }
+            }
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <h3 style={{ fontSize: 13, fontWeight: 800, color: '#1b1e22', margin: 0 }}>{t('Project Settings')}</h3>
+              <button
+                type="button"
+                onClick={() => setShowSettingsPanel(false)}
+                aria-label={t('Close')}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', fontSize: 16, lineHeight: 1, padding: 2 }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#6b7280', marginBottom: 6 }}>{t('View')}</div>
+                <label style={{ fontSize: 12.5, color: '#374151', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <IconEye /> <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} /> {t('Dollhouse view')}
+                </label>
+                <label style={{ fontSize: 12.5, color: '#374151', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <IconCamera /> <input type="checkbox" checked={renderView} onChange={(e) => setRenderView(e.target.checked)} /> {t('Render view')}
+                </label>
+                <label style={{ fontSize: 12.5, color: '#374151', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <IconLayers /> <input type="checkbox" checked={showFoundation} onChange={(e) => setShowFoundation(e.target.checked)} /> {t('Show Foundation')}
+                </label>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#6b7280', marginBottom: 6 }}>{t('Code Standard')}</div>
+                <select
+                  value={standard}
+                  onChange={(e) => actions.setMeta({ code_standard: e.target.value })}
+                  style={{ width: '100%', padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12.5 }}
+                >
+                  <option value="irc">{t('IRC (US)')}</option>
+                  <option value="eu">{t('EU (DIN/EN)')}</option>
+                  <option value="uae">{t('UAE (DBC)')}</option>
+                </select>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#6b7280', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <IconPalette /> {t('Wall Material')}
+                </div>
+                <select
+                  value={project.wall_material}
+                  onChange={(e) => actions.setMeta({ wall_material: e.target.value })}
+                  style={{ width: '100%', padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12.5, marginBottom: 6 }}
+                >
+                  {Object.entries(MATERIALS).map(([key, m]) => (
+                    <option key={key} value={key}>{t(m.label)}</option>
+                  ))}
+                </select>
+                <label style={{ fontSize: 12.5, color: '#374151', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {t('Wall color')}
+                  <input
+                    type="color"
+                    value={project.wall_color}
+                    onChange={(e) => actions.setMeta({ wall_color: e.target.value })}
+                    style={{ width: 32, height: 26, padding: 0, border: '1px solid #d1d5db', borderRadius: 4, cursor: 'pointer' }}
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
         <div style={isNarrow ? { flex: '0 0 auto', maxHeight: '50%', overflow: 'auto' } : { flex: 1, overflow: 'auto' }}>
           <PlanEditor2D
             rooms={buildingRooms}
