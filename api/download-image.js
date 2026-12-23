@@ -8,7 +8,7 @@
 // request, not a browser one.
 import { logError } from './_db.js';
 
-const ALLOWED_HOST_SUFFIXES = ['.fal.media', '.fal.run', 'fal.media', 'fal.run'];
+const ALLOWED_HOSTS = ['fal.media', 'fal.run'];
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -23,8 +23,11 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid url' });
   }
 
-  const hostOk = ALLOWED_HOST_SUFFIXES.some(function (suffix) {
-    return parsed.hostname === suffix.replace(/^\./, '') || parsed.hostname.endsWith(suffix);
+  // Match the exact host or a dot-bound subdomain of it — `endsWith('fal.media')`
+  // without the leading dot would also pass a real, attacker-registered
+  // domain like "evilfal.media", defeating the allowlist (SSRF).
+  const hostOk = parsed.protocol === 'https:' && ALLOWED_HOSTS.some(function (host) {
+    return parsed.hostname === host || parsed.hostname.endsWith('.' + host);
   });
   if (!hostOk) return res.status(400).json({ error: 'url host not allowed' });
 
