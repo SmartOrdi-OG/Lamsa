@@ -1,4 +1,4 @@
-import { redis, logError, checkLoginRateLimit, getClientIp } from './_db.js';
+import { redis, logError, checkLoginRateLimit, checkPasswordResetRateLimit, getClientIp } from './_db.js';
 import {
   resolveLoginEmail, getUser, verifyPassword, createSession, setSessionCookie,
   deleteUser, getSessionTokenFromRequest, destroySession, clearSessionCookie,
@@ -81,6 +81,11 @@ async function handleRequestReset(req, res, email) {
   if (!email) return res.status(400).json({ error: 'Please enter your email or username' });
 
   try {
+    const withinLimit = await checkPasswordResetRateLimit(getClientIp(req), email);
+    if (!withinLimit) {
+      return res.status(429).json({ error: 'Too many requests — please try again later' });
+    }
+
     const resolvedEmail = await resolveLoginEmail(email);
     if (resolvedEmail) {
       const resetToken = await createPasswordResetToken(resolvedEmail);

@@ -35,6 +35,15 @@ export function getClientIp(req) {
   return req.socket?.remoteAddress || null;
 }
 
+// Shared by every fixed-window rate limit below: increments `key`, arming
+// its expiry only on the first hit of a fresh window, and returns the new
+// count for the caller to compare against its own cap.
+async function incrWithWindow(key, windowSeconds) {
+  const count = await redis.incr(key);
+  if (count === 1) await redis.expire(key, windowSeconds);
+  return count;
+}
+
 const LOGIN_RATE_LIMIT_WINDOW_SECONDS = 15 * 60;
 const LOGIN_RATE_LIMIT_MAX_PER_IP = 20;
 const LOGIN_RATE_LIMIT_MAX_PER_EMAIL = 10;
@@ -57,16 +66,43 @@ function loginAttemptsEmailKey(email) {
 // Fails open (allows the attempt) if `ip` is unavailable, same policy as
 // every other gate in this file.
 export async function checkLoginRateLimit(ip, email) {
-  const emailKey = loginAttemptsEmailKey(email);
-  const emailCount = await redis.incr(emailKey);
-  if (emailCount === 1) await redis.expire(emailKey, LOGIN_RATE_LIMIT_WINDOW_SECONDS);
+  const emailCount = await incrWithWindow(loginAttemptsEmailKey(email), LOGIN_RATE_LIMIT_WINDOW_SECONDS);
   if (emailCount > LOGIN_RATE_LIMIT_MAX_PER_EMAIL) return false;
 
   if (ip) {
-    const ipKey = loginAttemptsIpKey(ip);
-    const ipCount = await redis.incr(ipKey);
-    if (ipCount === 1) await redis.expire(ipKey, LOGIN_RATE_LIMIT_WINDOW_SECONDS);
+    const ipCount = await incrWithWindow(loginAttemptsIpKey(ip), LOGIN_RATE_LIMIT_WINDOW_SECONDS);
     if (ipCount > LOGIN_RATE_LIMIT_MAX_PER_IP) return false;
+  }
+
+  return true;
+}
+
+const RESET_RATE_LIMIT_WINDOW_SECONDS = 15 * 60;
+const RESET_RATE_LIMIT_MAX_PER_IP = 10;
+const RESET_RATE_LIMIT_MAX_PER_EMAIL = 3;
+
+function resetAttemptsIpKey(ip) {
+  return 'lamsa:reset-attempts:ip:' + ip;
+}
+function resetAttemptsEmailKey(email) {
+  return 'lamsa:reset-attempts:email:' + email.trim().toLowerCase();
+}
+
+// Same two-counter shape as checkLoginRateLimit, guarding
+// handleRequestReset in auth-login.js instead — without it, requesting a
+// password reset (which sends an email) could be called over and over for
+// one target, bombing their inbox, or sprayed across many targets from one
+// IP to run up the mail-sending bill. A real user asking for a few resets
+// in a row (e.g. after not finding the first email) stays well under the
+// per-email cap. Fails open on the IP half with no IP available, same as
+// every other gate here.
+export async function checkPasswordResetRateLimit(ip, email) {
+  const emailCount = await incrWithWindow(resetAttemptsEmailKey(email), RESET_RATE_LIMIT_WINDOW_SECONDS);
+  if (emailCount > RESET_RATE_LIMIT_MAX_PER_EMAIL) return false;
+
+  if (ip) {
+    const ipCount = await incrWithWindow(resetAttemptsIpKey(ip), RESET_RATE_LIMIT_WINDOW_SECONDS);
+    if (ipCount > RESET_RATE_LIMIT_MAX_PER_IP) return false;
   }
 
   return true;
