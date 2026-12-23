@@ -1,4 +1,4 @@
-import { redis, ensureWelcomeCredit, resolveReferralCode, recordReferral, logError } from './_db.js';
+import { redis, ensureWelcomeCredit, getClientIp, resolveReferralCode, recordReferral, logError } from './_db.js';
 import { EMAIL_RE, createUser, createSession, setSessionCookie } from './_auth.js';
 
 export default async function handler(req, res) {
@@ -34,7 +34,7 @@ export default async function handler(req, res) {
 
     const token = await createSession(normalizedEmail);
     setSessionCookie(res, req, token);
-    await ensureWelcomeCredit(normalizedEmail); // grant the "3 free designs" immediately, not lazily on first balance check
+    await ensureWelcomeCredit(normalizedEmail, getClientIp(req)); // grant the "3 free designs" immediately, not lazily on first balance check
 
     // createUser() above only ever succeeds for a brand-new email, so
     // there's no "returning user replays an old invite link" case to

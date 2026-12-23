@@ -1,4 +1,4 @@
-import { redis, ensureWelcomeCredit, getOrCreateReferralCode, getReferralCount, logError } from './_db.js';
+import { redis, ensureWelcomeCredit, getClientIp, getOrCreateReferralCode, getReferralCount, logError } from './_db.js';
 import { requireSessionEmail } from './_auth.js';
 
 export default async function handler(req, res) {
@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   if (!email) return res.status(401).json({ error: 'Not logged in' });
 
   try {
-    const credits = await ensureWelcomeCredit(email);
+    const credits = await ensureWelcomeCredit(email, getClientIp(req));
     const referralCode = await getOrCreateReferralCode(email);
     const referralCount = await getReferralCount(email);
     return res.status(200).json({ email, credits, referralCode, referralCount });

@@ -1,5 +1,5 @@
 import {
-  redis, deductCredit, addCredits, ensureWelcomeCredit, incrementGenerationCount, logError,
+  redis, deductCredit, addCredits, ensureWelcomeCredit, getClientIp, incrementGenerationCount, logError,
   getShopSuggestionsCache, setShopSuggestionsCache, getProductsByCategoryAndCountry, trackProductClick,
   markChargedRequest
 } from './_db.js';
@@ -519,7 +519,7 @@ export default async function handler(req, res) {
   if (reference_image_url) {
     if (!image_url) return res.status(400).json({ error: 'image_url is required' });
 
-    await ensureWelcomeCredit(normalizedEmail);
+    await ensureWelcomeCredit(normalizedEmail, getClientIp(req));
 
     const newBalance = await deductCredit(normalizedEmail);
     if (newBalance === null) {
@@ -602,7 +602,7 @@ export default async function handler(req, res) {
   // Defensive fallback — the welcome credit is normally granted right at
   // registration, but this covers any account that predates that or was
   // created some other way. A no-op if the balance already exists.
-  await ensureWelcomeCredit(normalizedEmail);
+  await ensureWelcomeCredit(normalizedEmail, getClientIp(req));
 
   const newBalance = await deductCredit(normalizedEmail);
   if (newBalance === null) {

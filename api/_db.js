@@ -13,6 +13,19 @@ function creditsKey(email) {
   return 'lamsa:credits:' + email.trim().toLowerCase();
 }
 
+function welcomeIpKey(ip) {
+  return 'lamsa:welcome-ip:' + ip;
+}
+
+// Vercel puts the original client address first in X-Forwarded-For (a
+// comma-separated proxy chain); the connection's own remoteAddress is
+// Vercel's edge, not the visitor, so it's only a fallback for local dev.
+export function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (fwd) return (Array.isArray(fwd) ? fwd[0] : fwd).split(',')[0].trim();
+  return req.socket?.remoteAddress || null;
+}
+
 // There's no index Set of every registered account (createUser just writes
 // lamsa:user:<email> directly), so this is the only way to count them —
 // SCAN is the non-blocking, production-safe alternative to KEYS, paging
@@ -37,11 +50,30 @@ export async function getCredits(email) {
 // New emails get 3 free credits the first time their balance is checked,
 // mirroring the "3 free designs included" promise already in the UI copy.
 // Returns the current (possibly newly-granted) balance.
-export async function ensureWelcomeCredit(email) {
+// `ip` is optional (callers that can't determine one pass undefined) and
+// gates the bonus on this IP not having already claimed it for a
+// different email — otherwise "sign up again with another email" was a
+// trivial way to re-mint free credits, since nothing tied the bonus to
+// the person behind the email. Only checked/consumed on an actual new
+// account (the per-email SETNX below), never on an existing account's
+// ordinary visit from a new IP — otherwise a household sharing one
+// network could burn through the slot before anyone in it ever got the
+// bonus themselves. Not a perfect fingerprint (carrier-grade NAT means
+// several real phones can legitimately share one public IP) — it raises
+// the cost of multi-accounting without claiming to eliminate it.
+export async function ensureWelcomeCredit(email, ip) {
   const key = creditsKey(email);
   const wasNew = await redis.set(key, 3, { nx: true });
-  if (wasNew === 'OK' || wasNew === true) return 3;
-  return getCredits(email);
+  if (wasNew !== 'OK' && wasNew !== true) return getCredits(email);
+
+  if (ip) {
+    const claimed = await redis.set(welcomeIpKey(ip), email, { nx: true });
+    if (claimed !== 'OK' && claimed !== true) {
+      await redis.set(key, 0);
+      return 0;
+    }
+  }
+  return 3;
 }
 
 export async function addCredits(email, amount) {
