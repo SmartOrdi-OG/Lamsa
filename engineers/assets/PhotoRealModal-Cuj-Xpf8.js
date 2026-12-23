@@ -1,4 +1,4 @@
-import{r as h,j as t}from"./index-BIXzZ78g.js";const P=3e3,A=2*60*1e3,z=`A professional, photorealistic architectural visualization of this exact building, as if it were newly built and freshly finished — like a real estate marketing render.
+import{r as h,j as t}from"./index-R0gnYqiN.js";const P=3e3,A=2*60*1e3,z=`A professional, photorealistic architectural visualization of this exact building, as if it were newly built and freshly finished — like a real estate marketing render.
 
 The depth map defines the exact room layout, wall positions, door and window placement, staircases, columns, and number of floors, and the exact camera angle — follow it precisely. Do not add, remove, relocate, or resize any architectural element or piece of furniture, and do not add any windows, doors, skylights, or other openings beyond what is already there — every other wall surface must stay fully solid, even where a picture frame, decorative panel, or piece of furniture on that wall might look superficially window-like.
 

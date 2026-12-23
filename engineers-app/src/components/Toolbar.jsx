@@ -6,7 +6,7 @@ import { MATERIALS } from '../lib/materials.js';
 import { presetsForKind, presetIdForWidth } from '../lib/openingTypes.js';
 import {
   IconCursor, IconSquarePlus, IconPolygon, IconCircle, IconWall, IconDoor, IconWindow, IconStairs, IconColumn,
-  IconUndo, IconRedo
+  IconUndo, IconRedo, IconEdit
 } from './icons.jsx';
 
 // A plain `value={someNumber}` controlled input fights the user the
@@ -140,6 +140,17 @@ export default function Toolbar({
   const itemNoShrink = isNarrow ? { flex: '0 0 auto', whiteSpace: 'nowrap' } : null;
   const activeBuildingObj = buildings.find((b) => b.id === activeBuilding) || buildings[0] || { name: '', x: 0, z: 0 };
 
+  // The building name/Site X/Site Z fields used to sit permanently in this
+  // row next to the building tabs — rarely touched (set once when a
+  // building is placed, almost never after), but still costing the same
+  // row width as the tabs themselves every time, which is most of what
+  // made this row need its own horizontal scroll on a narrow screen.
+  // Folded behind one edit toggle instead; collapses back to closed on
+  // switching buildings so it doesn't silently stay open on whichever
+  // building happens to get selected next.
+  const [editingBuilding, setEditingBuilding] = useState(false);
+  useEffect(() => { setEditingBuilding(false); }, [activeBuilding]);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', borderBottom: '1px solid #e5e7eb' }}>
       {buildings.length > 0 && (
@@ -162,40 +173,53 @@ export default function Toolbar({
             </button>
           )}
           <span style={{ width: 1, alignSelf: 'stretch', background: '#e5e7eb', margin: '0 4px', flex: '0 0 auto' }} />
-          <input
-            key={activeBuilding}
-            defaultValue={activeBuildingObj.name}
-            onBlur={(e) => {
-              const name = e.target.value.trim();
-              if (name && name !== activeBuildingObj.name) onRenameBuilding && onRenameBuilding(activeBuilding, name);
-            }}
-            placeholder={t('Building name')}
-            style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12, width: 120, ...itemNoShrink }}
-          />
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, ...itemNoShrink }}>
-            {t('Site X')}
-            <DimensionField
-              entityId={activeBuilding}
-              value={activeBuildingObj.x || 0}
-              min={-10000}
-              step={0.5}
-              onCommit={(v) => onMoveBuildingSite && onMoveBuildingSite(activeBuilding, v, activeBuildingObj.z || 0)}
-              style={{ width: 56, padding: '5px 6px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }}
-            />
-            m
-          </label>
-          <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, ...itemNoShrink }}>
-            {t('Site Z')}
-            <DimensionField
-              entityId={activeBuilding}
-              value={activeBuildingObj.z || 0}
-              min={-10000}
-              step={0.5}
-              onCommit={(v) => onMoveBuildingSite && onMoveBuildingSite(activeBuilding, activeBuildingObj.x || 0, v)}
-              style={{ width: 56, padding: '5px 6px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }}
-            />
-            m
-          </label>
+          <button
+            type="button"
+            style={{ ...btnStyle(editingBuilding), ...itemNoShrink, padding: '8px 10px' }}
+            onClick={() => setEditingBuilding((v) => !v)}
+            title={t('Edit building details')}
+            aria-label={t('Edit building details')}
+          >
+            <IconEdit />
+          </button>
+          {editingBuilding && (
+            <>
+              <input
+                key={activeBuilding}
+                defaultValue={activeBuildingObj.name}
+                onBlur={(e) => {
+                  const name = e.target.value.trim();
+                  if (name && name !== activeBuildingObj.name) onRenameBuilding && onRenameBuilding(activeBuilding, name);
+                }}
+                placeholder={t('Building name')}
+                style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12, width: 120, ...itemNoShrink }}
+              />
+              <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, ...itemNoShrink }}>
+                {t('Site X')}
+                <DimensionField
+                  entityId={activeBuilding}
+                  value={activeBuildingObj.x || 0}
+                  min={-10000}
+                  step={0.5}
+                  onCommit={(v) => onMoveBuildingSite && onMoveBuildingSite(activeBuilding, v, activeBuildingObj.z || 0)}
+                  style={{ width: 56, padding: '5px 6px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }}
+                />
+                m
+              </label>
+              <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4, ...itemNoShrink }}>
+                {t('Site Z')}
+                <DimensionField
+                  entityId={activeBuilding}
+                  value={activeBuildingObj.z || 0}
+                  min={-10000}
+                  step={0.5}
+                  onCommit={(v) => onMoveBuildingSite && onMoveBuildingSite(activeBuilding, activeBuildingObj.x || 0, v)}
+                  style={{ width: 56, padding: '5px 6px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }}
+                />
+                m
+              </label>
+            </>
+          )}
         </div>
       )}
       <div style={{ ...rowStyle, borderBottom: '1px solid #f3f4f6' }}>

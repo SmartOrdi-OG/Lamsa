@@ -74,6 +74,7 @@ export const AR = {
   'Add Floor': 'إضافة طابق',
   'Buildings': 'المباني',
   'Add Building': 'إضافة مبنى',
+  'Edit building details': 'تعديل تفاصيل المبنى',
   'Building name': 'اسم المبنى',
   'Site X': 'الإزاحة الأفقية',
   'Site Z': 'إزاحة العمق',
