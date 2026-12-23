@@ -223,6 +223,17 @@ export function IconPlus(props) {
 export function IconFolder(props) {
   return <Svg {...props}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></Svg>;
 }
+export function IconEdit(props) {
+  return (
+    <Svg {...props}>
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z" />
+    </Svg>
+  );
+}
+export function IconChevronDown(props) {
+  return <Svg {...props}><path d="m6 9 6 6 6-6" /></Svg>;
+}
 export function IconSettings(props) {
   return (
     <Svg {...props}>

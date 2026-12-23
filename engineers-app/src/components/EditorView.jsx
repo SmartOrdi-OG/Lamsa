@@ -5,7 +5,7 @@ import Toolbar from './Toolbar.jsx';
 import {
   IconBack, IconEye, IconCamera, IconLayers, IconPalette, IconDownload, IconFileCode, IconBox,
   IconClipboardList, IconShieldCheck, IconCalculator, IconSparkles, IconVideo, IconShare, IconHistory, IconSave,
-  IconSettings
+  IconSettings, IconChevronDown
 } from './icons.jsx';
 // Lazy-loaded: each of these only mounts after a user opens it (every
 // one below is behind a `{showX && <Modal/>}` conditional, never
@@ -77,6 +77,84 @@ function ActionButton({ icon: Icon, onClick, title, children, prominent, compact
 }
 
 const groupDividerStyle = { width: 1, alignSelf: 'stretch', minHeight: 20, background: '#e5e7eb', flex: '0 0 auto' };
+
+// Collapses a whole logical group (Export, Reports, AI & collaboration)
+// behind ONE button + dropdown, instead of every action in the group
+// sitting in the header row as its own always-visible button. The
+// header row used to need a divider between each such group just so
+// they read as groups at all (see ActionButton's own comment above) —
+// three dropdown triggers read as three groups on their own, without
+// needing that visual crutch or the row space every individual button
+// cost. Each item can set `disabled` directly (e.g. Share hidden
+// entirely for a non-owner is still handled by the caller filtering
+// items out, same as before — this only disables an item that should
+// stay visible but not clickable, which none of the three groups below
+// currently need, but the option costs nothing to support here).
+function HeaderMenu({ icon: Icon, label, items }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDocPointerDown(e) {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    }
+    function onKeyDown(e) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('mousedown', onDocPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} style={{ position: 'relative', flex: '0 0 auto' }}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 6, padding: '8px 11px', borderRadius: 8,
+          border: '1px solid #d1d5db', background: open ? '#f3f4f6' : '#fff', color: '#374151',
+          fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap'
+        }}
+      >
+        <Icon /> {label} <IconChevronDown style={{ width: 12, height: 12 }} />
+      </button>
+      {open && (
+        <div
+          style={{
+            position: 'absolute', insetInlineStart: 0, top: 'calc(100% + 4px)', minWidth: 220, zIndex: 20,
+            background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, boxShadow: '0 10px 30px -10px rgba(17,24,39,0.25)',
+            padding: 6, display: 'flex', flexDirection: 'column', gap: 2
+          }}
+        >
+          {items.map((item, i) => (
+            <button
+              key={i}
+              type="button"
+              disabled={item.disabled}
+              onClick={() => { setOpen(false); item.onClick(); }}
+              title={item.title}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 6, border: 'none',
+                background: 'none', color: item.disabled ? '#9ca3af' : '#1b1e22', fontWeight: 600, fontSize: 13,
+                textAlign: 'start', cursor: item.disabled ? 'default' : 'pointer', width: '100%'
+              }}
+              onMouseEnter={(e) => { if (!item.disabled) e.currentTarget.style.background = '#f3f4f6'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+            >
+              <item.icon /> {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function EditorView({
   initialProject, projectId, isOwner = true, ownerEmail, collaborators = [], lastEditedBy,
@@ -192,6 +270,34 @@ export default function EditorView({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  // 2D/3D split was a fixed 50/50 — fine as a default, but a plan-heavy
+  // session wants more room for the 2D canvas while a materials/lighting
+  // pass wants more room for the 3D viewport, and there was no way to ask
+  // for either. panesRef measures the row (or, stacked on narrow, column)
+  // the two panes share; splitRatio is the 2D pane's share of it (0.2-0.8,
+  // same clamp both orientations) and the divider below drags it via
+  // pointer capture rather than separate mouse/touch listeners, so it
+  // tracks correctly through a touch-drag too.
+  const panesRef = useRef(null);
+  const [splitRatio, setSplitRatio] = useState(0.5);
+  const [draggingSplit, setDraggingSplit] = useState(false);
+  function handleSplitPointerDown(e) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDraggingSplit(true);
+  }
+  function handleSplitPointerMove(e) {
+    if (!draggingSplit || !panesRef.current) return;
+    const rect = panesRef.current.getBoundingClientRect();
+    const ratio = isNarrow
+      ? (e.clientY - rect.top) / rect.height
+      : (e.clientX - rect.left) / rect.width;
+    setSplitRatio(Math.min(0.8, Math.max(0.2, ratio)));
+  }
+  function handleSplitPointerUp() {
+    setDraggingSplit(false);
+  }
 
   // Cmd/Ctrl+Z to undo, Cmd/Ctrl+Shift+Z (or Cmd/Ctrl+Y) to redo — ignored
   // while typing in a text field/select so it doesn't fight the browser's
@@ -425,41 +531,49 @@ export default function EditorView({
 
           <div style={groupDividerStyle} />
 
-          {/* Export group */}
-          <ActionButton icon={IconDownload} onClick={handleExportPdf}>{t('Export plan')}</ActionButton>
-          <ActionButton icon={IconFileCode} onClick={handleExportDxf}>{t('Export DXF')}</ActionButton>
-          <ActionButton icon={IconBox} onClick={handleExportIfc}>{t('Export IFC')}</ActionButton>
+          {/* Each of these used to be its own button group (3-4 buttons
+              each, separated by a divider) sitting directly in the header
+              row — collapsed into one dropdown trigger per group (see
+              HeaderMenu's own comment above) now that the row also has to
+              make room for the Settings toggle. Every action below is
+              unchanged, just reached through one extra click. */}
+          <HeaderMenu
+            icon={IconDownload}
+            label={t('Export')}
+            items={[
+              { icon: IconDownload, label: t('Export plan'), onClick: handleExportPdf },
+              { icon: IconFileCode, label: t('Export DXF'), onClick: handleExportDxf },
+              { icon: IconBox, label: t('Export IFC'), onClick: handleExportIfc },
+            ]}
+          />
 
-          <div style={groupDividerStyle} />
+          <HeaderMenu
+            icon={IconShieldCheck}
+            label={t('Reports')}
+            items={[
+              { icon: IconClipboardList, label: t('Door & Window Schedule'), onClick: () => setShowSchedule(true) },
+              { icon: IconShieldCheck, label: t('Design Check'), onClick: () => setShowClashReport(true) },
+              { icon: IconCalculator, label: t('Structural Estimate'), onClick: () => setShowStructural(true) },
+            ]}
+          />
 
-          {/* Reports group — Design Check stays labeled (most-used of the
-              three); Schedule/Estimate go icon-only (see ActionButton's
-              compact prop) since icon+full-label on every button made the
-              row wrap to *more* lines than the plain-text version it
-              replaced, per real-device feedback. */}
-          <ActionButton compact icon={IconClipboardList} onClick={() => setShowSchedule(true)}>{t('Door & Window Schedule')}</ActionButton>
-          <ActionButton icon={IconShieldCheck} onClick={() => setShowClashReport(true)}>{t('Design Check')}</ActionButton>
-          <ActionButton compact icon={IconCalculator} onClick={() => setShowStructural(true)}>{t('Structural Estimate')}</ActionButton>
-
-          <div style={groupDividerStyle} />
-
-          {/* AI & collaboration group — Share stays labeled (most-used of
-              the four); the others go icon-only, same reasoning as above. */}
-          <ActionButton
-            compact
+          <HeaderMenu
             icon={IconSparkles}
-            onClick={handleOpenPhotoReal}
-            title={t('Optional — uses 1 credit from your weekly/monthly plan')}
-          >
-            {t('Generate realistic image')}
-          </ActionButton>
-          <ActionButton compact icon={IconVideo} onClick={handleOpenWalkthrough}>{t('Video Walkthrough')}</ActionButton>
+            label={t('AI Tools')}
+            items={[
+              { icon: IconSparkles, label: t('Generate realistic image'), title: t('Optional — uses 1 credit from your weekly/monthly plan'), onClick: handleOpenPhotoReal },
+              { icon: IconVideo, label: t('Video Walkthrough'), onClick: handleOpenWalkthrough },
+              { icon: IconHistory, label: t('Version History'), onClick: () => setShowVersionHistory(true) },
+            ]}
+          />
+
+          <div style={groupDividerStyle} />
+
           {isOwner && (
             <ActionButton icon={IconShare} onClick={() => setShowShare(true)}>
               {t('Share')}{collaborators.length > 0 ? ` (${collaborators.length})` : ''}
             </ActionButton>
           )}
-          <ActionButton compact icon={IconHistory} onClick={() => setShowVersionHistory(true)}>{t('Version History')}</ActionButton>
 
           <div style={groupDividerStyle} />
 
@@ -622,7 +736,13 @@ export default function EditorView({
             </div>
           </div>
         )}
-        <div style={isNarrow ? { flex: '0 0 auto', maxHeight: '50%', overflow: 'auto' } : { flex: 1, overflow: 'auto' }}>
+        <div
+          ref={panesRef}
+          onPointerMove={handleSplitPointerMove}
+          onPointerUp={handleSplitPointerUp}
+          style={{ display: 'flex', flexDirection: isNarrow ? 'column' : 'row', flex: 1, minHeight: 0, minWidth: 0 }}
+        >
+        <div style={isNarrow ? { flex: `0 0 ${splitRatio * 100}%`, overflow: 'auto', minHeight: 0 } : { flex: `0 0 ${splitRatio * 100}%`, overflow: 'auto', minWidth: 0 }}>
           <PlanEditor2D
             rooms={buildingRooms}
             stairs={buildingStairs}
@@ -683,7 +803,25 @@ export default function EditorView({
             onAddWallOpening={actions.addWallOpening}
           />
         </div>
-        <div style={{ flex: 1, minHeight: 0 }}>
+
+        {/* Drag to resize the 2D/3D split — onPointerMove/Up live on
+            panesRef above (not this handle) so a fast drag that outruns
+            the pointer isn't lost the moment it leaves this thin strip;
+            setPointerCapture on pointerdown below is what keeps delivering
+            those events to it/its ancestor regardless of what's under the
+            cursor. touch-action: none stops mobile Safari/Chrome from
+            also trying to scroll the page while dragging. */}
+        <div
+          onPointerDown={handleSplitPointerDown}
+          title={t('Drag to resize')}
+          style={
+            isNarrow
+              ? { flex: '0 0 auto', height: 8, cursor: 'row-resize', touchAction: 'none', background: draggingSplit ? '#c9a96e' : '#e5e7eb' }
+              : { flex: '0 0 auto', width: 8, cursor: 'col-resize', touchAction: 'none', background: draggingSplit ? '#c9a96e' : '#e5e7eb' }
+          }
+        />
+
+        <div style={{ flex: 1, minHeight: 0, minWidth: 0 }}>
           <Viewport3D
             ref={viewportRef}
             rooms={worldRooms}
@@ -699,6 +837,7 @@ export default function EditorView({
             renderView={renderView}
             showFoundation={showFoundation}
           />
+        </div>
         </div>
       </div>
 
