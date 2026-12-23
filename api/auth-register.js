@@ -42,7 +42,7 @@ export default async function handler(req, res) {
     if (ref) {
       const referrerEmail = await resolveReferralCode(ref);
       if (referrerEmail && referrerEmail !== normalizedEmail) {
-        await recordReferral(referrerEmail, normalizedEmail);
+        await recordReferral(referrerEmail, normalizedEmail, getClientIp(req));
       }
     }
 
