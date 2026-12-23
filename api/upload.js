@@ -1,7 +1,21 @@
-import { logError } from './_db.js';
+import { redis, logError } from './_db.js';
+import { requireSessionEmail } from './_auth.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  if (!redis) {
+    console.error('[upload] Upstash Redis not configured');
+    return res.status(500).json({ error: 'Database not configured' });
+  }
+
+  // This spends Lamsa's own fal.ai quota on every call, so — like
+  // generate.js — it must only ever run for a logged-in user, never an
+  // anonymous caller who merely knows the URL.
+  const normalizedEmail = await requireSessionEmail(req);
+  if (!normalizedEmail) {
+    return res.status(401).json({ error: 'Please log in', code: 'not_logged_in' });
+  }
 
   const FAL_API_KEY = (process.env.FAL_API_KEY || '').trim().replace(/\s+/g, '');
   if (!FAL_API_KEY) return res.status(500).json({ error: 'FAL_API_KEY not configured' });
