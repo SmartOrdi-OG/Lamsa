@@ -35,6 +35,43 @@ export function getClientIp(req) {
   return req.socket?.remoteAddress || null;
 }
 
+const LOGIN_RATE_LIMIT_WINDOW_SECONDS = 15 * 60;
+const LOGIN_RATE_LIMIT_MAX_PER_IP = 20;
+const LOGIN_RATE_LIMIT_MAX_PER_EMAIL = 10;
+
+function loginAttemptsIpKey(ip) {
+  return 'lamsa:login-attempts:ip:' + ip;
+}
+function loginAttemptsEmailKey(email) {
+  return 'lamsa:login-attempts:email:' + email.trim().toLowerCase();
+}
+
+// Brute-force guard for the password check in auth-login.js (plain login
+// and the password-verified account-delete action share this). Two
+// independent fixed-window counters — one per IP, one per target email —
+// so neither a single IP hammering many accounts nor many IPs hammering one
+// account can bypass the other's limit. Both counters increment on every
+// attempt, not just failures, and simply expire on their own rather than
+// being reset on success, to keep this simple — a legitimate user mistyping
+// their password a few times in a row stays well under either limit.
+// Fails open (allows the attempt) if `ip` is unavailable, same policy as
+// every other gate in this file.
+export async function checkLoginRateLimit(ip, email) {
+  const emailKey = loginAttemptsEmailKey(email);
+  const emailCount = await redis.incr(emailKey);
+  if (emailCount === 1) await redis.expire(emailKey, LOGIN_RATE_LIMIT_WINDOW_SECONDS);
+  if (emailCount > LOGIN_RATE_LIMIT_MAX_PER_EMAIL) return false;
+
+  if (ip) {
+    const ipKey = loginAttemptsIpKey(ip);
+    const ipCount = await redis.incr(ipKey);
+    if (ipCount === 1) await redis.expire(ipKey, LOGIN_RATE_LIMIT_WINDOW_SECONDS);
+    if (ipCount > LOGIN_RATE_LIMIT_MAX_PER_IP) return false;
+  }
+
+  return true;
+}
+
 // There's no index Set of every registered account (createUser just writes
 // lamsa:user:<email> directly), so this is the only way to count them —
 // SCAN is the non-blocking, production-safe alternative to KEYS, paging

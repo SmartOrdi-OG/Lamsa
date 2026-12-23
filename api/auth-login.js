@@ -1,4 +1,4 @@
-import { redis, logError } from './_db.js';
+import { redis, logError, checkLoginRateLimit, getClientIp } from './_db.js';
 import {
   resolveLoginEmail, getUser, verifyPassword, createSession, setSessionCookie,
   deleteUser, getSessionTokenFromRequest, destroySession, clearSessionCookie,
@@ -39,6 +39,11 @@ export default async function handler(req, res) {
     // Same generic error whether the identifier is unknown or the password
     // is wrong — don't let a login/deletion attempt reveal which accounts exist.
     const genericError = () => res.status(401).json({ error: 'Invalid email/username or password' });
+
+    const withinLimit = await checkLoginRateLimit(getClientIp(req), email);
+    if (!withinLimit) {
+      return res.status(429).json({ error: 'Too many attempts — please try again later' });
+    }
 
     const resolvedEmail = await resolveLoginEmail(email);
     if (!resolvedEmail) return genericError();
