@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import Viewport3D from './Viewport3D.jsx';
 import PlanEditor2D from './PlanEditor2D.jsx';
 import Toolbar from './Toolbar.jsx';
@@ -92,27 +93,53 @@ const groupDividerStyle = { width: 1, alignSelf: 'stretch', minHeight: 20, backg
 // currently need, but the option costs nothing to support here).
 function HeaderMenu({ icon: Icon, label, items }) {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef(null);
+  const [menuPos, setMenuPos] = useState(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
 
+  // The trigger lives in the header's own horizontally-scrolling row on
+  // narrow screens (overflowX: 'auto'), which clips any `position:
+  // absolute` child placed below it — the dropdown was opening (the state
+  // toggled fine) but rendering invisible, clipped by that ancestor,
+  // exactly like a plain CSS `overflow: hidden` would. Portaled to
+  // <body> instead, positioned from the trigger's own viewport rect, so
+  // it escapes that clipping and renders on top of everything regardless
+  // of which scrollable container the trigger sits in.
   useEffect(() => {
     if (!open) return;
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) setMenuPos({ top: rect.bottom + 4, left: rect.left });
+
     function onDocPointerDown(e) {
-      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+      if (
+        (triggerRef.current && triggerRef.current.contains(e.target)) ||
+        (menuRef.current && menuRef.current.contains(e.target))
+      ) return;
+      setOpen(false);
     }
     function onKeyDown(e) {
       if (e.key === 'Escape') setOpen(false);
     }
+    // The trigger's own row scrolling (or the page resizing) would leave
+    // the portaled menu pointing at a stale position, so just close it
+    // rather than track and re-measure on every scroll tick.
+    function onScrollOrResize() { setOpen(false); }
     document.addEventListener('mousedown', onDocPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
     return () => {
       document.removeEventListener('mousedown', onDocPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
     };
   }, [open]);
 
   return (
-    <div ref={rootRef} style={{ position: 'relative', flex: '0 0 auto' }}>
+    <div style={{ flex: '0 0 auto' }}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -124,10 +151,11 @@ function HeaderMenu({ icon: Icon, label, items }) {
       >
         <Icon /> {label} <IconChevronDown style={{ width: 12, height: 12 }} />
       </button>
-      {open && (
+      {open && menuPos && createPortal(
         <div
+          ref={menuRef}
           style={{
-            position: 'absolute', insetInlineStart: 0, top: 'calc(100% + 4px)', minWidth: 220, zIndex: 20,
+            position: 'fixed', top: menuPos.top, left: menuPos.left, minWidth: 220, zIndex: 1000,
             background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, boxShadow: '0 10px 30px -10px rgba(17,24,39,0.25)',
             padding: 6, display: 'flex', flexDirection: 'column', gap: 2
           }}
@@ -150,7 +178,8 @@ function HeaderMenu({ icon: Icon, label, items }) {
               <item.icon /> {item.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
