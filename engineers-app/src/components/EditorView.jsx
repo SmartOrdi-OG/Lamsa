@@ -191,6 +191,36 @@ export default function EditorView({
 }) {
   const { project, rooms, stairs, columns, walls, canUndo, canRedo, actions } = useProjectStore(initialProject);
   const standard = project.code_standard || 'irc';
+  // project/rooms/stairs/columns/walls are all replaced wholesale (new
+  // references) by the reducer on every real edit, and left untouched by
+  // anything that doesn't change them (undo/redo included, since those
+  // also just assign a new object) -- so a plain reference check against
+  // whatever was live at the last successful save is enough to know
+  // there's something an exit would throw away, with no need to
+  // serialize or deep-compare the project on every render.
+  const savedSnapshotRef = useRef({ project, rooms, stairs, columns, walls });
+  const dirty = (
+    savedSnapshotRef.current.project !== project ||
+    savedSnapshotRef.current.rooms !== rooms ||
+    savedSnapshotRef.current.stairs !== stairs ||
+    savedSnapshotRef.current.columns !== columns ||
+    savedSnapshotRef.current.walls !== walls
+  );
+
+  useEffect(() => {
+    function onBeforeUnload(e) {
+      if (!dirty) return;
+      e.preventDefault();
+      e.returnValue = '';
+    }
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+
+  function handleBackClick() {
+    if (dirty && !window.confirm(t('You have unsaved changes. Leave anyway?'))) return;
+    onBack();
+  }
   const [mode, setMode] = useState('select');
   const [activeFloor, setActiveFloor] = useState(0);
   // A legacy (pre-multi-building) project has no project.buildings array at
@@ -408,6 +438,7 @@ export default function EditorView({
     }
     const result = await onSave(projectId, { project: { ...project, thumbnail }, rooms, stairs, columns, walls });
     setSaving(false);
+    if (result.ok) savedSnapshotRef.current = { project, rooms, stairs, columns, walls };
     setSaveMsg(result.ok ? t('Saved') : (result.error || t('Save failed')));
     setTimeout(() => setSaveMsg(''), 2500);
     return result;
@@ -515,7 +546,7 @@ export default function EditorView({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'sans-serif', overflowX: 'hidden' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', rowGap: 8, alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid #e5e7eb', boxShadow: '0 1px 3px rgba(17,24,39,0.04)', background: '#fff', zIndex: 1 }}>
-        <button type="button" onClick={onBack} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151', padding: '4px 2px' }}>
+        <button type="button" onClick={handleBackClick} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#374151', padding: '4px 2px' }}>
           <IconBack /> {t('Projects')}
         </button>
         <input
