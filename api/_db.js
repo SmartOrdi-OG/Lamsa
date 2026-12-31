@@ -108,6 +108,26 @@ export async function checkPasswordResetRateLimit(ip, email) {
   return true;
 }
 
+const REGISTER_RATE_LIMIT_WINDOW_SECONDS = 60 * 60;
+const REGISTER_RATE_LIMIT_MAX_PER_IP = 5;
+
+function registerAttemptsIpKey(ip) {
+  return 'lamsa:register-attempts:ip:' + ip;
+}
+
+// Guards auth-register.js: unlike login/reset, a new signup's email is by
+// definition one this IP has never used before, so there's no per-email
+// counter to pair this with — only the IP half makes sense here. Without
+// it, a script could create accounts endlessly from one IP and walk away
+// with a free monthly credit (ensureMonthlyCredit runs right after every
+// registration) for each one. Fails open with no IP available, same as
+// every other gate here.
+export async function checkRegistrationRateLimit(ip) {
+  if (!ip) return true;
+  const ipCount = await incrWithWindow(registerAttemptsIpKey(ip), REGISTER_RATE_LIMIT_WINDOW_SECONDS);
+  return ipCount <= REGISTER_RATE_LIMIT_MAX_PER_IP;
+}
+
 // There's no index Set of every registered account (createUser just writes
 // lamsa:user:<email> directly), so this is the only way to count them —
 // SCAN is the non-blocking, production-safe alternative to KEYS, paging

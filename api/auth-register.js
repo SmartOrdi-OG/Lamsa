@@ -1,4 +1,4 @@
-import { redis, ensureMonthlyCredit, getClientIp, resolveReferralCode, recordReferral, logError } from './_db.js';
+import { redis, ensureMonthlyCredit, getClientIp, resolveReferralCode, recordReferral, logError, checkRegistrationRateLimit } from './_db.js';
 import { EMAIL_RE, createUser, createSession, setSessionCookie } from './_auth.js';
 
 export default async function handler(req, res) {
@@ -20,6 +20,11 @@ export default async function handler(req, res) {
   }
   if (!password || typeof password !== 'string' || password.length < 8) {
     return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  }
+
+  const withinLimit = await checkRegistrationRateLimit(getClientIp(req));
+  if (!withinLimit) {
+    return res.status(429).json({ error: 'Too many accounts created — please try again later' });
   }
 
   try {
